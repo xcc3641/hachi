@@ -1,0 +1,37 @@
+## request
+{
+  "sql": "SELECT name, count() AS n FROM events GROUP BY name",
+  "max_rows": 1000
+}
+## --json
+{
+  "columns": [
+    {
+      "name": "name",
+      "type": "String"
+    },
+    {
+      "name": "n",
+      "type": "UInt64"
+    }
+  ],
+  "rows": [
+    [
+      "app_open",
+      "1520"
+    ],
+    [
+      "export_done",
+      "611"
+    ]
+  ],
+  "elapsed_ms": 38,
+  "rows_read": 912345,
+  "bytes_read": 18246900
+}
+## text
+name         n
+app_open     1520
+export_done  611
+
+2 rows, 38 ms, read 912345 rows

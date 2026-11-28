@@ -1,0 +1,27 @@
+{
+  "request": {
+    "code": "K7QX4M9P",
+    "device_name": "MacBook Pro"
+  },
+  "response": {
+    "token": "hk_dev_5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e5e",
+    "device": {
+      "id": 3,
+      "name": "MacBook Pro",
+      "role": "admin",
+      "created_ms": 1795749165123
+    },
+    "server": {
+      "version": "0.1.0",
+      "commit": "b383aec",
+      "time_ms": 1795749165123,
+      "tz": "Asia/Tokyo"
+    }
+  },
+  "error": {
+    "error": {
+      "code": "pair_code_invalid",
+      "message": "pair code is unknown, used or expired"
+    }
+  }
+}

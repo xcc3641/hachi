@@ -1,0 +1,13 @@
+{
+  "request": {
+    "name": "Studio Mac mini"
+  },
+  "response": {
+    "id": 3,
+    "name": "Studio Mac mini",
+    "role": "admin",
+    "created_ms": 1795749165123,
+    "last_used_ms": 1795749165123,
+    "current": true
+  }
+}

@@ -1,0 +1,23 @@
+## requests
+GET /v1/issues/CLIPAPP-26/events?limit=20&release=com.acme.tide%401.5.1%2B27
+## --json
+{
+  "events": [
+    {
+      "event_id": "fc6d8c0c43fc4630ad850ee518f1b9d0",
+      "ts": 1795748460000,
+      "level": "error",
+      "title": "StateError: Bad state: encoder already closed",
+      "release": "com.acme.tide@1.5.1+27",
+      "environment": "production",
+      "user_id": "8b1c5d0e-4c55-4a51-9a0a-3a3c0b9d2f11",
+      "platform": "other"
+    }
+  ],
+  "next_cursor": "1795748460000_fc6d8c0c43fc4630ad850ee518f1b9d0"
+}
+## text
+EVENT                             TIME              LEVEL  RELEASE                 ENV         USER          TITLE
+fc6d8c0c43fc4630ad850ee518f1b9d0  2026-11-27 12:01  error  com.acme.tide@1.5.1+27  production  8b1c5d0e-4c…  StateError: Bad state: encoder already closed
+
+more: --cursor 1795748460000_fc6d8c0c43fc4630ad850ee518f1b9d0

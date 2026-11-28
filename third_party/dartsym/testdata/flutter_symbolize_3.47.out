@@ -1,0 +1,9 @@
+CRASHDEMO Bad state: total too large: 18
+*** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+pid: 29309, tid: 544598904904, name 1.ui
+os: android arch: arm64 comp: yes sim: no
+build_id: 'ceb3e3aef84e45574e4622561ee7caf8'
+isolate_dso_base: 7b5d2a0000, vm_dso_base: 0
+isolate_instructions: 7b5d340000, vm_instructions: 0
+Failed to symbolize stack trace:
+ Cannot locate isolate instructions section in snapshot

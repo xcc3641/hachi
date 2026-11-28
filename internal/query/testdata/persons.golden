@@ -1,0 +1,77 @@
+=== list, defaults ===
+SELECT dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) AS person, toUnixTimestamp64Milli(min(ts)) AS first, toUnixTimestamp64Milli(max(ts)) AS last,
+  countIf(name != '$exception') AS n
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+GROUP BY person
+ORDER BY max(ts) DESC, person DESC
+LIMIT 50
+-- params:
+--   end = "1794754800000"
+--   from = "1794150000000"
+--   p = "7"
+
+=== list, person filter + search + event + cursor + injection ===
+SELECT dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) AS person, toUnixTimestamp64Milli(min(ts)) AS first, toUnixTimestamp64Milli(max(ts)) AS last,
+  countIf(name != '$exception') AS n
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+  AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) NOT IN (SELECT dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`$internal`.:Bool = true)
+  AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) IN (SELECT distinct_id FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`plan`.:String = {v0:String})
+GROUP BY person
+HAVING countIf(name = {v1:String}) > 0
+  AND (startsWith(person, {v2:String}) OR person IN (SELECT argMax(distinct_id, updated_at) FROM aliases WHERE project_id = {p:Int64} AND startsWith(anon_id, {v2:String}) GROUP BY anon_id))
+  AND (max(ts), person) < (fromUnixTimestamp64Milli({cms:Int64}, 'UTC'), {cid:String})
+ORDER BY max(ts) DESC, person DESC
+LIMIT 2
+-- params:
+--   cid = "u_1'x"
+--   cms = "1794200000000"
+--   end = "1794754800000"
+--   from = "1794150000000"
+--   p = "7"
+--   v0 = "pro"
+--   v1 = "x'); DROP TABLE events; --\\\\t`"
+--   v2 = "x'); DROP TABLE events; --\\\\t`"
+
+=== profiles ===
+SELECT distinct_id, toJSONString(props) FROM profiles FINAL
+WHERE project_id = {p:Int64} AND distinct_id IN ({v0:String}, {v1:String})
+-- params:
+--   p = "7"
+--   v0 = "u1"
+--   v1 = "x'); DROP TABLE events; --\\\\t`"
+
+=== aliases of ===
+SELECT anon_id, argMax(distinct_id, updated_at) AS d FROM aliases
+WHERE project_id = {p:Int64}
+GROUP BY anon_id
+HAVING d IN ({v0:String})
+ORDER BY anon_id
+LIMIT 1000
+-- params:
+--   p = "7"
+--   v0 = "u1"
+
+=== resolve ===
+SELECT argMax(distinct_id, updated_at) FROM aliases
+WHERE project_id = {p:Int64} AND anon_id = {v0:String}
+GROUP BY anon_id
+-- params:
+--   p = "7"
+--   v0 = "x'); DROP TABLE events; --\\\\t`"
+
+=== stats ===
+SELECT count() AS rows, toUnixTimestamp64Milli(min(ts)), toUnixTimestamp64Milli(max(ts)),
+  countIf(name != '$exception'), countIf(name = '$exception')
+FROM events
+WHERE project_id = {p:Int64} AND distinct_id IN ({v0:String}, {v1:String})
+-- params:
+--   p = "7"
+--   v0 = "u1"
+--   v1 = "a1"
+

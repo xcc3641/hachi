@@ -1,0 +1,21 @@
+# Places where .gz, .json and binary files may be tracked (scripts/guard.sh).
+# One path prefix per line. Adding one is a deliberate act: real data
+# never goes here, it stays in the private directory.
+assets/brand/
+assets/brand/favicon/
+console/cmd/hachi-console/
+console/cmd/hachi-console/icon/
+console/cmd/hachi-console/resources/
+internal/legacylinks/brand/
+internal/symbolicate/testdata/e2e/
+internal/symbolicate/testdata/proguard/
+pkg/api/testdata/
+sdk/hachi_flutter/example/android/app/src/main/res/mipmap-hdpi/
+sdk/hachi_flutter/example/android/app/src/main/res/mipmap-mdpi/
+sdk/hachi_flutter/example/android/app/src/main/res/mipmap-xhdpi/
+sdk/hachi_flutter/example/android/app/src/main/res/mipmap-xxhdpi/
+sdk/hachi_flutter/example/android/app/src/main/res/mipmap-xxxhdpi/
+sdk/hachi_flutter/example/ios/Runner/Assets.xcassets/AppIcon.appiconset/
+sdk/hachi_flutter/example/ios/Runner/Assets.xcassets/LaunchImage.imageset/
+sdk/hachi_flutter/test/fixtures/
+third_party/dartsym/testdata/

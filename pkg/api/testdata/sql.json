@@ -1,0 +1,37 @@
+{
+  "request": {
+    "sql": "SELECT name, count() AS n FROM events WHERE project_id = 1 AND ts >= now() - INTERVAL 1 DAY GROUP BY name ORDER BY n DESC LIMIT 2",
+    "max_rows": 1000
+  },
+  "response": {
+    "columns": [
+      {
+        "name": "name",
+        "type": "String"
+      },
+      {
+        "name": "n",
+        "type": "UInt64"
+      }
+    ],
+    "rows": [
+      [
+        "app_open",
+        "1520"
+      ],
+      [
+        "export_done",
+        "611"
+      ]
+    ],
+    "elapsed_ms": 38,
+    "rows_read": 912345,
+    "bytes_read": 18246900
+  },
+  "error": {
+    "error": {
+      "code": "query_timeout",
+      "message": "query exceeded 30s"
+    }
+  }
+}

@@ -1,0 +1,97 @@
+{
+  "request": {
+    "filter": {
+      "project": "clipapp",
+      "from_ms": 1795186800000,
+      "to_ms": 1795791600000,
+      "tz": "Asia/Tokyo"
+    },
+    "steps": [
+      {
+        "event": "app_open"
+      },
+      {
+        "event": "studio_open"
+      },
+      {
+        "event": "export_done",
+        "where": [
+          {
+            "prop": {
+              "kind": "event",
+              "name": "duration_ms"
+            },
+            "op": "lt",
+            "value": 60000
+          }
+        ]
+      }
+    ],
+    "window_ms": 86400000,
+    "breakdown": {
+      "kind": "column",
+      "name": "platform"
+    },
+    "limit": 3
+  },
+  "response": {
+    "overall": {
+      "steps": [
+        {
+          "event": "app_open",
+          "users": 1520
+        },
+        {
+          "event": "studio_open",
+          "users": 902,
+          "median_ms_from_prev": 41000
+        },
+        {
+          "event": "export_done",
+          "users": 611,
+          "median_ms_from_prev": 312000
+        }
+      ]
+    },
+    "breakdowns": [
+      {
+        "breakdown": "ios",
+        "steps": [
+          {
+            "event": "app_open",
+            "users": 1210
+          },
+          {
+            "event": "studio_open",
+            "users": 744,
+            "median_ms_from_prev": 39000
+          },
+          {
+            "event": "export_done",
+            "users": 520,
+            "median_ms_from_prev": 300000
+          }
+        ]
+      },
+      {
+        "breakdown": "android",
+        "steps": [
+          {
+            "event": "app_open",
+            "users": 310
+          },
+          {
+            "event": "studio_open",
+            "users": 158,
+            "median_ms_from_prev": 52000
+          },
+          {
+            "event": "export_done",
+            "users": 91,
+            "median_ms_from_prev": 355000
+          }
+        ]
+      }
+    ]
+  }
+}

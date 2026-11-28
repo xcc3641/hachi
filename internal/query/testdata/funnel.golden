@@ -1,0 +1,161 @@
+=== 3 steps, default window ===
+SELECT '' AS label, toUInt8(1) AS g, [countIf(lvl >= 1), countIf(lvl >= 2), countIf(lvl >= 3)] AS us, [ifNotFinite(quantileExactInclusiveIf(0.5)(t[2] - t[1], lvl >= 2), 0), ifNotFinite(quantileExactInclusiveIf(0.5)(t[3] - t[2], lvl >= 3), 0)] AS ms
+FROM (
+SELECT lvl, arrayMap(i -> ev[i].1, chains[lvl]) AS t, ev[chains[lvl][1]].4 AS bd
+FROM (
+ SELECT ev, arrayFold((acc, i) -> arrayMap(k -> if(k = 1,
+      if(bitTest(ev[i].3, 0), [i], acc[1]),
+      if(bitTest(ev[i].3, k - 1) AND length(acc[k - 1]) > 0 AND ev[i].1 - ev[acc[k - 1][1]].1 <= 604800000
+         AND (length(acc[k]) = 0 OR ev[acc[k - 1][1]].1 > ev[acc[k][1]].1), arrayPushBack(acc[k - 1], i), acc[k])),
+    range(1, 3 + 1)), range(1, length(ev) + 1), arrayMap(k -> CAST([], 'Array(UInt64)'), range(3))) AS chains,
+  countEqual(arrayMap(x -> length(x) > 0, chains), 1) AS lvl
+ FROM (
+  SELECT dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key) AS pk,
+    arraySort(x -> (x.1, x.2), groupUniqArray((toUnixTimestamp64Milli(ts), event_id, toUInt16(if((name = {v0:String} AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')), 1, 0) + if((name = {v1:String}), 2, 0) + if((name = {v2:String}), 4, 0)), ''))) AS ev
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+    AND ((name = {v0:String} AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC'))
+    OR (name = {v1:String})
+    OR (name = {v2:String}))
+  GROUP BY pk
+ )
+)
+WHERE lvl > 0
+)
+-- params:
+--   end = "1795359600000"
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   v0 = "app_open"
+--   v1 = "export_start"
+--   v2 = "export_done"
+
+=== breakdown/top (filters, step where, injection, internal excluded) ===
+SELECT bd, count() AS m FROM (
+SELECT lvl, arrayMap(i -> ev[i].1, chains[lvl]) AS t, ev[chains[lvl][1]].4 AS bd
+FROM (
+ SELECT ev, arrayFold((acc, i) -> arrayMap(k -> if(k = 1,
+      if(bitTest(ev[i].3, 0), [i], acc[1]),
+      if(bitTest(ev[i].3, k - 1) AND length(acc[k - 1]) > 0 AND ev[i].1 - ev[acc[k - 1][1]].1 <= 86400000
+         AND (length(acc[k]) = 0 OR ev[acc[k - 1][1]].1 > ev[acc[k][1]].1), arrayPushBack(acc[k - 1], i), acc[k])),
+    range(1, 2 + 1)), range(1, length(ev) + 1), arrayMap(k -> CAST([], 'Array(UInt64)'), range(2))) AS chains,
+  countEqual(arrayMap(x -> length(x) > 0, chains), 1) AS lvl
+ FROM (
+  SELECT dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key) AS pk,
+    arraySort(x -> (x.1, x.2), groupUniqArray((toUnixTimestamp64Milli(ts), event_id, toUInt16(if((name = {v3:String} AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')), 1, 0) + if((name = {v4:String} AND accurateCastOrNull(props.`duration_ms`, 'Float64') < {v5:Float64}), 2, 0)), if(isNull(props.`plan`), '$not_set', toString(props.`plan`))))) AS ev
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+    AND environment = {v0:String}
+    AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) NOT IN (SELECT dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`$internal`.:Bool = true)
+    AND platform = {v1:String} AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) IN (SELECT distinct_id FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`plan`.:String = {v2:String})
+    AND ((name = {v3:String} AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC'))
+    OR (name = {v4:String} AND accurateCastOrNull(props.`duration_ms`, 'Float64') < {v5:Float64}))
+  GROUP BY pk
+ )
+)
+WHERE lvl > 0
+)
+GROUP BY bd
+ORDER BY m DESC, bd
+LIMIT 3
+-- params:
+--   end = "1794841200000"
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   v0 = "production"
+--   v1 = "ios"
+--   v2 = "x'); DROP TABLE events; --\\\\t`"
+--   v3 = "x'); DROP TABLE events; --\\\\t`"
+--   v4 = "export_done"
+--   v5 = "60000"
+
+=== breakdown/main ===
+SELECT if(bd IN ({v6:String}, {v7:String}), bd, '$other') AS label, toUInt8(grouping(label)) AS g, [countIf(lvl >= 1), countIf(lvl >= 2)] AS us, [ifNotFinite(quantileExactInclusiveIf(0.5)(t[2] - t[1], lvl >= 2), 0)] AS ms
+FROM (
+SELECT lvl, arrayMap(i -> ev[i].1, chains[lvl]) AS t, ev[chains[lvl][1]].4 AS bd
+FROM (
+ SELECT ev, arrayFold((acc, i) -> arrayMap(k -> if(k = 1,
+      if(bitTest(ev[i].3, 0), [i], acc[1]),
+      if(bitTest(ev[i].3, k - 1) AND length(acc[k - 1]) > 0 AND ev[i].1 - ev[acc[k - 1][1]].1 <= 86400000
+         AND (length(acc[k]) = 0 OR ev[acc[k - 1][1]].1 > ev[acc[k][1]].1), arrayPushBack(acc[k - 1], i), acc[k])),
+    range(1, 2 + 1)), range(1, length(ev) + 1), arrayMap(k -> CAST([], 'Array(UInt64)'), range(2))) AS chains,
+  countEqual(arrayMap(x -> length(x) > 0, chains), 1) AS lvl
+ FROM (
+  SELECT dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key) AS pk,
+    arraySort(x -> (x.1, x.2), groupUniqArray((toUnixTimestamp64Milli(ts), event_id, toUInt16(if((name = {v3:String} AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')), 1, 0) + if((name = {v4:String} AND accurateCastOrNull(props.`duration_ms`, 'Float64') < {v5:Float64}), 2, 0)), if(isNull(props.`plan`), '$not_set', toString(props.`plan`))))) AS ev
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+    AND environment = {v0:String}
+    AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) NOT IN (SELECT dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`$internal`.:Bool = true)
+    AND platform = {v1:String} AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) IN (SELECT distinct_id FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`plan`.:String = {v2:String})
+    AND ((name = {v3:String} AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC'))
+    OR (name = {v4:String} AND accurateCastOrNull(props.`duration_ms`, 'Float64') < {v5:Float64}))
+  GROUP BY pk
+ )
+)
+WHERE lvl > 0
+)
+GROUP BY GROUPING SETS ((label), ())
+-- params:
+--   end = "1794841200000"
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   v0 = "production"
+--   v1 = "ios"
+--   v2 = "x'); DROP TABLE events; --\\\\t`"
+--   v3 = "x'); DROP TABLE events; --\\\\t`"
+--   v4 = "export_done"
+--   v5 = "60000"
+--   v6 = "pro"
+--   v7 = "x'); DROP TABLE events; --\\\\t`"
+
+=== person breakdown ===
+SELECT if(bd IN ({v6:String}), bd, '$other') AS label, toUInt8(grouping(label)) AS g, [countIf(lvl >= 1), countIf(lvl >= 2)] AS us, [ifNotFinite(quantileExactInclusiveIf(0.5)(t[2] - t[1], lvl >= 2), 0)] AS ms
+FROM (
+SELECT lvl, arrayMap(i -> ev[i].1, chains[lvl]) AS t, ev[chains[lvl][1]].4 AS bd
+FROM (
+ SELECT ev, arrayFold((acc, i) -> arrayMap(k -> if(k = 1,
+      if(bitTest(ev[i].3, 0), [i], acc[1]),
+      if(bitTest(ev[i].3, k - 1) AND length(acc[k - 1]) > 0 AND ev[i].1 - ev[acc[k - 1][1]].1 <= 86400000
+         AND (length(acc[k]) = 0 OR ev[acc[k - 1][1]].1 > ev[acc[k][1]].1), arrayPushBack(acc[k - 1], i), acc[k])),
+    range(1, 2 + 1)), range(1, length(ev) + 1), arrayMap(k -> CAST([], 'Array(UInt64)'), range(2))) AS chains,
+  countEqual(arrayMap(x -> length(x) > 0, chains), 1) AS lvl
+ FROM (
+  SELECT dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key) AS pk,
+    arraySort(x -> (x.1, x.2), groupUniqArray((toUnixTimestamp64Milli(ts), event_id, toUInt16(if((name = {v3:String} AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')), 1, 0) + if((name = {v4:String} AND accurateCastOrNull(props.`duration_ms`, 'Float64') < {v5:Float64}), 2, 0)), if(mapContains((SELECT mapFromArrays(groupArray(distinct_id), groupArray(toString(props.`plan`))) FROM profiles FINAL WHERE project_id = {p:Int64} AND NOT isNull(props.`plan`)), dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id)), arrayElement((SELECT mapFromArrays(groupArray(distinct_id), groupArray(toString(props.`plan`))) FROM profiles FINAL WHERE project_id = {p:Int64} AND NOT isNull(props.`plan`)), dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id)), '$not_set')))) AS ev
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+    AND environment = {v0:String}
+    AND platform = {v1:String} AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) IN (SELECT distinct_id FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`plan`.:String = {v2:String})
+    AND ((name = {v3:String} AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC'))
+    OR (name = {v4:String} AND accurateCastOrNull(props.`duration_ms`, 'Float64') < {v5:Float64}))
+  GROUP BY pk
+ )
+)
+WHERE lvl > 0
+)
+GROUP BY GROUPING SETS ((label), ())
+-- params:
+--   end = "1794841200000"
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   v0 = "production"
+--   v1 = "ios"
+--   v2 = "x'); DROP TABLE events; --\\\\t`"
+--   v3 = "x'); DROP TABLE events; --\\\\t`"
+--   v4 = "export_done"
+--   v5 = "60000"
+--   v6 = "pro"
+

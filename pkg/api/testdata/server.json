@@ -1,0 +1,9 @@
+{
+  "query": "GET /v1/server",
+  "response": {
+    "version": "0.1.0",
+    "commit": "b383aec",
+    "time_ms": 1795749165123,
+    "tz": "Asia/Tokyo"
+  }
+}

@@ -1,0 +1,132 @@
+{
+  "query": "GET /v1/stats/ingest?project=clipapp&since_ms=1795662765123",
+  "response": {
+    "since_ms": 1795662765123,
+    "spool": [
+      {
+        "topic": "analytics",
+        "backlog_bytes": 18432,
+        "segments": 1,
+        "oldest_pending_ms": 1795749164000,
+        "capacity_bytes": 2147483648,
+        "consumers": [
+          {
+            "name": "events",
+            "backlog": 12,
+            "backlog_bytes": 5040,
+            "oldest_pending_ms": 1795749164900
+          },
+          {
+            "name": "people",
+            "backlog": 44,
+            "backlog_bytes": 18432,
+            "oldest_pending_ms": 1795749164000
+          }
+        ]
+      },
+      {
+        "topic": "sentry",
+        "backlog_bytes": 0,
+        "segments": 1,
+        "capacity_bytes": 2147483648,
+        "consumers": [
+          {
+            "name": "crash",
+            "backlog": 0,
+            "backlog_bytes": 0
+          }
+        ]
+      }
+    ],
+    "batch_accepted": 33120,
+    "batch_rejected": {
+      "bad_timestamp": 4,
+      "name_too_long": 1
+    },
+    "batch_refused": {
+      "rate_limited": 2
+    },
+    "sdk_dropped": {
+      "expired": 12,
+      "over_capacity": 3
+    },
+    "sentry_events": 39,
+    "sentry_attachments": 6,
+    "sentry_items_dropped": {
+      "client_report": 41,
+      "session": 7
+    },
+    "counters": [
+      {
+        "project": "clipapp",
+        "day": "2026-11-26",
+        "kind": "rejected",
+        "reason": "bad_timestamp",
+        "n": 3
+      },
+      {
+        "project": "clipapp",
+        "day": "2026-11-27",
+        "kind": "rejected",
+        "reason": "bad_timestamp",
+        "n": 1
+      },
+      {
+        "project": "clipapp",
+        "day": "2026-11-27",
+        "kind": "rejected",
+        "reason": "name_too_long",
+        "n": 1
+      },
+      {
+        "project": "clipapp",
+        "day": "2026-11-27",
+        "kind": "sdk_dropped",
+        "reason": "expired",
+        "n": 12
+      },
+      {
+        "project": "clipapp",
+        "day": "2026-11-27",
+        "kind": "sdk_dropped",
+        "reason": "over_capacity",
+        "n": 3
+      },
+      {
+        "project": "clipapp",
+        "day": "2026-11-27",
+        "kind": "sentry_item_dropped",
+        "reason": "client_report",
+        "n": 41
+      },
+      {
+        "project": "clipapp",
+        "day": "2026-11-27",
+        "kind": "sentry_item_dropped",
+        "reason": "session",
+        "n": 7
+      }
+    ],
+    "events_consumer": {
+      "written": 33108,
+      "failures": 0,
+      "skipped": 0,
+      "dropped": 0,
+      "last_success_ms": 1795749165050,
+      "backlog": 12,
+      "oldest_pending_ms": 1795749164900
+    },
+    "crash_pipeline": {
+      "processed": 39,
+      "duplicates": 2,
+      "new_issues": 3,
+      "regressions": 0,
+      "poison": 0,
+      "attachments": 6,
+      "attachments_dropped": 0,
+      "failures": 0,
+      "last_success_ms": 1795749160200,
+      "backlog": 0
+    }
+  }
+}

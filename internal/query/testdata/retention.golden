@@ -1,0 +1,95 @@
+=== day, return = any event ===
+WITH s AS (
+  SELECT dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key) AS pk, toInt64(toUnixTimestamp(toDateTime(toDate(ts, {tz:String}), {tz:String}))) * 1000 AS c
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+    AND name = {v0:String}
+  GROUP BY pk, c
+),
+r AS (
+  SELECT dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key) AS pk, toInt64(toUnixTimestamp(toDateTime(toDate(ts, {tz:String}), {tz:String}))) * 1000 AS rb
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+  GROUP BY pk, rb
+)
+SELECT toUInt8(0) AS kind, c, toInt64(0) AS rb, count() AS n FROM s GROUP BY c
+UNION ALL
+SELECT toUInt8(1) AS kind, s.c AS c, r.rb AS rb, count() AS n FROM s INNER JOIN r ON s.pk = r.pk WHERE r.rb >= s.c GROUP BY c, rb
+-- params:
+--   end = "1794754800000"
+--   from = "1794150000000"
+--   p = "7"
+--   tz = "Asia/Tokyo"
+--   v0 = "app_open"
+
+=== week, return = any event ===
+WITH s AS (
+  SELECT dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key) AS pk, toInt64(toUnixTimestamp(toDateTime(toStartOfWeek(ts, 1, {tz:String}), {tz:String}))) * 1000 AS c
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+    AND name = {v0:String}
+  GROUP BY pk, c
+),
+r AS (
+  SELECT dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key) AS pk, toInt64(toUnixTimestamp(toDateTime(toStartOfWeek(ts, 1, {tz:String}), {tz:String}))) * 1000 AS rb
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+  GROUP BY pk, rb
+)
+SELECT toUInt8(0) AS kind, c, toInt64(0) AS rb, count() AS n FROM s GROUP BY c
+UNION ALL
+SELECT toUInt8(1) AS kind, s.c AS c, r.rb AS rb, count() AS n FROM s INNER JOIN r ON s.pk = r.pk WHERE r.rb >= s.c GROUP BY c, rb
+-- params:
+--   end = "1794754800000"
+--   from = "1794150000000"
+--   p = "7"
+--   tz = "Asia/Tokyo"
+--   v0 = "app_open"
+
+=== return event, filters, injection, internal excluded ===
+WITH s AS (
+  SELECT dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key) AS pk, toInt64(toUnixTimestamp(toDateTime(toDate(ts, {tz:String}), {tz:String}))) * 1000 AS c
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+    AND environment = {v0:String}
+    AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) NOT IN (SELECT dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`$internal`.:Bool = true)
+    AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) IN (SELECT distinct_id FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`plan`.:String IN ({v1:String}, {v2:String}))
+    AND name = {v3:String}
+  GROUP BY pk, c
+),
+r AS (
+  SELECT dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key) AS pk, toInt64(toUnixTimestamp(toDateTime(toDate(ts, {tz:String}), {tz:String}))) * 1000 AS rb
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+    AND environment = {v0:String}
+    AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) NOT IN (SELECT dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`$internal`.:Bool = true)
+    AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) IN (SELECT distinct_id FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`plan`.:String IN ({v1:String}, {v2:String}))
+    AND name = {v4:String}
+  GROUP BY pk, rb
+)
+SELECT toUInt8(0) AS kind, c, toInt64(0) AS rb, count() AS n FROM s GROUP BY c
+UNION ALL
+SELECT toUInt8(1) AS kind, s.c AS c, r.rb AS rb, count() AS n FROM s INNER JOIN r ON s.pk = r.pk WHERE r.rb >= s.c GROUP BY c, rb
+-- params:
+--   end = "1794754800000"
+--   from = "1794150000000"
+--   p = "7"
+--   tz = "UTC"
+--   v0 = "staging"
+--   v1 = "pro"
+--   v2 = "x'); DROP TABLE events; --\\\\t`"
+--   v3 = "x'); DROP TABLE events; --\\\\t`"
+--   v4 = "export_done"
+

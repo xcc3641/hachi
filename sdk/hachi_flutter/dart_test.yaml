@@ -1,0 +1,11 @@
+# Benchmarks are tagged `bench` and skipped by default.
+# Run them with: dart test -P bench
+tags:
+  bench:
+    skip: "benchmark; run with: dart test -P bench"
+presets:
+  bench:
+    tags:
+      bench:
+        skip: false
+        timeout: 10x

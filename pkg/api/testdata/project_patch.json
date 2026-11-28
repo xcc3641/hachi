@@ -1,0 +1,27 @@
+{
+  "request": {
+    "geo_enabled": true,
+    "crash_retention_days": 120,
+    "scrub_fields": [
+      "email"
+    ]
+  },
+  "response": {
+    "id": 1,
+    "slug": "clipapp",
+    "name": "Clipapp",
+    "short_prefix": "CLIPAPP",
+    "sentry_project": "071a55d7-1bbb-425b-92b1-e128e53da411",
+    "dsn_public_key": "0123456789abcdef0123456789abcdef",
+    "dsn": "https://0123456789abcdef0123456789abcdef@sentry.example.com/071a55d7-1bbb-425b-92b1-e128e53da411",
+    "created_ms": 1795272300000,
+    "settings": {
+      "geo_enabled": true,
+      "event_retention_days": 760,
+      "crash_retention_days": 120,
+      "scrub_fields": [
+        "email"
+      ]
+    }
+  }
+}

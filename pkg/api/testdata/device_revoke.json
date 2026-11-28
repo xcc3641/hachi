@@ -1,0 +1,14 @@
+{
+  "query": "DELETE /v1/devices/4",
+  "response": {
+    "id": 4,
+    "name": "Design MacBook Air",
+    "role": "viewer",
+    "projects": [
+      "clipapp"
+    ],
+    "created_ms": 1795705200000,
+    "last_used_ms": 1795740000000,
+    "revoked_ms": 1795749165123
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "request": {
+    "slug": "notepad",
+    "name": "NotePad",
+    "short_prefix": "NOTEPAD",
+    "settings": {
+      "geo_enabled": true,
+      "event_retention_days": 760,
+      "crash_retention_days": 90
+    }
+  },
+  "response": {
+    "id": 3,
+    "slug": "notepad",
+    "name": "NotePad",
+    "short_prefix": "NOTEPAD",
+    "sentry_project": "22fe4282-9ab3-4043-9146-cf0b44818ba8",
+    "dsn_public_key": "fedcba9876543210fedcba9876543210",
+    "dsn": "https://fedcba9876543210fedcba9876543210@sentry.example.com/22fe4282-9ab3-4043-9146-cf0b44818ba8",
+    "created_ms": 1795749165123,
+    "settings": {
+      "geo_enabled": true,
+      "event_retention_days": 760,
+      "crash_retention_days": 90
+    }
+  },
+  "error": {
+    "error": {
+      "code": "conflict",
+      "message": "short_prefix NOTEPAD was used before"
+    }
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "response": {
+    "error": {
+      "code": "forbidden",
+      "message": "role viewer cannot PATCH /v1/issues/{ref}"
+    }
+  }
+}

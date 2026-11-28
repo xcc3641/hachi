@@ -1,0 +1,71 @@
+<!-- Low-memory server config for a 3GB container (docs/architecture.md §8). -->
+<clickhouse>
+    <logger>
+        <level>warning</level>
+    </logger>
+
+    <!-- Hard cap below the container limit: 2.5 GiB. -->
+    <max_server_memory_usage>2684354560</max_server_memory_usage>
+    <max_server_memory_usage_to_ram_ratio>0.9</max_server_memory_usage_to_ram_ratio>
+
+    <!-- Caches -->
+    <mark_cache_size>268435456</mark_cache_size>                     <!-- 256 MiB -->
+    <index_mark_cache_size>67108864</index_mark_cache_size>          <!-- 64 MiB -->
+    <uncompressed_cache_size>67108864</uncompressed_cache_size>      <!-- 64 MiB -->
+    <index_uncompressed_cache_size>33554432</index_uncompressed_cache_size>
+    <primary_index_cache_size>134217728</primary_index_cache_size>   <!-- 128 MiB -->
+    <mmap_cache_size>256</mmap_cache_size>
+    <compiled_expression_cache_size>33554432</compiled_expression_cache_size>
+    <query_condition_cache_size>33554432</query_condition_cache_size>
+    <query_cache>
+        <max_size_in_bytes>33554432</max_size_in_bytes>
+        <max_entries>256</max_entries>
+    </query_cache>
+
+    <!-- Threads -->
+    <max_thread_pool_size>2000</max_thread_pool_size>
+    <max_concurrent_queries>50</max_concurrent_queries>
+    <background_pool_size>4</background_pool_size>
+    <background_merges_mutations_concurrency_ratio>1</background_merges_mutations_concurrency_ratio>
+    <merge_tree>
+        <!-- Must stay ≤ background_pool_size × ratio (4) or the server refuses to start.
+             Ratio is 1 since M0-5: one JSON-column merge can take ~420MiB. -->
+        <number_of_free_entries_in_pool_to_execute_mutation>2</number_of_free_entries_in_pool_to_execute_mutation>
+        <number_of_free_entries_in_pool_to_lower_max_size_of_merge>2</number_of_free_entries_in_pool_to_lower_max_size_of_merge>
+        <number_of_free_entries_in_pool_to_execute_optimize_entire_partition>2</number_of_free_entries_in_pool_to_execute_optimize_entire_partition>
+    </merge_tree>
+    <background_move_pool_size>1</background_move_pool_size>
+    <background_fetches_pool_size>1</background_fetches_pool_size>
+    <background_common_pool_size>4</background_common_pool_size>
+    <background_schedule_pool_size>16</background_schedule_pool_size>
+    <background_buffer_flush_schedule_pool_size>2</background_buffer_flush_schedule_pool_size>
+    <background_message_broker_schedule_pool_size>1</background_message_broker_schedule_pool_size>
+    <background_distributed_schedule_pool_size>1</background_distributed_schedule_pool_size>
+    <tables_loader_foreground_pool_size>2</tables_loader_foreground_pool_size>
+    <tables_loader_background_pool_size>2</tables_loader_background_pool_size>
+
+    <!-- System log tables nobody here reads. query_log stays for M0-5 benchmarks. -->
+    <trace_log remove="1"/>
+    <metric_log remove="1"/>
+    <asynchronous_metric_log remove="1"/>
+    <text_log remove="1"/>
+    <query_thread_log remove="1"/>
+    <query_views_log remove="1"/>
+    <query_metric_log remove="1"/>
+    <part_log remove="1"/>
+    <session_log remove="1"/>
+    <processors_profile_log remove="1"/>
+    <opentelemetry_span_log remove="1"/>
+    <latency_log remove="1"/>
+    <error_log remove="1"/>
+    <crash_log remove="1"/>
+    <backup_log remove="1"/>
+    <blob_storage_log remove="1"/>
+    <s3queue_log remove="1"/>
+    <asynchronous_insert_log remove="1"/>
+    <zookeeper_log remove="1"/>
+    <transactions_info_log remove="1"/>
+    <filesystem_cache_log remove="1"/>
+    <background_schedule_pool_log remove="1"/>
+    <dead_letter_queue remove="1"/>
+</clickhouse>

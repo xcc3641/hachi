@@ -1,0 +1,40 @@
+{
+  "request": {
+    "filter": {
+      "project": "clipapp",
+      "from_ms": 1795186800000,
+      "to_ms": 1795791600000,
+      "tz": "Asia/Tokyo"
+    },
+    "limit": 3
+  },
+  "response": {
+    "rows": [
+      {
+        "app_version": "1.5.1",
+        "build": "27",
+        "release": "com.acme.tide@1.5.1+27",
+        "users": 1520,
+        "crashed_users": 17,
+        "crash_free_rate": 0.9888157894736842,
+        "crash_events": 23
+      },
+      {
+        "app_version": "1.5.0",
+        "build": "27",
+        "release": "com.acme.tide@1.5.0+27",
+        "users": 210,
+        "crashed_users": 5,
+        "crash_free_rate": 0.9761904761904762,
+        "crash_events": 6
+      },
+      {
+        "app_version": "1.4.0",
+        "build": "21",
+        "users": 0,
+        "crashed_users": 0,
+        "crash_free_rate": null
+      }
+    ]
+  }
+}

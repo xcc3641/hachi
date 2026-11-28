@@ -1,0 +1,8 @@
+.env
+*.secret
+*.keys
+/bin/
+/build/
+/data/
+.DS_Store
+deploy/dev/.env

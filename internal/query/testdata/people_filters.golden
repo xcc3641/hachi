@@ -1,0 +1,59 @@
+=== person breakdown/top, internal excluded ===
+SELECT s, bd, m FROM (
+SELECT 0 AS s, if(mapContains((SELECT mapFromArrays(groupArray(distinct_id), groupArray(toString(props.`plan`))) FROM profiles FINAL WHERE project_id = {p:Int64} AND NOT isNull(props.`plan`)), dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id)), arrayElement((SELECT mapFromArrays(groupArray(distinct_id), groupArray(toString(props.`plan`))) FROM profiles FINAL WHERE project_id = {p:Int64} AND NOT isNull(props.`plan`)), dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id)), '$not_set') AS bd, uniq(dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key)) AS m
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND name = {v0:String}
+  AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) NOT IN (SELECT dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`$internal`.:Bool = true)
+GROUP BY bd
+)
+ORDER BY s, m DESC, bd
+LIMIT 10 BY s
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "Asia/Tokyo"
+--   v0 = "app_open"
+
+=== person breakdown/main ===
+SELECT 0 AS s, toInt64(toUnixTimestamp(toDateTime(toDate(ts, {tz:String}), {tz:String}))) * 1000 AS b, if(if(mapContains((SELECT mapFromArrays(groupArray(distinct_id), groupArray(toString(props.`plan`))) FROM profiles FINAL WHERE project_id = {p:Int64} AND NOT isNull(props.`plan`)), dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id)), arrayElement((SELECT mapFromArrays(groupArray(distinct_id), groupArray(toString(props.`plan`))) FROM profiles FINAL WHERE project_id = {p:Int64} AND NOT isNull(props.`plan`)), dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id)), '$not_set') IN ({v0:String}), if(mapContains((SELECT mapFromArrays(groupArray(distinct_id), groupArray(toString(props.`plan`))) FROM profiles FINAL WHERE project_id = {p:Int64} AND NOT isNull(props.`plan`)), dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id)), arrayElement((SELECT mapFromArrays(groupArray(distinct_id), groupArray(toString(props.`plan`))) FROM profiles FINAL WHERE project_id = {p:Int64} AND NOT isNull(props.`plan`)), dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id)), '$not_set'), '$other') AS bd, toUInt64(0) AS c, uniq(dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key)) AS u
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND name = {v1:String}
+  AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) NOT IN (SELECT dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`$internal`.:Bool = true)
+GROUP BY GROUPING SETS ((b, bd), (bd))
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "Asia/Tokyo"
+--   v0 = "pro"
+--   v1 = "app_open"
+
+=== events, internal excluded ===
+SELECT toString(event_id), toUnixTimestamp64Milli(ts), toUnixTimestamp64Milli(client_ts), toUnixTimestamp64Milli(received_at),
+  name, distinct_id, session_id, platform, os, os_version, app_version, build, device_model, locale, tz_offset, sdk,
+  environment, country, toJSONString(props)
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) NOT IN (SELECT dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`$internal`.:Bool = true)
+ORDER BY ts DESC, event_id DESC
+LIMIT 1 BY event_id
+LIMIT 10
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+
+=== has internal ===
+SELECT count() FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`$internal`.:Bool = true
+-- params:
+--   p = "7"
+

@@ -1,0 +1,127 @@
+{
+  "request": {
+    "filter": {
+      "project": "clipapp-web",
+      "from_ms": 1795186800000,
+      "to_ms": 1795359600000,
+      "tz": "Asia/Tokyo",
+      "where": [
+        {
+          "prop": {
+            "kind": "event",
+            "name": "device"
+          },
+          "op": "eq",
+          "value": "mobile"
+        }
+      ]
+    },
+    "interval": "day",
+    "top": [
+      {
+        "kind": "pages",
+        "limit": 3
+      },
+      {
+        "kind": "referrers"
+      },
+      {
+        "kind": "events",
+        "limit": 5
+      }
+    ]
+  },
+  "response": {
+    "summary": {
+      "pageviews": 412,
+      "events": 236,
+      "visitors": 187,
+      "visits": 203,
+      "bounces": 121,
+      "bounce_rate": 0.5960591133004927,
+      "avg_visit_ms": 48250
+    },
+    "previous": {
+      "pageviews": 380,
+      "events": 198,
+      "visitors": 170,
+      "visits": 188,
+      "bounces": 117,
+      "bounce_rate": 0.6223404255319149,
+      "avg_visit_ms": 41010
+    },
+    "previous_from_ms": 1795014000000,
+    "interval": "day",
+    "buckets_ms": [
+      1795186800000,
+      1795273200000
+    ],
+    "pageviews": [
+      198,
+      214
+    ],
+    "visitors": [
+      93,
+      101
+    ],
+    "rankings": [
+      {
+        "kind": "pages",
+        "rows": [
+          {
+            "value": "/",
+            "pageviews": 251,
+            "visitors": 160
+          },
+          {
+            "value": "/download",
+            "pageviews": 64,
+            "visitors": 51
+          },
+          {
+            "value": "/en/docs",
+            "pageviews": 30,
+            "visitors": 22
+          }
+        ]
+      },
+      {
+        "kind": "referrers",
+        "rows": [
+          {
+            "value": "",
+            "pageviews": 170,
+            "visitors": 96
+          },
+          {
+            "value": "l.threads.com",
+            "pageviews": 151,
+            "visitors": 61
+          },
+          {
+            "value": "google.com",
+            "pageviews": 40,
+            "visitors": 18
+          }
+        ]
+      },
+      {
+        "kind": "events",
+        "rows": [
+          {
+            "value": "hero-demo-play",
+            "pageviews": 0,
+            "visitors": 88,
+            "events": 102
+          },
+          {
+            "value": "store-click",
+            "pageviews": 0,
+            "visitors": 31,
+            "events": 35
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "query": "GET /v1/devices",
+  "response": {
+    "devices": [
+      {
+        "id": 3,
+        "name": "MacBook Pro",
+        "role": "admin",
+        "created_ms": 1795749165123,
+        "last_used_ms": 1795749165123,
+        "current": true
+      },
+      {
+        "id": 4,
+        "name": "Design MacBook Air",
+        "role": "viewer",
+        "projects": [
+          "clipapp"
+        ],
+        "created_ms": 1795705200000,
+        "last_used_ms": 1795740000000
+      }
+    ]
+  }
+}

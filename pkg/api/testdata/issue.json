@@ -1,0 +1,56 @@
+{
+  "query": "GET /v1/issues/CLIPAPP-26",
+  "response": {
+    "id": 26,
+    "short_id": "CLIPAPP-26",
+    "project": "clipapp",
+    "title": "StateError: Bad state: encoder already closed",
+    "culprit": "video_encoder in VideoEncoder.close",
+    "level": "error",
+    "status": "resolved",
+    "platform": "other",
+    "count": 41,
+    "user_count": 17,
+    "first_seen_ms": 1795272300000,
+    "last_seen_ms": 1795748400123,
+    "first_release": "com.acme.tide@1.4.1+22",
+    "last_release": "com.acme.tide@1.5.1+27",
+    "resolved_in_release": "com.acme.tide@1.5.2+29",
+    "resolved_at_ms": 1795749165123,
+    "legacy_id": "5d3f6c2e-8a8e-4a1f-9c2b-0b6f4d8e7a10",
+    "regression_count": 1,
+    "fingerprint_count": 2,
+    "latest_event": {
+      "event_id": "fc6d8c0c43fc4630ad850ee518f1b9d0",
+      "ts": 1795748460000,
+      "level": "error",
+      "title": "StateError: Bad state: encoder already closed",
+      "release": "com.acme.tide@1.5.1+27",
+      "environment": "production",
+      "user_id": "8b1c5d0e-4c55-4a51-9a0a-3a3c0b9d2f11",
+      "platform": "other"
+    },
+    "history": [
+      {
+        "id": 101,
+        "kind": "created",
+        "to_status": "unresolved",
+        "at_ms": 1795272300000
+      },
+      {
+        "id": 140,
+        "kind": "status_changed",
+        "from_status": "unresolved",
+        "to_status": "resolved",
+        "release": "com.acme.tide@1.5.2+29",
+        "actor": "cli:lake",
+        "at_ms": 1795749165123,
+        "details": {
+          "from": "unresolved",
+          "resolved_in_release": "com.acme.tide@1.5.2+29",
+          "to": "resolved"
+        }
+      }
+    ]
+  }
+}

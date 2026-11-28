@@ -1,0 +1,17 @@
+{
+  "query": "GET /v1/meta/event-names?project=clipapp&search=open&limit=20",
+  "response": {
+    "names": [
+      {
+        "name": "app_open",
+        "count_30d": 45210,
+        "last_seen_ms": 1795748400123
+      },
+      {
+        "name": "studio_open",
+        "count_30d": 20877,
+        "last_seen_ms": 1795748300000
+      }
+    ]
+  }
+}

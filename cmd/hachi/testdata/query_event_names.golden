@@ -1,0 +1,18 @@
+## request
+?limit=20&project=clipapp&search=open
+## --json
+{
+  "names": [
+    {
+      "name": "app_open",
+      "count_30d": 45210,
+      "last_seen_ms": 1795748400123
+    },
+    {
+      "name": "studio_open",
+      "count_30d": 20877,
+      "last_seen_ms": 1795748300000
+    }
+  ]
+}
+## text

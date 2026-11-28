@@ -1,0 +1,36 @@
+## request
+?project=clipapp
+## --json
+{
+  "distinct_id": "8b1c5d0e-4c55-4a51-9a0a-3a3c0b9d2f11",
+  "aliases": [
+    "a7f3e2d1-0000-4000-8000-00000000abcd"
+  ],
+  "identified": true,
+  "props": {
+    "first_app_version": "1.4.1",
+    "locale": "ja",
+    "vip_active": true
+  },
+  "first_seen_ms": 1795272300000,
+  "last_seen_ms": 1795748400123,
+  "event_count": 1225,
+  "crash_count": 2,
+  "alias_props": {
+    "a7f3e2d1-0000-4000-8000-00000000abcd": {
+      "utm_source": "ad"
+    }
+  }
+}
+## text
+field        value
+distinct_id  8b1c5d0e-4c55-4a51-9a0a-3a3c0b9d2f11
+identified   yes
+aliases      a7f3e2d1-0000-4000-8000-00000000abcd
+first_seen   2026-11-21 23:45:00
+last_seen    2026-11-27 12:00:00
+events       1225
+crashes      2
+
+props: {"first_app_version":"1.4.1","locale":"ja","vip_active":true}
+props on a7f3e2d1-0000-4000-8000-00000000abcd: {"utm_source":"ad"}

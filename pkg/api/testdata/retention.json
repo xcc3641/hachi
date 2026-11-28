@@ -1,0 +1,46 @@
+{
+  "request": {
+    "filter": {
+      "project": "clipapp",
+      "from_ms": 1795186800000,
+      "to_ms": 1795791600000,
+      "tz": "Asia/Tokyo"
+    },
+    "start_event": "app_open",
+    "return_event": "export_done",
+    "interval": "day",
+    "periods": 3
+  },
+  "response": {
+    "interval": "day",
+    "cohorts": [
+      {
+        "start_ms": 1795186800000,
+        "users": 300,
+        "retained": [
+          120,
+          64,
+          51,
+          40
+        ]
+      },
+      {
+        "start_ms": 1795273200000,
+        "users": 280,
+        "retained": [
+          101,
+          60,
+          44
+        ]
+      },
+      {
+        "start_ms": 1795359600000,
+        "users": 310,
+        "retained": [
+          130,
+          70
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,13 @@
+# gitleaks config for scripts/guard.sh: the default rules, minus the
+# obviously fake keys that tests and docs use.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "fake keys of tests and docs"
+regexes = [
+  '0123456789abcdef',
+  'fedcba9876543210',
+  'hk_pub_9f86d081884c7d659a2feaa0c55ad015', # first half of sha256("test")
+  'aee3b3ce-4ef8-5745-4e46-22561ee7caz8',    # invalid id, path traversal test
+]

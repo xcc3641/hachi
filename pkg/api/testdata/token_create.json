@@ -1,0 +1,28 @@
+{
+  "request": {
+    "kind": "cli",
+    "name": "daily triage",
+    "role": "member",
+    "projects": [
+      "clipapp",
+      "yak"
+    ],
+    "expires_ms": 1827285165123
+  },
+  "response": {
+    "token": {
+      "id": 7,
+      "kind": "cli",
+      "name": "daily triage",
+      "prefix": "hk_cli_3f9a2",
+      "role": "member",
+      "projects": [
+        "clipapp",
+        "yak"
+      ],
+      "created_ms": 1795749165123,
+      "expires_ms": 1827285165123
+    },
+    "secret": "hk_cli_3f9a200000000000000000000000000000000000000000000000c0ffee1234ab"
+  }
+}

@@ -1,0 +1,280 @@
+=== count/hour ===
+SELECT 0 AS s, toInt64(toUnixTimestamp(toStartOfHour(ts, {tz:String}))) * 1000 AS b, '' AS bd, count() AS c, toUInt64(0) AS u
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND name = {v0:String}
+GROUP BY GROUPING SETS ((b, bd), (bd))
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "Asia/Tokyo"
+--   v0 = "app_open"
+
+=== count/day ===
+SELECT 0 AS s, toInt64(toUnixTimestamp(toDateTime(toDate(ts, {tz:String}), {tz:String}))) * 1000 AS b, '' AS bd, count() AS c, toUInt64(0) AS u
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND name = {v0:String}
+GROUP BY GROUPING SETS ((b, bd), (bd))
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "Asia/Tokyo"
+--   v0 = "app_open"
+
+=== count/week ===
+SELECT 0 AS s, toInt64(toUnixTimestamp(toDateTime(toStartOfWeek(ts, 1, {tz:String}), {tz:String}))) * 1000 AS b, '' AS bd, count() AS c, toUInt64(0) AS u
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND name = {v0:String}
+GROUP BY GROUPING SETS ((b, bd), (bd))
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "Asia/Tokyo"
+--   v0 = "app_open"
+
+=== count/month ===
+SELECT 0 AS s, toInt64(toUnixTimestamp(toDateTime(toStartOfMonth(ts, {tz:String}), {tz:String}))) * 1000 AS b, '' AS bd, count() AS c, toUInt64(0) AS u
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND name = {v0:String}
+GROUP BY GROUPING SETS ((b, bd), (bd))
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "Asia/Tokyo"
+--   v0 = "app_open"
+
+=== unique_users/hour ===
+SELECT 0 AS s, toInt64(toUnixTimestamp(toStartOfHour(ts, {tz:String}))) * 1000 AS b, '' AS bd, toUInt64(0) AS c, uniq(dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key)) AS u
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND name = {v0:String}
+GROUP BY GROUPING SETS ((b, bd), (bd))
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "Asia/Tokyo"
+--   v0 = "app_open"
+
+=== unique_users/day ===
+SELECT 0 AS s, toInt64(toUnixTimestamp(toDateTime(toDate(ts, {tz:String}), {tz:String}))) * 1000 AS b, '' AS bd, toUInt64(0) AS c, uniq(dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key)) AS u
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND name = {v0:String}
+GROUP BY GROUPING SETS ((b, bd), (bd))
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "Asia/Tokyo"
+--   v0 = "app_open"
+
+=== unique_users/week ===
+SELECT 0 AS s, toInt64(toUnixTimestamp(toDateTime(toStartOfWeek(ts, 1, {tz:String}), {tz:String}))) * 1000 AS b, '' AS bd, toUInt64(0) AS c, uniq(dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key)) AS u
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND name = {v0:String}
+GROUP BY GROUPING SETS ((b, bd), (bd))
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "Asia/Tokyo"
+--   v0 = "app_open"
+
+=== unique_users/month ===
+SELECT 0 AS s, toInt64(toUnixTimestamp(toDateTime(toStartOfMonth(ts, {tz:String}), {tz:String}))) * 1000 AS b, '' AS bd, toUInt64(0) AS c, uniq(dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key)) AS u
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND name = {v0:String}
+GROUP BY GROUPING SETS ((b, bd), (bd))
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "Asia/Tokyo"
+--   v0 = "app_open"
+
+=== per_user/hour ===
+SELECT 0 AS s, toInt64(toUnixTimestamp(toStartOfHour(ts, {tz:String}))) * 1000 AS b, '' AS bd, count() AS c, uniq(dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key)) AS u
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND name = {v0:String}
+GROUP BY GROUPING SETS ((b, bd), (bd))
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "Asia/Tokyo"
+--   v0 = "app_open"
+
+=== per_user/day ===
+SELECT 0 AS s, toInt64(toUnixTimestamp(toDateTime(toDate(ts, {tz:String}), {tz:String}))) * 1000 AS b, '' AS bd, count() AS c, uniq(dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key)) AS u
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND name = {v0:String}
+GROUP BY GROUPING SETS ((b, bd), (bd))
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "Asia/Tokyo"
+--   v0 = "app_open"
+
+=== per_user/week ===
+SELECT 0 AS s, toInt64(toUnixTimestamp(toDateTime(toStartOfWeek(ts, 1, {tz:String}), {tz:String}))) * 1000 AS b, '' AS bd, count() AS c, uniq(dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key)) AS u
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND name = {v0:String}
+GROUP BY GROUPING SETS ((b, bd), (bd))
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "Asia/Tokyo"
+--   v0 = "app_open"
+
+=== per_user/month ===
+SELECT 0 AS s, toInt64(toUnixTimestamp(toDateTime(toStartOfMonth(ts, {tz:String}), {tz:String}))) * 1000 AS b, '' AS bd, count() AS c, uniq(dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key)) AS u
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND name = {v0:String}
+GROUP BY GROUPING SETS ((b, bd), (bd))
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "Asia/Tokyo"
+--   v0 = "app_open"
+
+=== breakdown/top ===
+SELECT s, bd, m FROM (
+SELECT 0 AS s, if(isNull(props.`utm.source`), '$not_set', toString(props.`utm.source`)) AS bd, uniq(dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key)) AS m
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND name = {v0:String}
+  AND environment = {v1:String}
+  AND platform = {v2:String} AND props.`plan`.:String IN ({v3:String}, {v4:String})
+GROUP BY bd
+UNION ALL
+SELECT 1 AS s, if(isNull(props.`utm.source`), '$not_set', toString(props.`utm.source`)) AS bd, uniq(dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key)) AS m
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND name = {v5:String}
+  AND environment = {v6:String}
+  AND platform = {v7:String} AND props.`plan`.:String IN ({v8:String}, {v9:String})
+  AND (app_version != '' AND arrayMap(x -> toUInt64OrZero(x), splitByChar('.', app_version)) >= arrayMap(x -> toUInt64OrZero(x), splitByChar('.', {v10:String})))
+GROUP BY bd
+)
+ORDER BY s, m DESC, bd
+LIMIT 3 BY s
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "America/New_York"
+--   v0 = "export_done"
+--   v1 = "production"
+--   v10 = "1.5.0"
+--   v2 = "ios"
+--   v3 = "pro"
+--   v4 = "trial"
+--   v5 = "app_open"
+--   v6 = "production"
+--   v7 = "ios"
+--   v8 = "pro"
+--   v9 = "trial"
+
+=== breakdown/main (series 1 has no data) ===
+SELECT 0 AS s, toInt64(toUnixTimestamp(toDateTime(toDate(ts, {tz:String}), {tz:String}))) * 1000 AS b, if(if(isNull(props.`utm.source`), '$not_set', toString(props.`utm.source`)) IN ({v0:String}, {v1:String}), if(isNull(props.`utm.source`), '$not_set', toString(props.`utm.source`)), '$other') AS bd, toUInt64(0) AS c, uniq(dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key)) AS u
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND name = {v2:String}
+  AND environment = {v3:String}
+  AND platform = {v4:String} AND props.`plan`.:String IN ({v5:String}, {v6:String})
+GROUP BY GROUPING SETS ((b, bd), (bd))
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "America/New_York"
+--   v0 = "google"
+--   v1 = "$not_set"
+--   v2 = "export_done"
+--   v3 = "production"
+--   v4 = "ios"
+--   v5 = "pro"
+--   v6 = "trial"
+
+=== fast/top ===
+SELECT s, bd, m FROM (
+SELECT 0 AS s, if(app_version = '', '$not_set', toString(app_version)) AS bd, uniqMerge(users) AS m
+FROM daily_users
+WHERE project_id = {p:Int64}
+  AND hour >= toDateTime(intDiv({from:Int64}, 1000), 'UTC')
+  AND hour < toDateTime(intDiv({to:Int64}, 1000), 'UTC')
+  AND platform = {v0:String}
+GROUP BY bd
+)
+ORDER BY s, m DESC, bd
+LIMIT 10 BY s
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "Asia/Tokyo"
+--   v0 = "ios"
+
+=== fast/main ===
+SELECT 0 AS s, toInt64(toUnixTimestamp(toDateTime(toDate(hour, {tz:String}), {tz:String}))) * 1000 AS b, if(if(app_version = '', '$not_set', toString(app_version)) IN ({v0:String}), if(app_version = '', '$not_set', toString(app_version)), '$other') AS bd, toUInt64(0) AS c, uniqMerge(users) AS u
+FROM daily_users
+WHERE project_id = {p:Int64}
+  AND hour >= toDateTime(intDiv({from:Int64}, 1000), 'UTC')
+  AND hour < toDateTime(intDiv({to:Int64}, 1000), 'UTC')
+  AND platform = {v1:String}
+GROUP BY GROUPING SETS ((b, bd), (bd))
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "Asia/Tokyo"
+--   v0 = "1.5.1"
+--   v1 = "ios"
+

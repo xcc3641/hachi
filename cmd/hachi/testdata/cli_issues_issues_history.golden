@@ -1,0 +1,31 @@
+## requests
+GET /v1/issues/CLIPAPP-26
+## --json
+{
+  "history": [
+    {
+      "id": 101,
+      "kind": "created",
+      "to_status": "unresolved",
+      "at_ms": 1795272300000
+    },
+    {
+      "id": 140,
+      "kind": "status_changed",
+      "from_status": "unresolved",
+      "to_status": "resolved",
+      "release": "com.acme.tide@1.5.2+29",
+      "actor": "cli:lake",
+      "at_ms": 1795749165123,
+      "details": {
+        "from": "unresolved",
+        "resolved_in_release": "com.acme.tide@1.5.2+29",
+        "to": "resolved"
+      }
+    }
+  ]
+}
+## text
+TIME              KIND            FROM        TO          RELEASE                 ACTOR
+2026-11-21 23:45  created         -           unresolved  -                       -
+2026-11-27 12:12  status_changed  unresolved  resolved    com.acme.tide@1.5.2+29  cli:lake

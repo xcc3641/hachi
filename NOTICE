@@ -1,0 +1,18 @@
+hachi
+Copyright (c) 2026 Hugo. MIT License, see LICENSE.
+
+Third-party code copied or adapted into this repository:
+
+| Path | Upstream | License | Copyright |
+|---|---|---|---|
+| `third_party/dartsym/` | dartsym (Dart symbolizer), copied whole; its own `go.mod` dropped | MIT (`third_party/dartsym/LICENSE` kept) | 2026 crashlite authors (Hugo) |
+| `internal/ingest/web/script.js`, `/api/send` handling | Umami `src/tracker/index.ts`, `src/app/api/send/route.ts`, `src/lib/detect.ts` (v3.5.0): behaviour re-implemented as a small script (payload fields, URL / referrer normalisation, History API hooks, `data-umami-event` clicks, `window.umami.track` / `identify`); no file copied verbatim | MIT | 2022 Umami Software, Inc. |
+
+Files whose header says "Ported from crashlite …" (symbolication, debug
+files, attachments, sentry-cli upload, Discord alert layout, release
+ordering) and the symbol files of a small demo app under
+`internal/symbolicate/testdata/` and `third_party/dartsym/testdata/` come
+from the same author's earlier project; every one of those source files has
+only that author in its history. They contain no third-party code.
+
+Go module and Dart package dependencies and their licenses: THIRD_PARTY.md.

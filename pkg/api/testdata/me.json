@@ -1,0 +1,9 @@
+{
+  "query": "GET /v1/me",
+  "response": {
+    "kind": "device",
+    "id": 3,
+    "name": "MacBook Pro",
+    "role": "admin"
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "type": "new_issue",
+  "rule": {
+    "id": 1,
+    "name": "Discord: new or regressed issues"
+  },
+  "fired_ms": 1795767300000,
+  "project": {
+    "id": 1,
+    "slug": "clipapp",
+    "name": "ClipApp"
+  },
+  "issue": {
+    "id": 26,
+    "short_id": "CLIPAPP-26",
+    "title": "StateError: Bad state: payment amount",
+    "culprit": "main.dart in PaymentValidator.validateAmount",
+    "level": "error",
+    "count": 12,
+    "user_count": 4,
+    "first_release": "com.example.clipapp@0.9.1+8",
+    "last_release": "com.example.clipapp@0.9.2+9",
+    "first_seen_ms": 1795763700000,
+    "last_seen_ms": 1795767300000
+  },
+  "event": {
+    "event_id": "0123456789abcdef0123456789abcdef",
+    "ts_ms": 1795767300000,
+    "release": "com.example.clipapp@0.9.2+9",
+    "environment": "production",
+    "platform": "other",
+    "os": "iOS 18.4",
+    "top_frame": "PaymentValidator.validateAmount (lib/main.dart:11)",
+    "late_event": false
+  },
+  "spike": null,
+  "deep_link": "hachi://issue/CLIPAPP-26",
+  "text": "[ClipApp] New issue CLIPAPP-26: StateError: Bad state: payment amount\n12 events · 4 users · error · 0.9.2+9 · production · iOS 18.4\nat PaymentValidator.validateAmount (lib/main.dart:11)\nhachi://issue/CLIPAPP-26"
+}

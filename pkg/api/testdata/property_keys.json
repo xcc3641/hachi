@@ -1,0 +1,29 @@
+{
+  "query": "GET /v1/meta/property-keys?project=clipapp&kind=event&event=export_done&limit=100",
+  "response": {
+    "keys": [
+      {
+        "kind": "event",
+        "name": "duration_ms",
+        "types": [
+          "number"
+        ]
+      },
+      {
+        "kind": "event",
+        "name": "vip_active",
+        "types": [
+          "bool"
+        ]
+      },
+      {
+        "kind": "event",
+        "name": "resolution",
+        "types": [
+          "string",
+          "number"
+        ]
+      }
+    ]
+  }
+}

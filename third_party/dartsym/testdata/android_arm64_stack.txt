@@ -1,0 +1,18 @@
+CRASHDEMO Bad state: total too large: 18
+*** *** *** *** *** *** *** *** *** *** *** *** *** *** *** ***
+pid: 29309, tid: 544598904904, name 1.ui
+os: android arch: arm64 comp: yes sim: no
+build_id: 'ceb3e3aef84e45574e4622561ee7caf8'
+isolate_dso_base: 7b5d2a0000, vm_dso_base: 0
+isolate_instructions: 7b5d340000, vm_instructions: 0
+    #00 abs 0000007b5d366f67 virt 00000000000c6f67 _kDartSnapshotText+0x26f67
+    #01 abs 0000007b5d366ebf virt 00000000000c6ebf _kDartSnapshotText+0x26ebf
+    #02 abs 0000007b5d366e33 virt 00000000000c6e33 _kDartSnapshotText+0x26e33
+    #03 abs 0000007b5d4e2213 virt 0000000000242213 _kDartSnapshotText+0x1a2213
+    #04 abs 0000007b5d4cda9b virt 000000000022da9b _kDartSnapshotText+0x18da9b
+    #05 abs 0000007b5d39ec63 virt 00000000000fec63 _kDartSnapshotText+0x5ec63
+    #06 abs 0000007b5d4c0ee3 virt 0000000000220ee3 _kDartSnapshotText+0x180ee3
+    #07 abs 0000007b5d358ecb virt 00000000000b8ecb _kDartSnapshotText+0x18ecb
+    #08 abs 0000007b5d358e53 virt 00000000000b8e53 _kDartSnapshotText+0x18e53
+    #09 abs 0000007b5d4e4013 virt 0000000000244013 _kDartSnapshotText+0x1a4013
+    #10 abs 0000007b5d4bdbeb virt 000000000021dbeb _kDartSnapshotText+0x17dbeb

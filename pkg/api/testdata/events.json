@@ -1,0 +1,49 @@
+{
+  "request": {
+    "filter": {
+      "project": "clipapp",
+      "from_ms": 1795186800000,
+      "to_ms": 1795791600000,
+      "tz": "Asia/Tokyo"
+    },
+    "events": [
+      "export_done",
+      "app_open"
+    ],
+    "distinct_id": "8b1c5d0e-4c55-4a51-9a0a-3a3c0b9d2f11",
+    "cursor": "1795748500000_9b2e6d4a-1111-4c3b-8a7e-2f6d5c4b3a21",
+    "limit": 100
+  },
+  "response": {
+    "events": [
+      {
+        "id": "0f8fad5b-d9cb-469f-a165-70867728950e",
+        "ts": 1795748400123,
+        "received_at_ms": 1795748401002,
+        "name": "export_done",
+        "distinct_id": "8b1c5d0e-4c55-4a51-9a0a-3a3c0b9d2f11",
+        "session_id": "6d1f0c1a-0d0b-4a8e-8d43-c1f0e2a7b9d4",
+        "platform": "ios",
+        "os": "iOS",
+        "os_version": "18.1",
+        "app_version": "1.5.1",
+        "build": "27",
+        "device_model": "iPhone16,2",
+        "locale": "ja_JP",
+        "tz_offset": 540,
+        "sdk": "hachi_flutter/0.1.0",
+        "environment": "production",
+        "props": {
+          "duration_ms": 1200,
+          "vip_active": true,
+          "order_id": 12345678901234567890,
+          "tags": [
+            "4k",
+            "hdr"
+          ]
+        }
+      }
+    ],
+    "next_cursor": "1795748400123_0f8fad5b-d9cb-469f-a165-70867728950e"
+  }
+}

@@ -1,0 +1,31 @@
+{
+  "query": "GET /v1/issues/CLIPAPP-26/tags?limit=3",
+  "response": {
+    "events": 84,
+    "tags": [
+      {
+        "key": "device",
+        "total": 84,
+        "values": [
+          {"value": "iPhone15,2", "count": 50},
+          {"value": "iPhone16,1", "count": 30},
+          {"value": "iPhone14,7", "count": 4}
+        ]
+      },
+      {
+        "key": "os",
+        "total": 84,
+        "values": [
+          {"value": "iOS 18.4", "count": 84}
+        ]
+      },
+      {
+        "key": "writer_status",
+        "total": 21,
+        "values": [
+          {"value": "failed", "count": 21}
+        ]
+      }
+    ]
+  }
+}

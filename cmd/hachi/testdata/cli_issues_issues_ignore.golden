@@ -1,0 +1,27 @@
+## requests
+PATCH /v1/issues/26 {"status":"ignored","ignore_until_ms":1796050800000,"ignore_count":100}
+## --json
+{
+  "issues": [
+    {
+      "id": 26,
+      "short_id": "CLIPAPP-26",
+      "project": "clipapp",
+      "title": "StateError: Bad state: encoder already closed",
+      "culprit": "video_encoder in VideoEncoder.close",
+      "level": "error",
+      "status": "resolved",
+      "platform": "other",
+      "count": 41,
+      "user_count": 17,
+      "first_seen_ms": 1795272300000,
+      "last_seen_ms": 1795748400123,
+      "first_release": "com.acme.tide@1.4.1+22",
+      "last_release": "com.acme.tide@1.5.1+27",
+      "resolved_in_release": "com.acme.tide@1.5.2+29",
+      "resolved_at_ms": 1795749165123,
+      "legacy_id": "5d3f6c2e-8a8e-4a1f-9c2b-0b6f4d8e7a10"
+    }
+  ]
+}
+## text

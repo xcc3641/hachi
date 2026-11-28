@@ -1,0 +1,18 @@
+{
+  "request": {
+    "enabled": false,
+    "cooldown_ms": 600000
+  },
+  "response": {
+    "id": 1,
+    "name": "Discord: new or regressed issues",
+    "enabled": false,
+    "trigger": "new_or_regressed",
+    "min_level": "error",
+    "cooldown_ms": 600000,
+    "webhook_url": "https://discord.com/api/webhooks/000000/example",
+    "format": "discord",
+    "created_ms": 1795272300000,
+    "last_fired_ms": 1795740000000
+  }
+}

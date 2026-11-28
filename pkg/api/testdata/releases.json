@@ -1,0 +1,40 @@
+{
+  "query": "GET /v1/releases?project=clipapp&limit=20",
+  "response": {
+    "releases": [
+      {
+        "id": 3,
+        "project": "clipapp",
+        "version": "com.acme.tide@1.5.1+27",
+        "package": "com.acme.tide",
+        "version_name": "1.5.1",
+        "build": "27",
+        "created_ms": 1795359600000,
+        "released_ms": 1795359660000,
+        "first_event_ms": 1795400000000,
+        "last_event_ms": 1795748460000,
+        "event_count": 52,
+        "new_issues": 4,
+        "symbols": "partial",
+        "missing_debug_ids": [
+          "0eb85352-5a3b-88e7-ef3f-c2cabd0b5fea"
+        ],
+        "crash_free_rate": 0.9888157894736842
+      },
+      {
+        "id": 4,
+        "project": "clipapp",
+        "version": "com.acme.tide@1.5.2+29",
+        "package": "com.acme.tide",
+        "version_name": "1.5.2",
+        "build": "29",
+        "created_ms": 1795749000000,
+        "event_count": 0,
+        "new_issues": 0,
+        "symbols": "unknown",
+        "crash_free_rate": null
+      }
+    ],
+    "next_cursor": "1795359600000_3"
+  }
+}

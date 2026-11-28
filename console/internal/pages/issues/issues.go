@@ -1,0 +1,450 @@
+// Package issues is the crash issue list (M4-5): a virtual table of the
+// current project's issues in the top bar's time range, a filter bar,
+// cursor pages loaded as the table scrolls to its end, and bulk resolve
+// / ignore for members. logic.go holds the pure parts the issue and
+// releases pages share.
+package issues
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/egoist/mygo/ui"
+
+	"github.com/xcc3641/hachi/console/internal/conn"
+	"github.com/xcc3641/hachi/console/internal/kit"
+	"github.com/xcc3641/hachi/console/internal/nav"
+	"github.com/xcc3641/hachi/console/internal/style"
+	"github.com/xcc3641/hachi/console/internal/widgets"
+	"github.com/xcc3641/hachi/pkg/api"
+	"github.com/xcc3641/hachi/pkg/api/client"
+)
+
+// Page is registered in pages.go. hachi://project/<slug>/issues opens it
+// on that project.
+var Page = nav.Page{
+	ID:      "issues",
+	Title:   "Issues",
+	Icon:    kit.IconIssues,
+	Group:   nav.GroupCrash,
+	Links:   []string{"project/{project}/issues"},
+	Sources: nav.SourcesCrash,
+	Build: func(pc nav.PageContext) nav.View {
+		s := newList(pc)
+		return s.view
+	},
+}
+
+// CanChange says whether the session may change issue status (member+).
+func CanChange(pc nav.PageContext) bool {
+	me := pc.Me()
+	return me != nil && me.Role.Allows(api.RoleMember)
+}
+
+// list is the page's state.
+type list struct {
+	pc     nav.PageContext
+	filter Filter
+	search string // the search box, applied to filter.Query after SearchDelay
+	edited time.Time
+
+	first *kit.Resource[*api.IssueListResponse]
+	base  *api.IssueListResponse // the first page the rows start from
+	rows  []api.Issue
+	next  string
+	more  bool // a next page is loading
+	gen   int  // bumped with base: a next page of an older base is dropped
+
+	table  ui.ListState
+	cursor int
+	picked map[int64]bool
+	busy   bool // a bulk change is running
+}
+
+func newList(pc nav.PageContext) *list {
+	s := &list{pc: pc, cursor: -1, picked: map[int64]bool{}}
+	s.first = &kit.Resource[*api.IssueListResponse]{
+		EmptyText: "这个范围内没有 issue",
+		Empty:     func(r *api.IssueListResponse) bool { return len(r.Issues) == 0 },
+	}
+	s.table.Key = func(row int) any {
+		if row < len(s.rows) {
+			return s.rows[row].ID
+		}
+		return row
+	}
+	s.table.Label = func(row int) string {
+		if row < len(s.rows) {
+			return s.rows[row].ShortID + " " + s.rows[row].Title
+		}
+		return ""
+	}
+	return s
+}
+
+func (s *list) request(cursor string) api.IssueListRequest {
+	from, to := s.pc.Range().Ms(time.Now(), s.pc.TZ())
+	return s.filter.Request(s.pc.Project().Slug, from, to, cursor)
+}
+
+func (s *list) view(c *ui.Context) {
+	pc := s.pc
+	if pc.Project() == nil {
+		kit.EmptyState(c, "没有项目")
+		return
+	}
+	s.filter.Variant = pc.Variant()
+	if r, ok := takePending(); ok {
+		s.filter = Filter{Release: r, Variant: pc.Variant()}
+		s.search = ""
+	}
+	s.debounce(c)
+	req := s.request("")
+	s.first.Fetch = func(ctx context.Context, cl *client.Client) (*api.IssueListResponse, error) {
+		return cl.Issues(ctx, req)
+	}
+	s.first.Use(c, pc, pc.Project().Slug, pc.Range().Key(), s.filter.Key())
+	if v, ok := s.first.Value(); ok && v != s.base {
+		s.base, s.rows, s.next, s.more = v, append([]api.Issue(nil), v.Issues...), v.NextCursor, false
+		s.gen++
+		if s.cursor >= len(s.rows) {
+			s.cursor = -1
+		}
+	}
+	t := c.Theme()
+	ui.Column(c).Grow(1).Padding(style.S5, style.S6).Gap(style.S3).Children(func() {
+		s.filterBar(c)
+		s.actionBar(c)
+		style.Card(t, ui.Column(c).Grow(1).Padding(style.S1, style.S2)).Children(func() {
+			s.first.View(c, func(*api.IssueListResponse) { s.tableView(c) })
+		})
+	})
+}
+
+// debounce applies the search box after SearchDelay without typing.
+func (s *list) debounce(c *ui.Context) {
+	if s.search == s.filter.Query {
+		return
+	}
+	if due, wait := Debounce(c.Now(), s.edited, SearchDelay); due {
+		s.filter.Query = s.search
+	} else {
+		c.After(wait)
+	}
+}
+
+func (s *list) filterBar(c *ui.Context) {
+	t := c.Theme()
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		labels := make([]string, len(Statuses))
+		for i, st := range Statuses {
+			labels[i] = st.Label
+		}
+		ui.Segmented(c, &s.filter.Status, labels...).Label("状态")
+		level := Levels[s.filter.Level].Label
+		ll := make([]string, len(Levels))
+		for i, l := range Levels {
+			ll[i] = l.Label
+		}
+		if ui.Select(c, &level, ll).Label("级别").Width(130).Changed() {
+			for i, l := range ll {
+				if l == level {
+					s.filter.Level = i
+				}
+			}
+		}
+		sort := Sorts[s.filter.Sort].Label
+		sl := make([]string, len(Sorts))
+		for i, so := range Sorts {
+			sl[i] = so.Label
+		}
+		if ui.Select(c, &sort, sl).Label("排序").Width(110).Changed() {
+			for i, l := range sl {
+				if l == sort {
+					s.filter.Sort = i
+				}
+			}
+		}
+		ui.Spacer(c)
+		if s.first.Loading() {
+			ui.Spinner(c)
+		} else {
+			ui.Text(c, s.countLabel()).FontSize(12).TextColor(t.TextMuted).NoWrap()
+		}
+	})
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		if ui.SearchField(c, &s.search).Placeholder("搜索标题、culprit、短 ID").Label("搜索 issue").Grow(1).MinWidth(160).Changed() {
+			s.edited = c.Now()
+		}
+		ui.TextInput(c, &s.filter.Environment).Placeholder("环境").Label("环境").Width(140)
+		ui.TextInput(c, &s.filter.Release).Placeholder("版本（release，完整串）").Label("版本").Width(260)
+	})
+}
+
+func (s *list) countLabel() string {
+	n := fmt.Sprintf("%d 个", len(s.rows))
+	if s.next != "" {
+		n += "+"
+	}
+	return n
+}
+
+// actionBar acts on the checked rows (members) and the cursor row.
+func (s *list) actionBar(c *ui.Context) {
+	t := c.Theme()
+	can := CanChange(s.pc)
+	cur := s.current()
+	if !can && cur == nil {
+		return
+	}
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		if can {
+			n := s.pickedCount()
+			label := "勾选 issue 后可批量解决 / 忽略"
+			if n > 0 {
+				label = fmt.Sprintf("已选 %d 个", n)
+			}
+			ui.Text(c, label).FontSize(12).TextColor(t.TextMuted)
+			if ui.Button(c, "解决").Disabled(n == 0 || s.busy).Clicked() {
+				s.bulk(Resolve)
+			}
+			if ui.Button(c, "忽略").Disabled(n == 0 || s.busy).Clicked() {
+				s.bulk(Ignore)
+			}
+			if n > 0 && ui.Button(c, "清除勾选").Disabled(s.busy).Clicked() {
+				clear(s.picked)
+			}
+			if s.busy {
+				ui.Spinner(c)
+			}
+		}
+		ui.Spacer(c)
+		if cur != nil {
+			ui.Text(c, cur.ShortID).FontSize(12).Font("monospace").TextColor(t.TextMuted)
+			if ui.Button(c, "复制短 ID").Clicked() {
+				s.pc.Copy(cur.ShortID)
+				s.pc.Toast("已复制 " + cur.ShortID)
+			}
+			if ui.Button(c, "复制链接").Clicked() {
+				link := api.IssueDeepLink(cur.ShortID)
+				s.pc.Copy(link)
+				s.pc.Toast("已复制 " + link)
+			}
+			if ui.PrimaryButton(c, "打开").Clicked() {
+				s.pc.OpenIssue(cur.ShortID)
+			}
+		}
+	})
+}
+
+func (s *list) current() *api.Issue {
+	if s.cursor >= 0 && s.cursor < len(s.rows) {
+		return &s.rows[s.cursor]
+	}
+	return nil
+}
+
+func (s *list) pickedCount() int {
+	n := 0
+	for _, is := range s.rows {
+		if s.picked[is.ID] {
+			n++
+		}
+	}
+	return n
+}
+
+// bulk changes the checked issues one PATCH at a time (the contract has
+// no bulk endpoint), then reloads.
+func (s *list) bulk(a Action) {
+	var refs []string
+	for _, is := range s.rows {
+		if s.picked[is.ID] {
+			refs = append(refs, is.ShortID)
+		}
+	}
+	cl := s.pc.API()
+	if cl == nil || len(refs) == 0 {
+		return
+	}
+	s.busy = true
+	ctx := s.pc.Context()
+	go func() {
+		var failed []string
+		var firstErr error
+		for _, ref := range refs {
+			if _, err := cl.UpdateIssue(ctx, ref, Patch(a, "")); err != nil {
+				failed = append(failed, ref)
+				if firstErr == nil {
+					firstErr = err
+				}
+			}
+		}
+		s.pc.Post(func() {
+			s.busy = false
+			clear(s.picked)
+			s.first.Refresh()
+			verb := "已解决"
+			if a == Ignore {
+				verb = "已忽略"
+			}
+			if len(failed) == 0 {
+				s.pc.Toast(fmt.Sprintf("%s %d 个", verb, len(refs)))
+				return
+			}
+			s.pc.Toast(fmt.Sprintf("%s %d 个，%d 个失败（%s）：%s", verb, len(refs)-len(failed), len(failed),
+				strings.Join(failed, "、"), conn.Message(firstErr)))
+		})
+	}()
+}
+
+// loadMore asks for the next cursor page when the table shows its end.
+func (s *list) loadMore() {
+	if s.more || s.next == "" {
+		return
+	}
+	cl := s.pc.API()
+	if cl == nil {
+		return
+	}
+	s.more = true
+	gen, req := s.gen, s.request(s.next)
+	go func() {
+		r, err := cl.Issues(s.pc.Context(), req)
+		s.pc.Post(func() {
+			if gen != s.gen {
+				return
+			}
+			s.more = false
+			if err != nil {
+				s.pc.Toast("加载更多失败：" + conn.Message(err))
+				return
+			}
+			s.rows = append(s.rows, r.Issues...)
+			s.next = r.NextCursor
+		})
+	}()
+}
+
+const mono = "monospace"
+
+func (s *list) columns() []ui.TableColumn {
+	cols := []ui.TableColumn{
+		{Title: "ID", Width: 116, MinWidth: 80},
+		{Title: "标题", MinWidth: 220},
+		{Title: "级别", Width: 86, MinWidth: 60},
+		{Title: "状态", Width: 128, MinWidth: 90},
+		{Title: "次数", Width: 64, MinWidth: 50, Align: ui.End},
+		{Title: "用户", Width: 56, MinWidth: 46, Align: ui.End},
+		{Title: "最近出现", Width: 92, MinWidth: 70},
+		{Title: "版本", Width: 160, MinWidth: 90},
+	}
+	if CanChange(s.pc) {
+		cols = append([]ui.TableColumn{{Title: "", ID: "pick", Width: 34, Fixed: true}}, cols...)
+	}
+	return cols
+}
+
+func (s *list) tableView(c *ui.Context) {
+	t := c.Theme()
+	now := c.Now()
+	tz := s.pc.TZ()
+	can := CanChange(s.pc)
+	s.table.Selected = &s.cursor
+	cols := s.columns()
+	tbl := ui.Table(c, &s.table, cols, len(s.rows), func(row, col int) {
+		is := s.rows[row]
+		if can {
+			if col == 0 {
+				on := s.picked[is.ID]
+				if ui.Checkbox(c, &on, "").Label("勾选 " + is.ShortID).Changed() {
+					s.picked[is.ID] = on
+				}
+				return
+			}
+			col--
+		}
+		muted := t.TextMuted
+		if row == s.cursor {
+			muted = t.AccentText
+		}
+		cell := ui.Column(c).Grow(1).Cursor(ui.CursorPointer)
+		cell.Children(func() {
+			switch col {
+			case 0:
+				ui.Text(c, is.ShortID).SingleLine().FontSize(12).FontFeatures(style.Tnum).TextColor(muted)
+			case 1:
+				ui.Text(c, is.Title).SingleLine().MaxLines(1).FontWeight(550)
+				if is.Culprit != "" {
+					ui.Text(c, is.Culprit).SingleLine().MaxLines(1).FontSize(11).Font(mono).TextColor(muted)
+				}
+			case 2:
+				PillOn(c, string(is.Level), LevelTone(is.Level), row == s.cursor)
+			case 3:
+				label, tone := Badge(is)
+				PillOn(c, label, tone, row == s.cursor)
+			case 4:
+				ui.Text(c, widgets.FormatInt(float64(is.Count))).SingleLine().FontFeatures(style.Tnum).AlignSelf(ui.End)
+			case 5:
+				ui.Text(c, widgets.FormatInt(float64(is.UserCount))).SingleLine().FontFeatures(style.Tnum).AlignSelf(ui.End)
+			case 6:
+				ui.Text(c, RelTime(now, is.LastSeenMs, tz)).SingleLine().FontSize(12).TextColor(muted).Tooltip(time.UnixMilli(is.LastSeenMs).In(tz).Format("2006-01-02 15:04:05"))
+			case 7:
+				ui.Text(c, ReleaseSpan(is.FirstRelease, is.LastRelease)).SingleLine().MaxLines(1).FontSize(12).TextColor(muted)
+			}
+		})
+		if cell.Clicked() {
+			s.pc.OpenIssue(is.ShortID)
+		}
+	}).Grow(1).Label("issue 列表")
+	if tbl.Submitted() {
+		if cur := s.current(); cur != nil {
+			s.pc.OpenIssue(cur.ShortID)
+		}
+	}
+	if s.next != "" && len(s.rows) > 0 {
+		if _, last := s.table.Visible(); last >= len(s.rows)-1 {
+			s.loadMore()
+		}
+	}
+	if s.more {
+		ui.Row(c).Gap(8).Center().Children(func() {
+			ui.Spinner(c)
+			ui.Text(c, "正在加载更多…").FontSize(12).TextColor(t.TextMuted)
+		})
+	}
+}
+
+// ToneColor is a tone in the current theme.
+func ToneColor(c *ui.Context, tone Tone) ui.Color {
+	t := c.Theme()
+	switch tone {
+	case ToneDanger:
+		return t.Danger
+	case ToneWarning:
+		return t.Warning
+	case ToneSuccess:
+		return t.Success
+	case ToneMuted:
+		return t.TextMuted
+	}
+	return t.Accent
+}
+
+// Pill is a small rounded badge in a tone.
+func Pill(c *ui.Context, label string, tone Tone) ui.Element { return PillOn(c, label, tone, false) }
+
+// PillOn is a Pill on a selected table row: in the accent's text color,
+// which every tone lacks contrast against.
+func PillOn(c *ui.Context, label string, tone Tone, selected bool) ui.Element {
+	col := ToneColor(c, tone)
+	if selected {
+		col = c.Theme().AccentText
+	}
+	return ui.Row(c).Gap(5).Padding(2, 7).Radius(style.RadiusChip).AlignItems(ui.Center).Background(col.Alpha(0.1)).AlignSelf(ui.Start).Children(func() {
+		ui.Box(c).Size(6, 6).Radius(3).Background(col)
+		ui.Text(c, label).NoWrap().FontSize(11).FontWeight(600).TextColor(col)
+	})
+}

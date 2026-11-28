@@ -1,0 +1,55 @@
+{
+  "embeds": [
+    {
+      "author": {
+        "name": "ClipApp · Regression",
+        "icon_url": "https://example.com/clipapp.png"
+      },
+      "title": "🔁 StateError: Bad state: payment amount",
+      "description": "at `PaymentValidator.validateAmount (lib/main.dart:11)`\n⏳ Late event: it happened before the issue was resolved (offline SDK sending late)\nhachi://issue/CLIPAPP-26",
+      "color": 4054404,
+      "thumbnail": {
+        "url": "https://example.com/clipapp.png"
+      },
+      "fields": [
+        {
+          "name": "Version",
+          "value": "0.9.2+9",
+          "inline": true
+        },
+        {
+          "name": "Platform",
+          "value": "🤖 Android 15",
+          "inline": true
+        },
+        {
+          "name": "Level",
+          "value": "💀 fatal",
+          "inline": true
+        },
+        {
+          "name": "Events",
+          "value": "12",
+          "inline": true
+        },
+        {
+          "name": "Users",
+          "value": "4",
+          "inline": true
+        },
+        {
+          "name": "Environment",
+          "value": "production",
+          "inline": true
+        }
+      ],
+      "footer": {
+        "text": "CLIPAPP-26 · Flutter · hachi"
+      },
+      "timestamp": "2026-11-27T08:15:00Z"
+    }
+  ],
+  "allowed_mentions": {
+    "parse": []
+  }
+}

@@ -1,0 +1,34 @@
+## request
+?event=export_done&kind=event&project=clipapp
+## --json
+{
+  "keys": [
+    {
+      "kind": "event",
+      "name": "duration_ms",
+      "types": [
+        "number"
+      ]
+    },
+    {
+      "kind": "event",
+      "name": "vip_active",
+      "types": [
+        "bool"
+      ]
+    },
+    {
+      "kind": "event",
+      "name": "resolution",
+      "types": [
+        "string",
+        "number"
+      ]
+    }
+  ]
+}
+## text
+kind   key          types
+event  duration_ms  number
+event  vip_active   bool
+event  resolution   string,number

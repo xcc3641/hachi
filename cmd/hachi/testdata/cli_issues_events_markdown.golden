@@ -1,0 +1,31 @@
+### CLIPAPP-26 · StateError: Bad state: encoder already closed
+
+| | |
+|---|---|
+| Event | fc6d8c0c43fc4630ad850ee518f1b9d0 |
+| Issue | CLIPAPP-26 |
+| Time | 2026-11-27 12:01 |
+| Level | error |
+| Platform | other |
+| Release | com.acme.tide@1.5.1+27 |
+| Dist | 27 |
+| Environment | production |
+| OS | iOS 18.1 |
+| Device | iPhone16,2 |
+| SDK | sentry.dart.flutter 9.30.1 |
+| Symbolication | partial; missing 0eb85352-5a3b-88e7-ef3f-c2cabd0b5fea |
+| Link | `hachi://issue/CLIPAPP-26` |
+
+```text
+StateError: Bad state: encoder already closed
+  * VideoEncoder.close (video_encoder.dart:88) [missing]
+  * ExportPipeline._finish (export_pipeline.dart:214:7)
+  * main (Runner)
+```
+
+**Breadcrumbs** (last 2 of 2)
+
+| Time | Category | Level | Message |
+|---|---|---|---|
+| 2026-11-27 12:00 | navigation | info | /studio -> /export |
+| 2026-11-27 12:00 | export | warning | encoder retry 1/3 |

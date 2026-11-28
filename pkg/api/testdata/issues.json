@@ -1,0 +1,26 @@
+{
+  "query": "GET /v1/issues?project=clipapp&status=unresolved&sort=last_seen&environment=production&level=error&limit=25",
+  "response": {
+    "issues": [
+      {
+        "id": 31,
+        "short_id": "CLIPAPP-31",
+        "project": "clipapp",
+        "title": "PlatformException(record_failed, AVAssetWriter failed)",
+        "culprit": "capture_controller in CaptureController.stop",
+        "level": "fatal",
+        "status": "regressed",
+        "platform": "cocoa",
+        "count": 9,
+        "user_count": 6,
+        "first_seen_ms": 1795359600000,
+        "last_seen_ms": 1795740000000,
+        "first_release": "com.acme.tide@1.5.0+27",
+        "last_release": "com.acme.tide@1.5.1+27",
+        "regressed_at_ms": 1795740000000,
+        "regressed_release": "com.acme.tide@1.5.1+27"
+      }
+    ],
+    "next_cursor": "1795740000000_31"
+  }
+}

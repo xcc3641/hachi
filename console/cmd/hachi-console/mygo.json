@@ -1,0 +1,10 @@
+{
+  "name": "Hachi Console",
+  "slug": "hachi-console",
+  "identifier": "com.example.hachi.console",
+  "version": "0.0.1",
+  "out": "../../build",
+  "urlSchemes": ["hachi"],
+  "icon": "resources/icon.png",
+  "macos": { "minimumSystemVersion": "13.0", "icon": "icon/AppIcon.icns" }
+}

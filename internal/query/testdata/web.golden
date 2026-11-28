@@ -1,0 +1,204 @@
+=== summary ===
+SELECT cur, sum(pv) AS pageviews, toUInt64(sum(n) - sum(pv)) AS custom, uniq(d) AS visitors, count() AS visits,
+  countIf(pv = 1) AS bounces, sum(dur) AS total_ms
+FROM (
+  SELECT toUInt8(ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')) AS cur, visit, any(distinct_id) AS d,
+    countIf(name = '$pageview') AS pv, count() AS n,
+    toInt64(toUnixTimestamp64Milli(max(ts)) - toUnixTimestamp64Milli(min(ts))) AS dur
+  FROM (
+  SELECT event_id, ts, name, distinct_id, if(session_id = '', toString(event_id), session_id) AS visit
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({pfrom:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+    AND platform = 'web'
+  LIMIT 1 BY event_id
+  )
+  GROUP BY cur, visit
+)
+GROUP BY cur
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   pfrom = "1793545200000"
+--   to = "1794754800000"
+
+=== series (day) ===
+SELECT toInt64(toUnixTimestamp(toDateTime(toDate(ts, {tz:String}), {tz:String}))) * 1000 AS b, countIf(name = '$pageview') AS pageviews, uniq(distinct_id) AS visitors
+FROM (
+  SELECT event_id, ts, name, distinct_id, if(session_id = '', toString(event_id), session_id) AS visit
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+    AND platform = 'web'
+  LIMIT 1 BY event_id
+)
+GROUP BY b
+ORDER BY b
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "Asia/Tokyo"
+
+=== ranking pages ===
+SELECT v, count() AS pageviews, uniq(distinct_id) AS visitors, toUInt64(0) AS events
+FROM (
+  SELECT event_id, ts, name, distinct_id, if(session_id = '', toString(event_id), session_id) AS visit, ifNull(props.`path`.:String, '') AS v
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+    AND platform = 'web'
+  LIMIT 1 BY event_id
+)
+WHERE name = '$pageview'
+GROUP BY v
+ORDER BY pageviews DESC, visitors DESC, v
+LIMIT 5
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+
+=== ranking referrers ===
+SELECT src AS value, sum(pv) AS pageviews, uniq(d) AS visitors, sum(n) AS events
+FROM (
+  SELECT visit, any(distinct_id) AS d, countIf(name = '$pageview') AS pv, count() AS n,
+    argMinIf(v, ts, name = '$pageview') AS src
+  FROM (
+  SELECT event_id, ts, name, distinct_id, if(session_id = '', toString(event_id), session_id) AS visit, ifNull(props.`referrer_domain`.:String, '') AS v
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+    AND platform = 'web'
+  LIMIT 1 BY event_id
+  )
+  GROUP BY visit
+  HAVING pv > 0
+)
+GROUP BY src
+ORDER BY visitors DESC, pageviews DESC, src
+LIMIT 5
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+
+=== ranking utm_source ===
+SELECT src AS value, sum(pv) AS pageviews, uniq(d) AS visitors, sum(n) AS events
+FROM (
+  SELECT visit, any(distinct_id) AS d, countIf(name = '$pageview') AS pv, count() AS n,
+    argMinIf(v, ts, name = '$pageview') AS src
+  FROM (
+  SELECT event_id, ts, name, distinct_id, if(session_id = '', toString(event_id), session_id) AS visit, ifNull(props.`utm_source`.:String, '') AS v
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+    AND platform = 'web'
+  LIMIT 1 BY event_id
+  )
+  GROUP BY visit
+  HAVING pv > 0
+)
+WHERE src != ''
+GROUP BY src
+ORDER BY visitors DESC, pageviews DESC, src
+LIMIT 5
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+
+=== ranking countries ===
+SELECT v, countIf(name = '$pageview') AS pageviews, uniq(distinct_id) AS visitors, toUInt64(0) AS events
+FROM (
+  SELECT event_id, ts, name, distinct_id, if(session_id = '', toString(event_id), session_id) AS visit, toString(country) AS v
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+    AND platform = 'web'
+  LIMIT 1 BY event_id
+)
+GROUP BY v
+ORDER BY visitors DESC, pageviews DESC, v
+LIMIT 5
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+
+=== ranking events ===
+SELECT v, toUInt64(0) AS pageviews, uniq(distinct_id) AS visitors, count() AS events
+FROM (
+  SELECT event_id, ts, name, distinct_id, if(session_id = '', toString(event_id), session_id) AS visit, toString(name) AS v
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+    AND platform = 'web'
+  LIMIT 1 BY event_id
+)
+WHERE name != '$pageview'
+GROUP BY v
+ORDER BY events DESC, visitors DESC, v
+LIMIT 5
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+
+=== series (hour, filters, injection) ===
+SELECT toInt64(toUnixTimestamp(toStartOfHour(ts, {tz:String}))) * 1000 AS b, countIf(name = '$pageview') AS pageviews, uniq(distinct_id) AS visitors
+FROM (
+  SELECT event_id, ts, name, distinct_id, if(session_id = '', toString(event_id), session_id) AS visit
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+    AND platform = 'web'
+    AND environment = {v0:String}
+    AND props.`path`.:String = {v1:String} AND country IN ({v2:String}, {v3:String})
+  LIMIT 1 BY event_id
+)
+GROUP BY b
+ORDER BY b
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   tz = "Asia/Tokyo"
+--   v0 = "production"
+--   v1 = "x'); DROP TABLE events; --\\\\t`"
+--   v2 = "JP"
+--   v3 = "US"
+
+=== ranking devices (filters) ===
+SELECT v, countIf(name = '$pageview') AS pageviews, uniq(distinct_id) AS visitors, toUInt64(0) AS events
+FROM (
+  SELECT event_id, ts, name, distinct_id, if(session_id = '', toString(event_id), session_id) AS visit, ifNull(props.`device`.:String, '') AS v
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+    AND platform = 'web'
+    AND environment = {v0:String}
+    AND props.`path`.:String = {v1:String} AND country IN ({v2:String}, {v3:String})
+  LIMIT 1 BY event_id
+)
+GROUP BY v
+ORDER BY visitors DESC, pageviews DESC, v
+LIMIT 10
+-- params:
+--   from = "1794150000000"
+--   p = "7"
+--   to = "1794754800000"
+--   v0 = "production"
+--   v1 = "x'); DROP TABLE events; --\\\\t`"
+--   v2 = "JP"
+--   v3 = "US"
+

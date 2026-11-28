@@ -1,0 +1,36 @@
+{
+  "request": {
+    "name": "Spike: 50 events in 10 min",
+    "enabled": true,
+    "trigger": "spike",
+    "projects": [
+      "clipapp"
+    ],
+    "environments": [
+      "production"
+    ],
+    "spike_threshold": 50,
+    "spike_window_ms": 600000,
+    "cooldown_ms": 1800000,
+    "webhook_url": "https://example.com/hooks/hachi",
+    "format": "json"
+  },
+  "response": {
+    "id": 2,
+    "name": "Spike: 50 events in 10 min",
+    "enabled": true,
+    "trigger": "spike",
+    "projects": [
+      "clipapp"
+    ],
+    "environments": [
+      "production"
+    ],
+    "spike_threshold": 50,
+    "spike_window_ms": 600000,
+    "cooldown_ms": 1800000,
+    "webhook_url": "https://example.com/hooks/hachi",
+    "format": "json",
+    "created_ms": 1795749165123
+  }
+}

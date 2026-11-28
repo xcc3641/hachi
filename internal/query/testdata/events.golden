@@ -1,0 +1,74 @@
+=== page with cursor, names, person, filter ===
+SELECT toString(event_id), toUnixTimestamp64Milli(ts), toUnixTimestamp64Milli(client_ts), toUnixTimestamp64Milli(received_at),
+  name, distinct_id, session_id, platform, os, os_version, app_version, build, device_model, locale, tz_offset, sdk,
+  environment, country, toJSONString(props)
+FROM events
+WHERE project_id = {p:Int64}
+  AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+  AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
+  AND name IN ({v0:String}, {v1:String})
+  AND distinct_id IN ({v2:String}, {v3:String})
+  AND environment = {v4:String}
+  AND props.`plan`.:String = {v5:String}
+  AND (ts, event_id) < (fromUnixTimestamp64Milli({cms:Int64}, 'UTC'), toUUID({cid:String}))
+ORDER BY ts DESC, event_id DESC
+LIMIT 1 BY event_id
+LIMIT 100
+-- params:
+--   cid = "0f8fad5b-d9cb-469f-a165-70867728950e"
+--   cms = "1794495600000"
+--   from = "1794409200000"
+--   p = "3"
+--   to = "1794495600001"
+--   v0 = "app_open"
+--   v1 = "export_done"
+--   v2 = "u1"
+--   v3 = "$anon:1"
+--   v4 = "production"
+--   v5 = "pro"
+
+=== aliases of the person ===
+SELECT anon_id FROM aliases WHERE project_id = {p:Int64}
+GROUP BY anon_id
+HAVING argMax(distinct_id, updated_at) = {v0:String}
+ORDER BY anon_id
+LIMIT 999
+-- params:
+--   p = "3"
+--   v0 = "u1"
+
+=== event names ===
+SELECT name, sum(events) AS count_30d, toUnixTimestamp64Milli(max(last_seen)) AS last_seen_ms
+FROM event_names
+WHERE project_id = {p:Int64} AND day >= toDate(now(), 'UTC') - 30
+  AND positionCaseInsensitiveUTF8(name, {v0:String}) > 0
+GROUP BY name
+ORDER BY count_30d DESC, name
+LIMIT 20
+-- params:
+--   p = "3"
+--   v0 = "open"
+
+=== property keys ===
+SELECT kind, key, groupUniqArray(type) AS types, sum(events) AS n
+FROM property_keys
+WHERE project_id = {p:Int64} AND kind = {v0:String} AND kind = 'event' AND name = {v1:String} AND positionCaseInsensitiveUTF8(key, {v2:String}) > 0
+GROUP BY kind, key
+ORDER BY n DESC, kind, key
+LIMIT 50
+-- params:
+--   p = "3"
+--   v0 = "event"
+--   v1 = "export_done"
+--   v2 = "utm"
+
+=== property keys, both kinds ===
+SELECT kind, key, groupUniqArray(type) AS types, sum(events) AS n
+FROM property_keys
+WHERE project_id = {p:Int64}
+GROUP BY kind, key
+ORDER BY n DESC, kind, key
+LIMIT 50
+-- params:
+--   p = "3"
+

@@ -1,0 +1,153 @@
+=== event eq string ===
+props.`plan`.:String = {v0:String}
+-- params:
+--   v0 = "pro"
+
+=== event eq number ===
+accurateCastOrNull(props.`n`, 'Float64') = {v0:Float64}
+-- params:
+--   v0 = "5"
+
+=== event eq bool ===
+props.`vip`.:Bool = {v0:Bool}
+-- params:
+--   v0 = "true"
+
+=== event neq string ===
+ifNull(props.`plan`.:String != {v0:String}, 1)
+-- params:
+--   v0 = "pro"
+
+=== event neq bool ===
+ifNull(props.`vip`.:Bool != {v0:Bool}, 1)
+-- params:
+--   v0 = "false"
+
+=== event in strings ===
+props.`plan`.:String IN ({v0:String}, {v1:String})
+-- params:
+--   v0 = "a"
+--   v1 = "b"
+
+=== event in numbers ===
+accurateCastOrNull(props.`n`, 'Float64') IN ({v0:Float64}, {v1:Float64})
+-- params:
+--   v0 = "1"
+--   v1 = "2.5"
+
+=== event not_in ===
+ifNull(props.`plan`.:String NOT IN ({v0:String}), 1)
+-- params:
+--   v0 = "a"
+
+=== event contains ===
+positionCaseInsensitiveUTF8(toString(props.`plan`), {v0:String}) > 0
+-- params:
+--   v0 = "Pr"
+
+=== event gt number ===
+accurateCastOrNull(props.`n`, 'Float64') > {v0:Float64}
+-- params:
+--   v0 = "1"
+
+=== event gte string ===
+props.`d`.:String >= {v0:String}
+-- params:
+--   v0 = "2026-01-01"
+
+=== event lt ===
+accurateCastOrNull(props.`n`, 'Float64') < {v0:Float64}
+-- params:
+--   v0 = "1e+20"
+
+=== event lte ===
+accurateCastOrNull(props.`n`, 'Float64') <= {v0:Float64}
+-- params:
+--   v0 = "-3"
+
+=== event is_set nested ===
+NOT isNull(props.`utm.source`)
+-- params:
+
+=== event is_not_set ===
+isNull(props.`coupon`)
+-- params:
+
+=== column eq ===
+platform = {v0:String}
+-- params:
+--   v0 = "ios"
+
+=== column eq number ===
+build = {v0:String}
+-- params:
+--   v0 = "27"
+
+=== column neq ===
+platform != {v0:String}
+-- params:
+--   v0 = "ios"
+
+=== column in ===
+country IN ({v0:String}, {v1:String})
+-- params:
+--   v0 = "JP"
+--   v1 = "US"
+
+=== column not_in ===
+locale NOT IN ({v0:String})
+-- params:
+--   v0 = "ja_JP"
+
+=== column contains ===
+positionCaseInsensitiveUTF8(device_model, {v0:String}) > 0
+-- params:
+--   v0 = "iphone"
+
+=== column gte version ===
+(app_version != '' AND arrayMap(x -> toUInt64OrZero(x), splitByChar('.', app_version)) >= arrayMap(x -> toUInt64OrZero(x), splitByChar('.', {v0:String})))
+-- params:
+--   v0 = "1.5.0"
+
+=== column lt text ===
+(sdk != '' AND sdk < {v0:String})
+-- params:
+--   v0 = "hachi_flutter/1"
+
+=== column is_set ===
+environment != ''
+-- params:
+
+=== column is_not_set ===
+session_id = ''
+-- params:
+
+=== source eq ===
+(if(platform = 'web', 'web', 'app')) = {v0:String}
+-- params:
+--   v0 = "web"
+
+=== person eq ===
+dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) IN (SELECT distinct_id FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`locale`.:String = {v0:String})
+-- params:
+--   v0 = "ja"
+
+=== person neq ===
+dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) NOT IN (SELECT distinct_id FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`locale`.:String = {v0:String})
+-- params:
+--   v0 = "ja"
+
+=== person not_in ===
+dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) NOT IN (SELECT distinct_id FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`plan`.:String IN ({v0:String}))
+-- params:
+--   v0 = "pro"
+
+=== person is_not_set ===
+dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) NOT IN (SELECT distinct_id FROM profiles FINAL WHERE project_id = {p:Int64} AND NOT isNull(props.`email`))
+-- params:
+
+=== person gt ===
+dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) IN (SELECT distinct_id FROM profiles FINAL WHERE project_id = {p:Int64} AND accurateCastOrNull(props.`age`, 'Float64') > {v0:Float64})
+-- params:
+--   v0 = "30"
+

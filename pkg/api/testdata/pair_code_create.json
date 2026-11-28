@@ -1,0 +1,17 @@
+{
+  "request": {
+    "role": "viewer",
+    "device_name": "Design MacBook Air",
+    "projects": [
+      "clipapp"
+    ]
+  },
+  "response": {
+    "code": "K7QX4M9P",
+    "role": "viewer",
+    "projects": [
+      "clipapp"
+    ],
+    "expires_ms": 1795749765123
+  }
+}

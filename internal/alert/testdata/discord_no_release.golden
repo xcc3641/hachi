@@ -1,0 +1,36 @@
+{
+  "embeds": [
+    {
+      "author": {
+        "name": "ClipApp · New issue"
+      },
+      "title": "🆕 StateError: Bad state: payment amount",
+      "description": "in `main.dart in PaymentValidator.validateAmount`\nhachi://issue/CLIPAPP-26",
+      "color": 15774258,
+      "fields": [
+        {
+          "name": "Version",
+          "value": "none",
+          "inline": true
+        },
+        {
+          "name": "Level",
+          "value": "⚠️ warning",
+          "inline": true
+        },
+        {
+          "name": "Events",
+          "value": "12",
+          "inline": true
+        }
+      ],
+      "footer": {
+        "text": "CLIPAPP-26 · hachi"
+      },
+      "timestamp": "2026-11-27T08:15:00Z"
+    }
+  ],
+  "allowed_mentions": {
+    "parse": []
+  }
+}

@@ -1,0 +1,110 @@
+## request
+{
+  "filter": {
+    "project": "clipapp",
+    "from_ms": 1795014000000,
+    "to_ms": 1795618800000,
+    "tz": "Asia/Tokyo",
+    "environment": "production",
+    "where": [
+      {
+        "prop": {
+          "kind": "column",
+          "name": "platform"
+        },
+        "op": "eq",
+        "value": "ios"
+      },
+      {
+        "prop": {
+          "kind": "event",
+          "name": "vip_active"
+        },
+        "op": "eq",
+        "value": true
+      }
+    ]
+  },
+  "series": [
+    {
+      "event": "export_done"
+    },
+    {
+      "event": "app_open"
+    }
+  ],
+  "measure": "unique_users",
+  "interval": "day",
+  "breakdown": {
+    "kind": "column",
+    "name": "app_version"
+  },
+  "limit": 5
+}
+## --json
+{
+  "interval": "day",
+  "buckets_ms": [
+    1795186800000,
+    1795273200000,
+    1795359600000,
+    1795446000000,
+    1795532400000,
+    1795618800000,
+    1795705200000
+  ],
+  "series": [
+    {
+      "event": "export_done",
+      "breakdown": "1.5.1",
+      "values": [
+        120,
+        131,
+        98,
+        140,
+        152,
+        149,
+        87
+      ],
+      "total": 611
+    },
+    {
+      "event": "export_done",
+      "breakdown": "$not_set",
+      "values": [
+        3,
+        0,
+        1,
+        0,
+        2,
+        0,
+        0
+      ],
+      "total": 6
+    },
+    {
+      "event": "app_open",
+      "breakdown": "1.5.1",
+      "values": [
+        410,
+        422,
+        397,
+        455,
+        470,
+        468,
+        300
+      ],
+      "total": 1520
+    }
+  ]
+}
+## text
+bucket      export_done / 1.5.1  export_done / $not_set  app_open / 1.5.1
+2026-11-21  120                  3                       410
+2026-11-22  131                  0                       422
+2026-11-23  98                   1                       397
+2026-11-24  140                  0                       455
+2026-11-25  152                  2                       470
+2026-11-26  149                  0                       468
+2026-11-27  87                   0                       300
+total       611                  6                       1520

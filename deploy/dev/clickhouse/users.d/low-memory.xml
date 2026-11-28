@@ -1,0 +1,15 @@
+<!-- Per-query limits for the default profile (docs/architecture.md §8: 1GB per query).
+     The 30s timeout is enforced by hachi on /v1/query/sql, not here, so bulk loads are not cut off. -->
+<clickhouse>
+    <profiles>
+        <default>
+            <max_memory_usage>1073741824</max_memory_usage>
+            <max_threads>4</max_threads>
+            <max_bytes_before_external_group_by>536870912</max_bytes_before_external_group_by>
+            <max_bytes_before_external_sort>536870912</max_bytes_before_external_sort>
+            <log_queries>1</log_queries>
+            <!-- 26.5.7: ORDER BY ts DESC, event_id DESC LIMIT n on events fails with TYPE_MISMATCH when on (M0-5). -->
+            <use_top_k_dynamic_filtering>0</use_top_k_dynamic_filtering>
+        </default>
+    </profiles>
+</clickhouse>

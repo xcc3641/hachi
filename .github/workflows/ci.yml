@@ -1,0 +1,41 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  ci:
+    runs-on: ubuntu-24.04-arm
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: hachi
+          POSTGRES_PASSWORD: hachi_dev_pw
+          POSTGRES_DB: hachi
+        ports:
+          - 18200:5432
+        options: >-
+          --health-cmd "pg_isready -U hachi -d hachi"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      clickhouse:
+        image: clickhouse/clickhouse-server:26.5
+        env:
+          CLICKHOUSE_USER: hachi
+          CLICKHOUSE_PASSWORD: hachi_dev_pw
+          CLICKHOUSE_DEFAULT_ACCESS_MANAGEMENT: "1"
+        ports:
+          - 18201:8123
+          - 18202:9000
+        options: >-
+          --health-cmd "wget -q --spider http://127.0.0.1:8123/ping || exit 1"
+          --health-interval 5s --health-timeout 3s --health-retries 30
+          --ulimit nofile=262144:262144
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - run: make ci

@@ -1,0 +1,17 @@
+{
+  "query": "DELETE /v1/tokens/7",
+  "response": {
+    "id": 7,
+    "kind": "cli",
+    "name": "daily triage",
+    "prefix": "hk_cli_3f9a2",
+    "role": "member",
+    "projects": [
+      "clipapp",
+      "yak"
+    ],
+    "created_ms": 1795749165123,
+    "expires_ms": 1827285165123,
+    "revoked_ms": 1795749165123
+  }
+}

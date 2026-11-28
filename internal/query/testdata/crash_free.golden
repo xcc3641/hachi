@@ -1,0 +1,77 @@
+=== defaults ===
+SELECT app_version, build, uniqExactIf(pk, has) AS users, uniqExactIf(pk, has AND crashed) AS crashed_users,
+  countIf(isx) AS crash_events, anyIf(rel, isx AND rel != '') AS release
+FROM (
+  SELECT app_version, build, dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key) AS pk, distinct_id != '' AS has, (name = '$exception') AS isx, ifNull(props.release.:String, '') AS rel,
+    (pk, app_version, build) IN (
+    SELECT dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key), app_version, build FROM events
+    WHERE project_id = {p:Int64}
+      AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+      AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+      AND name = '$exception'
+      AND distinct_id != ''
+      AND position(ifNull(props.release.:String, ''), '+') > 0)
+    OR (pk, app_version) IN (
+    SELECT dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key), app_version FROM events
+    WHERE project_id = {p:Int64}
+      AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+      AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+      AND name = '$exception'
+      AND distinct_id != ''
+      AND position(ifNull(props.release.:String, ''), '+') = 0) AS crashed
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+    AND app_version != ''
+)
+GROUP BY app_version, build
+-- params:
+--   end = "1794754800000"
+--   from = "1794150000000"
+--   p = "7"
+
+=== unhandled only, filter, internal excluded, by version only ===
+SELECT app_version, '' AS build, uniqExactIf(pk, has) AS users, uniqExactIf(pk, has AND crashed) AS crashed_users,
+  countIf(isx) AS crash_events, anyIf(rel, isx AND rel != '') AS release
+FROM (
+  SELECT app_version, build, dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key) AS pk, distinct_id != '' AS has, (name = '$exception' AND props.handled.:Bool = false) AS isx, ifNull(props.release.:String, '') AS rel,
+    (pk, app_version, build) IN (
+    SELECT dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key), app_version, build FROM events
+    WHERE project_id = {p:Int64}
+      AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+      AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+      AND environment = {v0:String}
+      AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) NOT IN (SELECT dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`$internal`.:Bool = true)
+      AND platform = {v1:String}
+      AND name = '$exception' AND props.handled.:Bool = false
+      AND distinct_id != ''
+      AND position(ifNull(props.release.:String, ''), '+') > 0)
+    OR (pk, app_version) IN (
+    SELECT dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key), app_version FROM events
+    WHERE project_id = {p:Int64}
+      AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+      AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+      AND environment = {v0:String}
+      AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) NOT IN (SELECT dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`$internal`.:Bool = true)
+      AND platform = {v1:String}
+      AND name = '$exception' AND props.handled.:Bool = false
+      AND distinct_id != ''
+      AND position(ifNull(props.release.:String, ''), '+') = 0) AS crashed
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+    AND environment = {v0:String}
+    AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) NOT IN (SELECT dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`$internal`.:Bool = true)
+    AND platform = {v1:String}
+    AND app_version != ''
+)
+GROUP BY app_version
+-- params:
+--   end = "1794754800000"
+--   from = "1794150000000"
+--   p = "7"
+--   v0 = "production"
+--   v1 = "x'); DROP TABLE events; --\\\\t`"
+

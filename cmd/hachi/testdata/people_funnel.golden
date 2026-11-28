@@ -1,0 +1,108 @@
+## request
+{
+  "filter": {
+    "project": "clipapp",
+    "from_ms": 1795186800000,
+    "to_ms": 1795791600000,
+    "tz": "Asia/Tokyo",
+    "where": [
+      {
+        "prop": {
+          "kind": "person",
+          "name": "plan"
+        },
+        "op": "eq",
+        "value": "pro"
+      }
+    ]
+  },
+  "steps": [
+    {
+      "event": "app_open"
+    },
+    {
+      "event": "studio_open"
+    },
+    {
+      "event": "export_done"
+    }
+  ],
+  "window_ms": 86400000,
+  "breakdown": {
+    "kind": "column",
+    "name": "platform"
+  },
+  "limit": 3
+}
+## --json
+{
+  "overall": {
+    "steps": [
+      {
+        "event": "app_open",
+        "users": 1520
+      },
+      {
+        "event": "studio_open",
+        "users": 902,
+        "median_ms_from_prev": 41000
+      },
+      {
+        "event": "export_done",
+        "users": 611,
+        "median_ms_from_prev": 312000
+      }
+    ]
+  },
+  "breakdowns": [
+    {
+      "breakdown": "ios",
+      "steps": [
+        {
+          "event": "app_open",
+          "users": 1210
+        },
+        {
+          "event": "studio_open",
+          "users": 744,
+          "median_ms_from_prev": 39000
+        },
+        {
+          "event": "export_done",
+          "users": 520,
+          "median_ms_from_prev": 300000
+        }
+      ]
+    },
+    {
+      "breakdown": "android",
+      "steps": [
+        {
+          "event": "app_open",
+          "users": 310
+        },
+        {
+          "event": "studio_open",
+          "users": 158,
+          "median_ms_from_prev": 52000
+        },
+        {
+          "event": "export_done",
+          "users": 91,
+          "median_ms_from_prev": 355000
+        }
+      ]
+    }
+  ]
+}
+## text
+group    step  event        users  from_prev  from_first  median_from_prev
+(all)    1     app_open     1520   -          -           -
+(all)    2     studio_open  902    59.3%      59.3%       41s
+(all)    3     export_done  611    67.7%      40.2%       5m12s
+ios      1     app_open     1210   -          -           -
+ios      2     studio_open  744    61.5%      61.5%       39s
+ios      3     export_done  520    69.9%      43.0%       5m0s
+android  1     app_open     310    -          -           -
+android  2     studio_open  158    51.0%      51.0%       52s
+android  3     export_done  91     57.6%      29.4%       5m55s

@@ -1,0 +1,13 @@
+{
+  "request": {
+    "project": "clipapp",
+    "name": "clipapp ios+android"
+  },
+  "response": {
+    "id": 1,
+    "project": "clipapp",
+    "key": "hk_pub_9f86d081884c7d659a2feaa0c55ad015",
+    "name": "clipapp ios+android",
+    "created_ms": 1795272300000
+  }
+}
