@@ -73,32 +73,46 @@ func (h *Handler) handleAssemble(w http.ResponseWriter, r *http.Request) {
 	resp := make(map[string]assembleResult, len(req))
 	var consumed []string
 	for _, k := range keys {
-		res, used := h.assembleOne(r.Context(), proj, scope, strings.ToLower(strings.TrimSpace(k)), req[k])
+		sum := strings.ToLower(strings.TrimSpace(k))
+		res, used := h.assembleOne(r.Context(), proj, scope, sum, req[k])
 		resp[k] = res
-		consumed = append(consumed, used...)
+		consumed = append(consumed, used.chunks...)
+		if used.chunks != nil {
+			// Before the chunks go: an assemble of the same file that finds
+			// them gone must see it finished.
+			h.finished.add(finishedKey{scope, proj.ID, sum}, res, used.debugID)
+		}
 	}
-	// Stored files' chunks go only after every file of the request is done:
-	// two files may share a chunk.
+	// Finished files' chunks go only after every file of the request is
+	// done: two files may share a chunk.
 	for _, c := range consumed {
 		h.chunks.remove(scope, c)
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
 
-// assembleOne returns the file's state and, when it was stored, the chunks
-// that may now be deleted.
-func (h *Handler) assembleOne(ctx context.Context, proj auth.ProjectRef, scope, sum string, f assembleFile) (assembleResult, []string) {
+// freed is what assembleOne finished with: chunks that may now be deleted
+// (nil = keep them) and the debug id the file was stored under ("" =
+// accepted, not stored).
+type freed struct {
+	chunks  []string
+	debugID string
+}
+
+// assembleOne returns the file's state and, when it is done with them, the
+// chunks that may now be deleted.
+func (h *Handler) assembleOne(ctx context.Context, proj auth.ProjectRef, scope, sum string, f assembleFile) (assembleResult, freed) {
 	if !isSHA1Hex(sum) {
-		return errorResult("invalid file checksum"), nil
+		return errorResult("invalid file checksum"), freed{}
 	}
 	if len(f.Chunks) == 0 {
-		return errorResult("empty chunks list"), nil
+		return errorResult("empty chunks list"), freed{}
 	}
 	chunks := make([]string, len(f.Chunks))
 	for i, c := range f.Chunks {
 		c = strings.ToLower(strings.TrimSpace(c))
 		if !isSHA1Hex(c) {
-			return errorResult("invalid chunk checksum"), nil
+			return errorResult("invalid chunk checksum"), freed{}
 		}
 		chunks[i] = c
 	}
@@ -107,7 +121,7 @@ func (h *Handler) assembleOne(ctx context.Context, proj auth.ProjectRef, scope, 
 	if h.filter.IgnoredName(f.Name) {
 		v := debugfiles.Verdict{Reason: debugfiles.IgnoredName}
 		h.ignored(ctx, proj, f.Name, "", -1, v)
-		return ignoredResult(v), nil
+		return ignoredResult(v), freed{}
 	}
 	// Same content already stored under the id the client names: done
 	// without its chunks (re-runs, --wait polls after the chunks were freed).
@@ -115,7 +129,7 @@ func (h *Handler) assembleOne(ctx context.Context, proj auth.ProjectRef, scope, 
 		if stored, err := h.stored(ctx, proj.ID, sum, hint); err != nil {
 			h.o.Log.Error("sentrycli: checksum lookup", "err", err)
 		} else if stored {
-			return okResult, nil
+			return okResult, freed{}
 		}
 	}
 	var missing []string
@@ -130,29 +144,35 @@ func (h *Handler) assembleOne(ctx context.Context, proj auth.ProjectRef, scope, 
 		}
 	}
 	if len(missing) > 0 {
-		return assembleResult{State: stateNotFound, MissingChunks: missing}, nil
+		if res, ok := h.finishedBefore(ctx, proj, scope, sum, hintDebugID(f)); ok {
+			return res, freed{}
+		}
+		return assembleResult{State: stateNotFound, MissingChunks: missing}, freed{}
 	}
 
 	cat, err := openChunks(h.chunks, scope, chunks)
 	if err != nil {
-		return assembleResult{State: stateNotFound, MissingChunks: chunks}, nil
+		if res, ok := h.finishedBefore(ctx, proj, scope, sum, hintDebugID(f)); ok {
+			return res, freed{}
+		}
+		return assembleResult{State: stateNotFound, MissingChunks: chunks}, freed{}
 	}
 	defer cat.Close()
 	if cat.size > MaxFileSize {
-		return errorResult("assembled file exceeds max size"), nil
+		return errorResult("assembled file exceeds max size"), freed{}
 	}
 	badChunk, wholeOK, err := cat.verify(sum)
 	switch {
 	case err != nil:
 		h.o.Log.Error("sentrycli: read staged chunk", "err", err)
-		return errorResult("failed to read chunk"), nil
+		return errorResult("failed to read chunk"), freed{}
 	case badChunk != "":
 		// A staged chunk is damaged (e.g. torn write before a crash): drop it
 		// and ask for it again.
 		h.chunks.remove(scope, badChunk)
-		return assembleResult{State: stateNotFound, MissingChunks: []string{badChunk}}, nil
+		return assembleResult{State: stateNotFound, MissingChunks: []string{badChunk}}, freed{}
 	case !wholeOK:
-		return errorResult("assembled file checksum mismatch"), nil
+		return errorResult("assembled file checksum mismatch"), freed{}
 	}
 
 	var head [4096]byte
@@ -161,36 +181,59 @@ func (h *Handler) assembleOne(ctx context.Context, proj auth.ProjectRef, scope, 
 	if !supported {
 		// Source bundles (--include-sources), PDBs, …: accepted, not stored
 		// (crashlite docs/contract.md).
-		return okResult, nil
+		return okResult, freed{}
 	}
 	meta := inspect(cat, kind, f.DebugID, f.Name)
 	if !meta.useful {
 		// Stripped .so / dylib copies sentry_dart_plugin also finds share the
 		// debug_id of the DWARF file; never let them replace it.
-		return okResult, nil
+		return okResult, freed{}
 	}
 	// Accepted, not stored: not a Dart symbol file, or more DWARF than
 	// symbolication parses. Its chunks go like a stored file's.
 	if v := debugfiles.Classify(f.Name, kind, cat, h.filter); !v.Keep {
 		h.ignored(ctx, proj, f.Name, kind, cat.size, v)
-		return ignoredResult(v), chunks
+		return ignoredResult(v), freed{chunks: chunks}
 	}
 	if meta.debugID == "" {
-		return errorResult("could not determine debug_id"), nil
+		return errorResult("could not determine debug_id"), freed{}
 	}
 	info, err := h.o.Store.Put(ctx, debugfiles.Project{ID: proj.ID, SentryProject: proj.SentryProject},
 		meta.debugID, kind, io.NewSectionReader(cat, 0, cat.size),
 		debugfiles.PutOptions{ObjectName: objectName(f.Name), Arch: meta.arch})
 	if err != nil {
 		h.o.Log.Error("sentrycli: store debug file", "project", proj.Slug, "debug_id", meta.debugID, "kind", kind, "err", err)
-		return errorResult("failed to store debug file"), nil
+		return errorResult("failed to store debug file"), freed{}
 	}
 	if info.Checksum != sum {
-		return errorResult("assembled file checksum mismatch"), nil
+		return errorResult("assembled file checksum mismatch"), freed{}
 	}
 	h.o.Log.Info("sentrycli: stored debug file", "project", proj.Slug, "debug_id", info.DebugID,
 		"kind", kind, "size", info.Size, "name", info.ObjectName)
-	return okResult, chunks
+	return okResult, freed{chunks: chunks, debugID: info.DebugID}
+}
+
+// finishedBefore reports the result of an earlier assemble of the file
+// (same token, project and checksum) that freed its chunks: another build
+// uploading the same files at the same time had its chunk upload
+// deduplicated against them. A stored file counts only under the debug id
+// the request names (if any) and while its row still holds this content.
+func (h *Handler) finishedBefore(ctx context.Context, proj auth.ProjectRef, scope, sum, hint string) (assembleResult, bool) {
+	res, debugID, ok := h.finished.get(finishedKey{scope, proj.ID, sum})
+	if !ok {
+		return assembleResult{}, false
+	}
+	if debugID == "" {
+		return res, true
+	}
+	if hint != "" && hint != debugID {
+		return assembleResult{}, false
+	}
+	stored, err := h.stored(ctx, proj.ID, sum, debugID)
+	if err != nil {
+		h.o.Log.Error("sentrycli: checksum lookup", "err", err)
+	}
+	return res, stored
 }
 
 func ignoredResult(v debugfiles.Verdict) assembleResult {

@@ -80,6 +80,7 @@ type Handler struct {
 	o         Options
 	filter    debugfiles.Filter
 	chunks    *chunkStore
+	finished  *finishedFiles
 	unhandled unhandledCounter
 	now       func() time.Time
 }
@@ -103,6 +104,7 @@ func New(o Options) *Handler {
 		o:         o,
 		filter:    filter,
 		chunks:    newChunkStore(filepath.Join(o.DataDir, "chunks"), o.ChunkTTL, o.MaxStaged, o.Log),
+		finished:  newFinishedFiles(o.ChunkTTL),
 		unhandled: unhandledCounter{counts: map[string]int64{}},
 		now:       time.Now,
 	}
@@ -138,6 +140,7 @@ func (h *Handler) Run(ctx context.Context) error {
 	defer t.Stop()
 	for {
 		h.chunks.prune()
+		h.finished.prune()
 		select {
 		case <-ctx.Done():
 			return nil
