@@ -176,9 +176,27 @@ func TestCrashFreeGolden(t *testing.T) {
 	pl.noInternal, pl.versionOnly = true, true
 	st, _ = pl.stmt()
 	out.add("unhandled only, filter, internal excluded, by version only", st)
+	ps, _ := pl.periodStmt()
+	out.add("periods (unhandled, internal excluded)", ps)
+	ss, _ := pl.seriesStmt()
+	out.add("series day (unhandled, internal excluded)", ss)
+	plw, err := planCrashFree(api.CrashFreeRequest{Filter: flt(), Interval: api.IntervalWeek}, 7)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ssw, _ := plw.seriesStmt()
+	out.add("series week", ssw)
 	golden(t, "crash_free", out.b.String())
 	if _, err := planCrashFree(api.CrashFreeRequest{Filter: flt(), Limit: 1001}, 7); err == nil {
 		t.Error("limit 1001 accepted")
+	}
+	if _, err := planCrashFree(api.CrashFreeRequest{Filter: flt(), Interval: api.IntervalHour}, 7); err == nil {
+		t.Error("interval hour accepted")
+	}
+	// Default interval switches from day to week past 60 days.
+	longF := api.Filter{Project: "p", FromMs: tFrom, ToMs: tFrom + 90*24*3600_000}
+	if plLong, err := planCrashFree(api.CrashFreeRequest{Filter: longF}, 7); err != nil || plLong.interval != api.IntervalWeek {
+		t.Errorf("90d default interval = %v, %v", plLong, err)
 	}
 }
 

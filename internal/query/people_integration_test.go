@@ -162,6 +162,12 @@ func TestPeopleIntegration(t *testing.T) {
 		{ts: "2026-11-10T03:00:00Z", name: "$exception", user: "", version: "1.2.0", build: "12", props: exc("com.demo@1.2.0+12", false)},
 		{ts: "2026-11-10T03:00:00Z", name: "$exception", user: "c2", version: "1.2.0", build: "", props: exc("com.demo@1.2.0", true)},
 		{ts: "2026-11-10T03:00:00Z", name: "$exception", user: "c6", version: "1.1.0", build: "9", props: exc("com.demo@1.1.0+9", true)},
+		// Previous period (2026-11-09 JST): 4 users, 1 crashed → 0.75.
+		{ts: "2026-11-09T01:00:00Z", name: "app_open", user: "p1", version: "1.1.0", build: "9"},
+		{ts: "2026-11-09T01:00:00Z", name: "app_open", user: "p2", version: "1.1.0", build: "9"},
+		{ts: "2026-11-09T01:00:00Z", name: "app_open", user: "p3", version: "1.1.0", build: "9"},
+		{ts: "2026-11-09T01:00:00Z", name: "app_open", user: "p4", version: "1.1.0", build: "9"},
+		{ts: "2026-11-09T02:00:00Z", name: "$exception", user: "p1", version: "1.1.0", build: "9", props: exc("com.demo@1.1.0+9", false)},
 	})
 	if err := ch.ReloadAliases(ctx, conn); err != nil {
 		t.Fatal(err)
@@ -322,9 +328,40 @@ func TestPeopleIntegration(t *testing.T) {
 		if !reflect.DeepEqual(got, want) {
 			t.Errorf("crash-free\n got %q\nwant %q", got, want)
 		}
+		// Current period (11-10): 7 distinct users (c1..c7), 3 crashed (c1, c2, c6), 4 crash events → 4/7.
+		// Previous period (11-09): 4 distinct users (p1..p4), 1 crashed (p1), 1 crash event → 0.75.
+		if resp.Current == nil || resp.Current.Users != 7 || resp.Current.CrashedUsers != 3 || resp.Current.CrashEvents != 4 || resp.Current.CrashFreeRate == nil {
+			t.Fatalf("current period: %+v", resp.Current)
+		}
+		if resp.Previous == nil || resp.Previous.Users != 4 || resp.Previous.CrashedUsers != 1 || resp.Previous.CrashFreeRate == nil || *resp.Previous.CrashFreeRate != 0.75 {
+			t.Fatalf("previous period: %+v", resp.Previous)
+		}
+		if resp.Interval != api.IntervalDay || len(resp.BucketsMs) != 1 || len(resp.Rates) != 1 || resp.Rates[0] == nil || *resp.Rates[0] != *resp.Current.CrashFreeRate {
+			t.Errorf("series: iv=%s buckets=%v rates=%v", resp.Interval, resp.BucketsMs, resp.Rates)
+		}
+		// Two-day range (11-09 .. 11-11): bucket 0 = 0.75, bucket 1 = 4/7.
+		twoDays := api.Filter{Project: "p", FromMs: at("2026-11-09T00:00:00+09:00").UnixMilli(), ToMs: at("2026-11-11T00:00:00+09:00").UnixMilli()}
+		r2, err := h.CrashFree(ctx, fpCrashFree, api.CrashFreeRequest{Filter: twoDays, Interval: api.IntervalDay})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(r2.Rates) != 2 || r2.Rates[0] == nil || *r2.Rates[0] != 0.75 || r2.Rates[1] == nil || *r2.Rates[1] != 4.0/7.0 {
+			t.Errorf("2-day rates: %+v", r2.Rates)
+		}
+		// Weekly bucket covers both days (2026-11-09 is Monday): 11 users, 4 crashed → 7/11.
+		rw, err := h.CrashFree(ctx, fpCrashFree, api.CrashFreeRequest{Filter: twoDays, Interval: api.IntervalWeek})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if rw.Interval != api.IntervalWeek || len(rw.Rates) != 1 || rw.Rates[0] == nil || *rw.Rates[0] != 7.0/11.0 {
+			t.Errorf("weekly rates: iv=%s rates=%+v", rw.Interval, rw.Rates)
+		}
 		resp, err = h.CrashFree(ctx, fpCrashFree, api.CrashFreeRequest{Filter: f, UnhandledOnly: true, Limit: 1})
 		if err != nil || len(resp.Rows) != 1 || resp.Rows[0].Build != "12" || resp.Rows[0].CrashedUsers != 1 {
 			t.Errorf("unhandled only, limit 1: %+v %v", resp, err)
+		}
+		if resp.Current == nil || resp.Current.CrashedUsers != 1 || resp.Current.CrashEvents != 2 {
+			t.Errorf("unhandled current: %+v", resp.Current)
 		}
 		m, err := CrashFreeByRelease(ctx, conn, fpCrashFree, f.FromMs, f.ToMs)
 		if err != nil {

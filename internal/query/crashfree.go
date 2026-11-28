@@ -3,6 +3,7 @@ package query
 import (
 	"context"
 	"sort"
+	"time"
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 
@@ -25,25 +26,56 @@ import (
 //     every build of that version they were active on (D17).
 //   - crash_events: $exception events of the row, with or without user.id.
 //   - unhandled_only: only crashes with props.handled = false.
+//   - current / previous / rates: aggregate across active app versions over
+//     [from_ms, to_ms), [previous_from_ms, from_ms), and per day/week bucket
+//     in filter.tz.
 
 const (
 	defaultCrashFreeRows = 10
 	maxCrashFreeRows     = 1000
+	crashFreeConcurrency = 2
+	crashFreeWeekCutoff  = 60 * 24 * time.Hour
 )
 
 type crashFreePlan struct {
 	req         api.CrashFreeRequest
 	projectID   int64
 	limit       int
+	tz          string
+	interval    api.Interval
+	buckets     []int64
+	prevFrom    int64
 	noInternal  bool
 	versionOnly bool // group by app_version only (CrashFreeByRelease)
+}
+
+func crashFreeInterval(req api.CrashFreeRequest) (api.Interval, *api.Error) {
+	if req.Interval != "" {
+		if req.Interval != api.IntervalDay && req.Interval != api.IntervalWeek {
+			return "", api.Errorf(api.CodeInvalidRequest, "interval must be day or week")
+		}
+		return req.Interval, nil
+	}
+	if time.Duration(req.Filter.ToMs-req.Filter.FromMs)*time.Millisecond > crashFreeWeekCutoff {
+		return api.IntervalWeek, nil
+	}
+	return api.IntervalDay, nil
 }
 
 func planCrashFree(req api.CrashFreeRequest, projectID int64) (*crashFreePlan, *api.Error) {
 	if err := checkFilter(req.Filter); err != nil {
 		return nil, err
 	}
-	if _, _, err := loadTZ(req.Filter.TZ); err != nil {
+	tz, loc, err := loadTZ(req.Filter.TZ)
+	if err != nil {
+		return nil, err
+	}
+	iv, err := crashFreeInterval(req)
+	if err != nil {
+		return nil, err
+	}
+	bs, err := buckets(req.Filter.FromMs, req.Filter.ToMs, iv, loc)
+	if err != nil {
 		return nil, err
 	}
 	limit := req.Limit
@@ -53,11 +85,27 @@ func planCrashFree(req api.CrashFreeRequest, projectID int64) (*crashFreePlan, *
 	if limit < 1 || limit > maxCrashFreeRows {
 		return nil, api.Errorf(api.CodeInvalidRequest, "limit must be 1–%d", maxCrashFreeRows)
 	}
-	pl := &crashFreePlan{req: req, projectID: projectID, limit: limit}
+	pl := &crashFreePlan{
+		req:       req,
+		projectID: projectID,
+		limit:     limit,
+		tz:        tz,
+		interval:  iv,
+		buckets:   bs,
+		prevFrom:  req.Filter.FromMs - (req.Filter.ToMs - req.Filter.FromMs),
+	}
 	if _, err := pl.stmt(); err != nil {
 		return nil, err
 	}
 	return pl, nil
+}
+
+func (pl *crashFreePlan) isCrashSQL() string {
+	s := "name = '" + exceptionName + "'"
+	if pl.req.UnhandledOnly {
+		s += " AND props.handled.:Bool = false"
+	}
+	return s
 }
 
 func (pl *crashFreePlan) stmt() (Stmt, *api.Error) {
@@ -67,10 +115,7 @@ func (pl *crashFreePlan) stmt() (Stmt, *api.Error) {
 	if err != nil {
 		return Stmt{}, err
 	}
-	isCrash := "name = '" + exceptionName + "'"
-	if pl.req.UnhandledOnly {
-		isCrash += " AND props.handled.:Bool = false"
-	}
+	isCrash := pl.isCrashSQL()
 	rel := "ifNull(props.release.:String, '')"
 	crashes := func(withBuild bool) string {
 		cols, has := "app_version", "= 0"
@@ -90,6 +135,114 @@ func (pl *crashFreePlan) stmt() (Stmt, *api.Error) {
 	sql := "SELECT app_version, " + buildCol + ", uniqExactIf(pk, has) AS users, uniqExactIf(pk, has AND crashed) AS crashed_users,\n" +
 		"  countIf(isx) AS crash_events, anyIf(rel, isx AND rel != '') AS release\nFROM (\n  " + inner + "\n)\nGROUP BY " + group
 	return b.stmt(sql), nil
+}
+
+// periodStmt computes aggregate users, crashed_users, and crash_events for
+// cur = 1 ([from_ms, to_ms)) and cur = 0 ([previous_from_ms, from_ms)).
+func (pl *crashFreePlan) periodStmt() (Stmt, *api.Error) {
+	b := newBinder()
+	f := pl.req.Filter
+	fp := f
+	fp.FromMs = pl.prevFrom
+	base, err := scope(b, pl.projectID, fp, f.ToMs, pl.noInternal)
+	if err != nil {
+		return Stmt{}, err
+	}
+	b.named("cur", tInt64, i64(f.FromMs))
+	isCrash := pl.isCrashSQL()
+	sql := "SELECT toUInt8(ts >= fromUnixTimestamp64Milli({cur:Int64}, 'UTC')) AS cur,\n" +
+		"  uniqExactIf(pk, has) AS users, uniqExactIf(pk, has AND isx) AS crashed_users, countIf(isx) AS crash_events\n" +
+		"FROM (\n" +
+		"  SELECT ts, " + ch.PersonKeyExpr + " AS pk, distinct_id != '' AS has, (" + isCrash + ") AS isx\n" +
+		"  FROM events\n  WHERE " + join(append(append([]string(nil), base...), "app_version != ''"), "\n    AND ") + "\n" +
+		")\nGROUP BY cur"
+	return b.stmt(sql), nil
+}
+
+// seriesStmt computes per-bucket (day | week in filter.tz) aggregate users
+// and crashed_users over [from_ms, to_ms).
+func (pl *crashFreePlan) seriesStmt() (Stmt, *api.Error) {
+	b := newBinder()
+	f := pl.req.Filter
+	base, err := scope(b, pl.projectID, f, f.ToMs, pl.noInternal)
+	if err != nil {
+		return Stmt{}, err
+	}
+	b.named("tz", tString, pl.tz)
+	isCrash := pl.isCrashSQL()
+	sql := "SELECT " + bucketSQL("ts", pl.interval) + " AS b,\n" +
+		"  uniqExactIf(pk, has) AS users, uniqExactIf(pk, has AND isx) AS crashed_users\n" +
+		"FROM (\n" +
+		"  SELECT ts, " + ch.PersonKeyExpr + " AS pk, distinct_id != '' AS has, (" + isCrash + ") AS isx\n" +
+		"  FROM events\n  WHERE " + join(append(append([]string(nil), base...), "app_version != ''"), "\n    AND ") + "\n" +
+		")\nGROUP BY b\nORDER BY b"
+	return b.stmt(sql), nil
+}
+
+func crashFreePeriodOf(users, crashed, events uint64) *api.CrashFreePeriod {
+	p := &api.CrashFreePeriod{
+		Users:        int64(users),
+		CrashedUsers: int64(crashed),
+		CrashEvents:  int64(events),
+	}
+	if users > 0 {
+		v := 1 - float64(crashed)/float64(users)
+		p.CrashFreeRate = &v
+	}
+	return p
+}
+
+func (pl *crashFreePlan) runPeriods(ctx context.Context, run *runner) (cur, prev *api.CrashFreePeriod, err error) {
+	st, aerr := pl.periodStmt()
+	if aerr != nil {
+		return nil, nil, aerr
+	}
+	cur = &api.CrashFreePeriod{}
+	prev = &api.CrashFreePeriod{}
+	err = run.each(ctx, st, nil, func(rs driver.Rows) error {
+		var isCur uint8
+		var users, crashed, events uint64
+		if err := rs.Scan(&isCur, &users, &crashed, &events); err != nil {
+			return err
+		}
+		p := crashFreePeriodOf(users, crashed, events)
+		if isCur == 1 {
+			cur = p
+		} else {
+			prev = p
+		}
+		return nil
+	})
+	return cur, prev, err
+}
+
+func (pl *crashFreePlan) runSeries(ctx context.Context, run *runner) ([]*float64, error) {
+	st, aerr := pl.seriesStmt()
+	if aerr != nil {
+		return nil, aerr
+	}
+	rates := make([]*float64, len(pl.buckets))
+	idx := make(map[int64]int, len(pl.buckets))
+	for i, b := range pl.buckets {
+		idx[b] = i
+	}
+	err := run.each(ctx, st, nil, func(rs driver.Rows) error {
+		var b int64
+		var users, crashed uint64
+		if err := rs.Scan(&b, &users, &crashed); err != nil {
+			return err
+		}
+		i, ok := idx[b]
+		if !ok {
+			return api.Errorf(api.CodeInternal, "bucket %d not in the generated list (tz %s)", b, pl.tz)
+		}
+		if users > 0 {
+			v := 1 - float64(crashed)/float64(users)
+			rates[i] = &v
+		}
+		return nil
+	})
+	return rates, err
 }
 
 type crashFreeRow struct {

@@ -75,3 +75,69 @@ GROUP BY app_version
 --   v0 = "production"
 --   v1 = "x'); DROP TABLE events; --\\\\t`"
 
+=== periods (unhandled, internal excluded) ===
+SELECT toUInt8(ts >= fromUnixTimestamp64Milli({cur:Int64}, 'UTC')) AS cur,
+  uniqExactIf(pk, has) AS users, uniqExactIf(pk, has AND isx) AS crashed_users, countIf(isx) AS crash_events
+FROM (
+  SELECT ts, dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key) AS pk, distinct_id != '' AS has, (name = '$exception' AND props.handled.:Bool = false) AS isx
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+    AND environment = {v0:String}
+    AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) NOT IN (SELECT dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`$internal`.:Bool = true)
+    AND platform = {v1:String}
+    AND app_version != ''
+)
+GROUP BY cur
+-- params:
+--   cur = "1794150000000"
+--   end = "1794754800000"
+--   from = "1793545200000"
+--   p = "7"
+--   v0 = "production"
+--   v1 = "x'); DROP TABLE events; --\\\\t`"
+
+=== series day (unhandled, internal excluded) ===
+SELECT toInt64(toUnixTimestamp(toDateTime(toDate(ts, {tz:String}), {tz:String}))) * 1000 AS b,
+  uniqExactIf(pk, has) AS users, uniqExactIf(pk, has AND isx) AS crashed_users
+FROM (
+  SELECT ts, dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key) AS pk, distinct_id != '' AS has, (name = '$exception' AND props.handled.:Bool = false) AS isx
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+    AND environment = {v0:String}
+    AND dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) NOT IN (SELECT dictGetOrDefault('dict_alias', 'distinct_id', (project_id, distinct_id), distinct_id) FROM profiles FINAL WHERE project_id = {p:Int64} AND props.`$internal`.:Bool = true)
+    AND platform = {v1:String}
+    AND app_version != ''
+)
+GROUP BY b
+ORDER BY b
+-- params:
+--   end = "1794754800000"
+--   from = "1794150000000"
+--   p = "7"
+--   tz = "Asia/Tokyo"
+--   v0 = "production"
+--   v1 = "x'); DROP TABLE events; --\\\\t`"
+
+=== series week ===
+SELECT toInt64(toUnixTimestamp(toDateTime(toStartOfWeek(ts, 1, {tz:String}), {tz:String}))) * 1000 AS b,
+  uniqExactIf(pk, has) AS users, uniqExactIf(pk, has AND isx) AS crashed_users
+FROM (
+  SELECT ts, dictGetOrDefault('dict_alias_key', 'person_key', distinct_key, distinct_key) AS pk, distinct_id != '' AS has, (name = '$exception') AS isx
+  FROM events
+  WHERE project_id = {p:Int64}
+    AND ts >= fromUnixTimestamp64Milli({from:Int64}, 'UTC')
+    AND ts < fromUnixTimestamp64Milli({end:Int64}, 'UTC')
+    AND app_version != ''
+)
+GROUP BY b
+ORDER BY b
+-- params:
+--   end = "1794754800000"
+--   from = "1794150000000"
+--   p = "7"
+--   tz = "Asia/Tokyo"
+

@@ -24,8 +24,13 @@ GROUP BY cur
 --   to = "1794754800000"
 
 === series (day) ===
-SELECT toInt64(toUnixTimestamp(toDateTime(toDate(ts, {tz:String}), {tz:String}))) * 1000 AS b, countIf(name = '$pageview') AS pageviews, uniq(distinct_id) AS visitors
+SELECT b, sum(pv) AS pageviews, uniq(d) AS visitors, count() AS visits,
+  countIf(pv = 1) AS bounces, sum(dur) AS total_ms
 FROM (
+  SELECT toInt64(toUnixTimestamp(toDateTime(toDate(ts, {tz:String}), {tz:String}))) * 1000 AS b, visit, any(distinct_id) AS d,
+    countIf(name = '$pageview') AS pv,
+    toInt64(toUnixTimestamp64Milli(max(ts)) - toUnixTimestamp64Milli(min(ts))) AS dur
+  FROM (
   SELECT event_id, ts, name, distinct_id, if(session_id = '', toString(event_id), session_id) AS visit
   FROM events
   WHERE project_id = {p:Int64}
@@ -33,6 +38,8 @@ FROM (
     AND ts < fromUnixTimestamp64Milli({to:Int64}, 'UTC')
     AND platform = 'web'
   LIMIT 1 BY event_id
+  )
+  GROUP BY b, visit
 )
 GROUP BY b
 ORDER BY b
@@ -153,8 +160,13 @@ LIMIT 5
 --   to = "1794754800000"
 
 === series (hour, filters, injection) ===
-SELECT toInt64(toUnixTimestamp(toStartOfHour(ts, {tz:String}))) * 1000 AS b, countIf(name = '$pageview') AS pageviews, uniq(distinct_id) AS visitors
+SELECT b, sum(pv) AS pageviews, uniq(d) AS visitors, count() AS visits,
+  countIf(pv = 1) AS bounces, sum(dur) AS total_ms
 FROM (
+  SELECT toInt64(toUnixTimestamp(toStartOfHour(ts, {tz:String}))) * 1000 AS b, visit, any(distinct_id) AS d,
+    countIf(name = '$pageview') AS pv,
+    toInt64(toUnixTimestamp64Milli(max(ts)) - toUnixTimestamp64Milli(min(ts))) AS dur
+  FROM (
   SELECT event_id, ts, name, distinct_id, if(session_id = '', toString(event_id), session_id) AS visit
   FROM events
   WHERE project_id = {p:Int64}
@@ -164,6 +176,8 @@ FROM (
     AND environment = {v0:String}
     AND props.`path`.:String = {v1:String} AND country IN ({v2:String}, {v3:String})
   LIMIT 1 BY event_id
+  )
+  GROUP BY b, visit
 )
 GROUP BY b
 ORDER BY b

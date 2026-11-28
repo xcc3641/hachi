@@ -118,6 +118,9 @@ func TestWebIntegration(t *testing.T) {
 	if js(r.Pageviews) != "[2,4]" || js(r.Visitors) != "[1,3]" {
 		t.Errorf("tokyo series %v %v", r.Pageviews, r.Visitors)
 	}
+	if js(r.Visits) != "[1,3]" || js(r.AvgVisitMs) != "[120000,3333]" || len(r.BounceRate) != 2 || r.BounceRate[0] != 0 || r.BounceRate[1] < 0.66 || r.BounceRate[1] > 0.67 {
+		t.Errorf("tokyo visit series visits=%v bounce=%v avg=%v", r.Visits, r.BounceRate, r.AvgVisitMs)
+	}
 	want := map[api.WebRanking]string{
 		api.WebPages:     `[{"value":"/pricing","pageviews":3,"visitors":2},{"value":"/","pageviews":2,"visitors":1},{"value":"/blog","pageviews":1,"visitors":1}]`,
 		api.WebReferrers: `[{"value":"","pageviews":2,"visitors":2},{"value":"google.com","pageviews":2,"visitors":1},{"value":"reddit.com","pageviews":2,"visitors":1}]`,
@@ -143,8 +146,8 @@ func TestWebIntegration(t *testing.T) {
 
 	// UTC cut: 11-19 (from 15:00), 11-20, 11-21.
 	utc := run(api.Filter{TZ: "UTC"})
-	if js(utc.Pageviews) != "[0,4,2]" || js(utc.Visitors) != "[0,2,2]" {
-		t.Errorf("utc series %v %v", utc.Pageviews, utc.Visitors)
+	if js(utc.Pageviews) != "[0,4,2]" || js(utc.Visitors) != "[0,2,2]" || js(utc.Visits) != "[0,2,2]" || js(utc.BounceRate) != "[0,0,1]" || js(utc.AvgVisitMs) != "[0,65000,0]" {
+		t.Errorf("utc series pv=%v vis=%v visits=%v bounce=%v avg=%v", utc.Pageviews, utc.Visitors, utc.Visits, utc.BounceRate, utc.AvgVisitMs)
 	}
 	// Filters: an event property and a column.
 	mob := run(api.Filter{Where: []api.Condition{cond(api.PropEvent, "device", api.OpEq, "mobile")}})

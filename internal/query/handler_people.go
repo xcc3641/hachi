@@ -13,6 +13,7 @@ import (
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 	"github.com/google/uuid"
+	"golang.org/x/sync/errgroup"
 
 	"github.com/xcc3641/hachi/internal/httpd"
 	"github.com/xcc3641/hachi/internal/pipeline/crash"
@@ -168,11 +169,39 @@ func (h *Handler) CrashFree(ctx context.Context, projectID int64, req api.CrashF
 	if pl.noInternal, err = h.excludeInternal(ctx, projectID, req.Filter); err != nil {
 		return nil, err
 	}
-	rows, err := pl.run(ctx, h.run)
-	if err != nil {
+	var (
+		rows      []crashFreeRow
+		cur, prev *api.CrashFreePeriod
+		rates     []*float64
+	)
+	g, gctx := errgroup.WithContext(ctx)
+	g.SetLimit(crashFreeConcurrency)
+	g.Go(func() error {
+		var rerr error
+		rows, rerr = pl.run(gctx, h.run)
+		return rerr
+	})
+	g.Go(func() error {
+		var perr error
+		cur, prev, perr = pl.runPeriods(gctx, h.run)
+		return perr
+	})
+	g.Go(func() error {
+		var serr error
+		rates, serr = pl.runSeries(gctx, h.run)
+		return serr
+	})
+	if err := g.Wait(); err != nil {
 		return nil, err
 	}
-	return pl.assemble(rows), nil
+	out := pl.assemble(rows)
+	out.Current = cur
+	out.Previous = prev
+	out.PreviousFromMs = pl.prevFrom
+	out.Interval = pl.interval
+	out.BucketsMs = pl.buckets
+	out.Rates = rates
+	return out, nil
 }
 
 // --- persons ---

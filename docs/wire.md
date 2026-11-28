@@ -943,6 +943,8 @@ GET /v1/meta/property-keys?project=clipapp&kind=event&event=export_done&limit=10
 
 补充（M4-1，只增）：一行 = 分析侧的（`app_version`, `build`）。`users` = 该版本有任何事件（含 `$exception`）且有 distinct_id 的人；`crashed_users` = 其中有匹配崩溃的人：release 带 `+build` 按（版本, build）匹配，不带只按版本匹配（D17）；没有 `user.id` 的崩溃不进分子，但计入可选的 `crash_events`（该行的 `$exception` 数）。可选 `unhandled_only`：只算 `handled = false` 的崩溃。前 `limit`（上限 1000）按 `users` 取，输出按版本从新到旧。`release` = 该行崩溃里见到的 release 名，没有崩溃时缺省。
 
+补充（只增）：请求可选 `interval`（`day` / `week`；缺省时范围 ≤ 60 天取 `day`，否则 `week`）。响应新增聚合与趋势字段（均为可选）：`current`（当前范围全版本聚合的 `users` / `crashed_users` / `crash_events` / `crash_free_rate`）、`previous`（紧邻前一段 `[previous_from_ms, from_ms)` 的同口径聚合，用于环比）、`previous_from_ms`、`interval`、`buckets_ms`（按 `tz` 切的桶起点）、`rates`（与 `buckets_ms` 平行的桶内无崩溃率，该桶无活跃用户时为 `null`）。
+
 <!-- sample: crash_free.request -->
 ```json
 {
@@ -2411,6 +2413,7 @@ hachi 自带的兼容 tracker（`Content-Type: application/javascript; charset=u
 | `avg_visit_ms` | 每次访问「最后一条事件 − 第一条事件」的平均（只有一条事件的访问算 0） |
 | `previous` | 紧挨在前面、同样长的一段（`previous_from_ms` 到 `from_ms`）的同一组数，给环比 |
 | `pageviews[]` / `visitors[]` | 按 `tz` 切的桶，和 `buckets_ms` 平行；`visitors` 是桶内去重 |
+| `visits[]` / `bounce_rate[]` / `avg_visit_ms[]`（只增可选） | 与 `buckets_ms` 平行的分桶访问次数、跳出率、平均访问时长（毫秒）；空桶均为 0 |
 | 排行 `pages` | `$pageview` 的 `path`，按浏览量排 |
 | 排行 `referrers`、`utm_source` / `utm_medium` / `utm_campaign` | 取每次访问**第一条** `$pageview` 上的值，算整次访问的浏览量和访客；`referrers` 的 `""` = 直接访问，utm 为空的访问不出行；按访客排 |
 | 排行 `countries`、`browsers`、`os`、`devices` | 按事件分组（`""` = 未知），按访客排 |

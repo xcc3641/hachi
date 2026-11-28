@@ -149,7 +149,8 @@ GROUP BY cur`
 	return b.stmt(sql), nil
 }
 
-// seriesStmt: rows (b, pageviews, visitors) per bucket with data.
+// seriesStmt: rows (b, pageviews, visitors, visits, bounces, total_ms) per
+// bucket with data.
 func (pl *webPlan) seriesStmt() (Stmt, *api.Error) {
 	b := newBinder()
 	pl.bindBase(b)
@@ -158,9 +159,16 @@ func (pl *webPlan) seriesStmt() (Stmt, *api.Error) {
 	if err != nil {
 		return Stmt{}, err
 	}
-	sql := `SELECT ` + bucketSQL("ts", pl.req.Interval) + ` AS b, countIf(name = '` + pageviewName + `') AS pageviews, uniq(distinct_id) AS visitors
+	sql := `SELECT b, sum(pv) AS pageviews, uniq(d) AS visitors, count() AS visits,
+  countIf(pv = 1) AS bounces, sum(dur) AS total_ms
 FROM (
+  SELECT ` + bucketSQL("ts", pl.req.Interval) + ` AS b, visit, any(distinct_id) AS d,
+    countIf(name = '` + pageviewName + `') AS pv,
+    toInt64(toUnixTimestamp64Milli(max(ts)) - toUnixTimestamp64Milli(min(ts))) AS dur
+  FROM (
   ` + scan + `
+  )
+  GROUP BY b, visit
 )
 GROUP BY b
 ORDER BY b`
@@ -263,8 +271,10 @@ func (h *Handler) Web(ctx context.Context, projectID int64, req api.WebRequest) 
 	if aerr != nil {
 		return nil, aerr
 	}
+	n := len(pl.buckets)
 	out := &api.WebResponse{Interval: pl.req.Interval, BucketsMs: pl.buckets, PreviousFromMs: pl.prevFrom,
-		Pageviews: make([]int64, len(pl.buckets)), Visitors: make([]int64, len(pl.buckets)),
+		Pageviews: make([]int64, n), Visitors: make([]int64, n),
+		Visits: make([]int64, n), BounceRate: make([]float64, n), AvgVisitMs: make([]int64, n),
 		Rankings: make([]api.WebRankingResult, len(pl.top))}
 	idx := make(map[int64]int, len(pl.buckets))
 	for i, b := range pl.buckets {
@@ -301,15 +311,20 @@ func (h *Handler) Web(ctx context.Context, projectID int64, req api.WebRequest) 
 		}
 		return h.run.each(gctx, st, nil, func(rows driver.Rows) error {
 			var b int64
-			var pv, u uint64
-			if err := rows.Scan(&b, &pv, &u); err != nil {
+			var pv, u, visits, bounces uint64
+			var totalMs int64
+			if err := rows.Scan(&b, &pv, &u, &visits, &bounces, &totalMs); err != nil {
 				return err
 			}
 			i, ok := idx[b]
 			if !ok {
 				return api.Errorf(api.CodeInternal, "bucket %d not in the generated list (tz %s)", b, pl.tz)
 			}
-			out.Pageviews[i], out.Visitors[i] = int64(pv), int64(u)
+			out.Pageviews[i], out.Visitors[i], out.Visits[i] = int64(pv), int64(u), int64(visits)
+			if visits > 0 {
+				out.BounceRate[i] = float64(bounces) / float64(visits)
+				out.AvgVisitMs[i] = totalMs / int64(visits)
+			}
 			return nil
 		})
 	})

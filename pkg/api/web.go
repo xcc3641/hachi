@@ -94,8 +94,11 @@ type WebResponse struct {
 	Previous       WebSummary         `json:"previous"`
 	PreviousFromMs int64              `json:"previous_from_ms"`
 	Interval       Interval           `json:"interval"`
-	BucketsMs      []int64            `json:"buckets_ms"` // bucket starts, UTC ms, cut in tz
-	Pageviews      []int64            `json:"pageviews"`  // parallel to buckets_ms
-	Visitors       []int64            `json:"visitors"`   // parallel to buckets_ms; distinct within the bucket
+	BucketsMs      []int64            `json:"buckets_ms"`             // bucket starts, UTC ms, cut in tz
+	Pageviews      []int64            `json:"pageviews"`              // parallel to buckets_ms
+	Visitors       []int64            `json:"visitors"`               // parallel to buckets_ms; distinct within the bucket
+	Visits         []int64            `json:"visits,omitempty"`       // parallel to buckets_ms; distinct visits in the bucket
+	BounceRate     []float64          `json:"bounce_rate,omitempty"`  // parallel to buckets_ms; bounces / visits (0 when visits = 0)
+	AvgVisitMs     []int64            `json:"avg_visit_ms,omitempty"` // parallel to buckets_ms; mean visit duration ms (0 when visits = 0)
 	Rankings       []WebRankingResult `json:"rankings"`
 }

@@ -351,6 +351,9 @@ type CrashFreeRequest struct {
 	Limit  int    `json:"limit,omitempty"` // top N versions by users, default 10
 	// UnhandledOnly (M4-1): count only crashes with mechanism.handled = false.
 	UnhandledOnly bool `json:"unhandled_only,omitempty"`
+	// Interval optionally selects the bucket size for Rates: day | week.
+	// Empty defaults to day up to 60 days, else week.
+	Interval Interval `json:"interval,omitempty"`
 }
 
 // CrashFreeRow is one app version. Users come from analytics events; crashed
@@ -365,6 +368,21 @@ type CrashFreeRow struct {
 	CrashEvents   int64    `json:"crash_events,omitempty"` // M4-1: $exception events of this version, with or without user.id
 }
 
+// CrashFreePeriod is an aggregate crash-free summary across all active app
+// versions in one period (current or previous).
+type CrashFreePeriod struct {
+	Users         int64    `json:"users"`
+	CrashedUsers  int64    `json:"crashed_users"`
+	CrashEvents   int64    `json:"crash_events,omitempty"`
+	CrashFreeRate *float64 `json:"crash_free_rate"` // 1 − crashed/users; null when users = 0
+}
+
 type CrashFreeResponse struct {
-	Rows []CrashFreeRow `json:"rows"`
+	Rows           []CrashFreeRow   `json:"rows"`
+	Current        *CrashFreePeriod `json:"current,omitempty"`
+	Previous       *CrashFreePeriod `json:"previous,omitempty"`
+	PreviousFromMs int64            `json:"previous_from_ms,omitempty"`
+	Interval       Interval         `json:"interval,omitempty"`
+	BucketsMs      []int64          `json:"buckets_ms,omitempty"`
+	Rates          []*float64       `json:"rates,omitempty"` // parallel to buckets_ms; null when users = 0
 }
