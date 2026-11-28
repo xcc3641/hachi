@@ -9,12 +9,22 @@ memory-only (nothing persisted, nothing sent; not verified yet).
 
 ```yaml
 dependencies:
-  hachi_flutter:          # not on pub.dev
+  hachi_flutter: ^0.2.0
+```
+
+Or straight from git:
+
+```yaml
+dependencies:
+  hachi_flutter:
     git:
       url: https://github.com/xcc3641/hachi.git
       path: sdk/hachi_flutter
-      ref: hachi_flutter-v0.1.0
+      ref: sdk-v0.2.0
 ```
+
+`hachi_flutter` and the optional [`hachi_sentry`](https://pub.dev/packages/hachi_sentry)
+always share one version number and are released together.
 
 ## Initialise
 

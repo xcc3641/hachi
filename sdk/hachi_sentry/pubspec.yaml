@@ -1,7 +1,15 @@
 name: hachi_sentry
-description: Puts the hachi user and session ids on sentry_flutter events. No dependency on hachi_flutter.
+description: >-
+  Puts the hachi analytics user and session ids on sentry_flutter events, so
+  crashes link to user activity. Independent of hachi_flutter.
 version: 0.2.0
-publish_to: none
+homepage: https://github.com/xcc3641/hachi
+repository: https://github.com/xcc3641/hachi/tree/main/sdk/hachi_sentry
+issue_tracker: https://github.com/xcc3641/hachi/issues
+topics:
+  - sentry
+  - analytics
+  - crash-reporting
 
 environment:
   sdk: ^3.5.0

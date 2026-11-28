@@ -9,7 +9,8 @@
   properties, timestampMs)`, fed from `Hachi.trackedEvents`.
 * `applyHachiIdentity(scope, identity)` → `applyHachiIds(scope, userId,
   sessionId)`; `trackBreadcrumb` takes name, properties and timestamp.
-* Versioned and tagged on its own: `hachi_sentry-vX.Y.Z`.
+* First release on pub.dev, together with `hachi_flutter` 0.2.0: both
+  packages share one version number from now on (git tag `sdk-vX.Y.Z`).
 
 ## 0.1.0
 

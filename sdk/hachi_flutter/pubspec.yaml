@@ -1,7 +1,16 @@
 name: hachi_flutter
-description: Product analytics for Flutter apps, sent to a self-hosted hachi server.
-version: 0.1.0
-publish_to: none
+description: >-
+  Product analytics for Flutter apps (track, identify, people, super
+  properties, offline queue), sent to a self-hosted hachi server.
+version: 0.2.0
+homepage: https://github.com/xcc3641/hachi
+repository: https://github.com/xcc3641/hachi/tree/main/sdk/hachi_flutter
+issue_tracker: https://github.com/xcc3641/hachi/issues
+topics:
+  - analytics
+  - tracking
+  - offline
+  - self-hosted
 
 environment:
   sdk: ^3.5.0

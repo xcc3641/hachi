@@ -39,15 +39,16 @@ put the server behind a TLS reverse proxy before exposing it.
 
 ## Flutter SDK
 
-Not on pub.dev; depend on it from git:
+Two packages on pub.dev, always released together with one version number:
+[`hachi_flutter`](https://pub.dev/packages/hachi_flutter) (analytics) and
+the optional [`hachi_sentry`](https://pub.dev/packages/hachi_sentry) (puts
+the hachi user and session on `sentry_flutter` events; it does not depend on
+`hachi_flutter`).
 
 ```yaml
 dependencies:
-  hachi_flutter:
-    git:
-      url: https://github.com/xcc3641/hachi.git
-      path: sdk/hachi_flutter
-      ref: hachi_flutter-v0.1.0
+  hachi_flutter: ^0.2.0
+  hachi_sentry: ^0.2.0      # optional
 ```
 
 ```dart
@@ -59,25 +60,8 @@ await Hachi.init(HachiOptions(
 Hachi.track('export_done', {'duration_ms': 1200});
 Hachi.identify('user-123');
 Hachi.people.set({'plan': 'pro'});
-```
 
-Full API, offline behaviour and limits: [sdk/hachi_flutter/README.md](sdk/hachi_flutter/README.md).
-
-### Sentry bridge (optional)
-
-A separate package with its own version and tag; it does not depend on
-`hachi_flutter`, so both can be pinned to their own tags:
-
-```yaml
-dependencies:
-  hachi_sentry:
-    git:
-      url: https://github.com/xcc3641/hachi.git
-      path: sdk/hachi_sentry
-      ref: hachi_sentry-v0.2.0
-```
-
-```dart
+// with hachi_sentry, after SentryFlutter.init:
 await HachiSentry.install(
   userId: () => Hachi.distinctId,
   sessionId: () => Hachi.sessionId,
@@ -85,7 +69,11 @@ await HachiSentry.install(
 );
 ```
 
-Details: [sdk/hachi_sentry/README.md](sdk/hachi_sentry/README.md).
+From git instead: `git: {url: https://github.com/xcc3641/hachi.git, path:
+sdk/hachi_flutter, ref: sdk-v0.2.0}` (and `path: sdk/hachi_sentry`).
+
+Full API, offline behaviour and limits: [sdk/hachi_flutter/README.md](sdk/hachi_flutter/README.md),
+[sdk/hachi_sentry/README.md](sdk/hachi_sentry/README.md).
 
 ### Privacy
 
@@ -103,7 +91,8 @@ make dev-up && make ci       # build, vet, tests against the dev databases, leak
 ```
 
 Rules for changes, the code map and the leak guard: [AGENTS.md](AGENTS.md).
-SDK releases are tagged `hachi_flutter-vX.Y.Z` and `hachi_sentry-vX.Y.Z`; tags are never moved.
+Both SDK packages share one version and are released together: bump both,
+publish both to pub.dev, tag `sdk-vX.Y.Z`. Tags are never moved.
 
 ## License
 

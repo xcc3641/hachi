@@ -4,8 +4,7 @@ Optional bridge for `sentry_flutter` (9.8 – 10.x): Sentry events carry the
 hachi user and session, so hachi can show a user's events before a crash
 and compute crash-free users per version.
 
-It does **not** depend on `hachi_flutter`; the app passes the ids in, so the
-two packages are versioned and pinned separately.
+It does **not** depend on `hachi_flutter`; the app passes the ids in.
 
 ## Do you need it?
 
@@ -17,12 +16,12 @@ link without this package; what the bridge adds on top is the session tag.
 
 ```yaml
 dependencies:
-  hachi_sentry:            # not on pub.dev
-    git:
-      url: https://github.com/xcc3641/hachi.git
-      path: sdk/hachi_sentry
-      ref: hachi_sentry-v0.2.0
+  hachi_sentry: ^0.2.0
 ```
+
+Or straight from git (`ref: sdk-v0.2.0`, `path: sdk/hachi_sentry`).
+`hachi_sentry` and [`hachi_flutter`](https://pub.dev/packages/hachi_flutter)
+always share one version number and are released together.
 
 ## Use
 

@@ -18,10 +18,12 @@ here.
    paths, binary fixtures outside `scripts/guard/fixture-dirs.txt`, and
    commit e-mails that are not allowed. Fix what it reports; no
    `--no-verify`.
-3. **Never move a release tag or force-push.** The Flutter packages are
-   tagged `hachi_flutter-vX.Y.Z` and `hachi_sentry-vX.Y.Z` (independent
-   versions; `hachi_sentry` does not depend on `hachi_flutter`); a fix gets
-   a new version.
+3. **Never move a release tag or force-push.** `hachi_flutter` and
+   `hachi_sentry` share one version: any change to either bumps both to the
+   same new version (`pubspec.yaml`, `CHANGELOG.md`, and `sdkVersion` in
+   `sdk/hachi_flutter/lib/src/version.dart`), both are published to pub.dev,
+   and the commit is tagged `sdk-vX.Y.Z`. `hachi_sentry` does not depend on
+   `hachi_flutter`. A fix gets a new version, never a moved tag.
 
 ## Setup
 

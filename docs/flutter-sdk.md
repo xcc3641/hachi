@@ -4,7 +4,7 @@
 
 | 问题 | 决定 |
 |---|---|
-| 一个包还是两个 | 两个，互不依赖、各自版本和 tag：`hachi_flutter`（分析，必装）+ `hachi_sentry`（桥接，可选） |
+| 一个包还是两个 | 两个，互不依赖、统一版本一起发版（pub.dev，git tag `sdk-vX.Y.Z`）：`hachi_flutter`（分析，必装）+ `hachi_sentry`（桥接，可选） |
 | 和 sentry_flutter 的关系 | v1 **共存**。崩溃继续由 sentry_flutter 采集，hachi 服务端兼容它的协议 |
 | 离线队列 | 追加写文件，一个文件就是一批。不再每次全量写 |
 | 失败分类 | 默认都留着重试。只有我们自己的源站能宣布「永久」 |

@@ -193,7 +193,7 @@ void main() {
     expect(h.headers['x-hachi-sent-at'], '${time.nowMs}');
     expect(h.headers['content-type'], 'application/x-ndjson');
     expect(h.headers['content-encoding'], 'gzip');
-    expect(h.headers['user-agent'], 'hachi_flutter/0.1.0');
+    expect(h.headers['user-agent'], 'hachi_flutter/0.2.0');
     expect(h.lines.first,
         {'t': 'ctx', 'platform': 'ios', 'sdk': 'hachi_flutter/0.1.0'});
     expect(h.records.map((r) => r['i']), [0, 1, 2]);
