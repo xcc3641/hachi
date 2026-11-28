@@ -6,7 +6,7 @@ Self-hosted product analytics and crash reporting in one place.
 |---|---|---|
 | Server | `cmd/hachi`, `internal/`, `pkg/` | One Go binary on Postgres + ClickHouse. Takes analytics batches from the Flutter SDK, Sentry envelopes from the stock Sentry SDKs, and an Umami-compatible web tracker. Grouping, symbolication (Dart, native, ProGuard), alerts, queries, CLI. |
 | Flutter SDK | `sdk/hachi_flutter` | `track`, super properties, `identify`, people, opt-out, offline queue. |
-| Sentry bridge | `sdk/hachi_sentry` | Optional: puts the hachi user and session on Sentry events. |
+| Sentry bridge | `sdk/hachi_sentry` | Optional, independent package: puts the hachi user and session on Sentry events. |
 | macOS console | `console/` | Native desktop app (MyGo) for dashboards, issues and settings. |
 
 Docs (Chinese): [architecture](docs/architecture.md),
@@ -63,6 +63,30 @@ Hachi.people.set({'plan': 'pro'});
 
 Full API, offline behaviour and limits: [sdk/hachi_flutter/README.md](sdk/hachi_flutter/README.md).
 
+### Sentry bridge (optional)
+
+A separate package with its own version and tag; it does not depend on
+`hachi_flutter`, so both can be pinned to their own tags:
+
+```yaml
+dependencies:
+  hachi_sentry:
+    git:
+      url: https://github.com/xcc3641/hachi.git
+      path: sdk/hachi_sentry
+      ref: hachi_sentry-v0.2.0
+```
+
+```dart
+await HachiSentry.install(
+  userId: () => Hachi.distinctId,
+  sessionId: () => Hachi.sessionId,
+  changes: Hachi.identityChanges,
+);
+```
+
+Details: [sdk/hachi_sentry/README.md](sdk/hachi_sentry/README.md).
+
 ### Privacy
 
 The SDK sends no automatic events. Each batch carries a device context
@@ -79,7 +103,7 @@ make dev-up && make ci       # build, vet, tests against the dev databases, leak
 ```
 
 Rules for changes, the code map and the leak guard: [AGENTS.md](AGENTS.md).
-SDK releases are tagged `hachi_flutter-vX.Y.Z`; tags are never moved.
+SDK releases are tagged `hachi_flutter-vX.Y.Z` and `hachi_sentry-vX.Y.Z`; tags are never moved.
 
 ## License
 

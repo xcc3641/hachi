@@ -4,7 +4,7 @@
 
 | 问题 | 决定 |
 |---|---|
-| 一个包还是两个 | 两个：`hachi_flutter`（分析，必装）+ `hachi_sentry`（桥接，可选） |
+| 一个包还是两个 | 两个，互不依赖、各自版本和 tag：`hachi_flutter`（分析，必装）+ `hachi_sentry`（桥接，可选） |
 | 和 sentry_flutter 的关系 | v1 **共存**。崩溃继续由 sentry_flutter 采集，hachi 服务端兼容它的协议 |
 | 离线队列 | 追加写文件，一个文件就是一批。不再每次全量写 |
 | 失败分类 | 默认都留着重试。只有我们自己的源站能宣布「永久」 |
@@ -16,7 +16,7 @@
 | 包 | 内容 | 依赖 |
 |---|---|---|
 | `hachi_flutter` | track、super props、people、identify、opt-out、flush、离线队列 | `path_provider`、`package_info_plus`、`device_info_plus` |
-| `hachi_sentry` | 约 100 行的桥接 | `hachi_flutter`、`sentry_flutter` |
+| `hachi_sentry` | 约 100 行的桥接；hachi 的 id 由 App 以函数传入 | 只有 `sentry_flutter` |
 
 ### 为什么不自己做崩溃采集
 
@@ -36,9 +36,9 @@
 
 | 功能 | 做法 |
 |---|---|
-| 同一个人 | 把 `Hachi.distinctId` 设成 Sentry 的 `user.id` |
+| 同一个人 | 把 App 传入的 `userId()`（一般是 `Hachi.distinctId`）设成 Sentry 的 `user.id` |
 | 同一个会话 | 给 Sentry 事件加 tag `hachi.session_id` |
-| 事件当面包屑（可选，默认关） | `track` 时加一条 Sentry breadcrumb |
+| 事件当面包屑（可选） | App 把 `Hachi.trackedEvents` 接到 `HachiSentry.breadcrumb` |
 
 ClipApp 已经自己把 `installId` 同时给了两边（`crash_reporting.dart` 的 `identify()`），**不装桥接也能关联**。桥接是给别的 App 省事用的。
 
