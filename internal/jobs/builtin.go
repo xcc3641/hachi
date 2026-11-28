@@ -104,6 +104,7 @@ func Builtin(d Deps, c ExportConfig) []Job {
 	return []Job{
 		{Name: EventsExportJob, Schedule: DailyAt(c.Hour, c.Minute, Tokyo), Timeout: time.Hour, Run: ev.Run, Startup: ev.Sweep},
 		{Name: CrashExportJob, Schedule: DailyAt(crashAt/60, crashAt%60, Tokyo), Timeout: 30 * time.Minute, Run: cr.Run, Startup: cr.Sweep},
-		{Name: RetentionJob, Schedule: DailyAt(3, 30, Tokyo), Timeout: 30 * time.Minute, Run: NewRetention(RetentionOptions{PG: d.PG, CH: d.CH, Ready: d.Ready, DataDir: c.DataDir, Log: d.Log}).Run},
+		{Name: RetentionJob, Schedule: DailyAt(3, 30, Tokyo), Timeout: 30 * time.Minute, Run: NewRetention(RetentionOptions{PG: d.PG, CH: d.CH, Ready: d.Ready, DataDir: c.DataDir,
+			ExportDirs: []string{c.EventsDir(), c.CrashEventsDir()}, Log: d.Log}).Run},
 	}
 }

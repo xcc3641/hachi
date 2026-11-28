@@ -99,19 +99,28 @@ func Decode(b []byte) (Record, error) {
 	return r, nil
 }
 
-// strippedProps are property keys removed before a record reaches the queue
-// (privacy rule P1: no client IP is stored). Compared case-insensitively,
-// top level of props only.
-var strippedProps = []string{"$ip", "ip", "ip_address", "$ip_address"}
+// strippedProps are property keys removed before a record reaches the queue:
+// client IPs (privacy rule P1) and personal contact fields (name, e-mail,
+// phone), so neither an event nor a profile can hold them, whatever an app
+// version sends. Compared case-insensitively, top level of props only.
+var strippedProps = []string{
+	"$ip", "ip", "ip_address", "$ip_address",
+	"$email", "email", "$phone", "phone", "$name", "name",
+}
 
-// stripIP deletes IP-carrying keys from p in place.
-func stripIP(p map[string]json.RawMessage) {
+// StripPersonal deletes IP-carrying and personal keys from p in place and
+// reports whether it removed any. Both the SDK batch and the web tracker
+// call it before a record is queued; a people record left empty is dropped.
+func StripPersonal(p map[string]json.RawMessage) bool {
+	removed := false
 	for k := range p {
 		for _, s := range strippedProps {
 			if strings.EqualFold(k, s) {
 				delete(p, k)
+				removed = true
 				break
 			}
 		}
 	}
+	return removed
 }

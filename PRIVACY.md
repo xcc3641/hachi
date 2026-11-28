@@ -48,8 +48,9 @@ Last updated: 2026-11-28.
   ([hachi_sentry.dart](sdk/hachi_sentry/lib/src/hachi_sentry.dart))
 - Files the app attaches to a report, up to 1 MB each.
   ([attachments/store.go](internal/attachments/store.go))
-- IP address fields are removed from the report before it is written to
-  disk. ([scrub.go](internal/ingest/sentry/scrub.go))
+- Before the report is written to disk, the server removes IP address
+  fields, the user name and e-mail fields, and any e-mail address inside the
+  report's user data. ([scrub.go](internal/ingest/sentry/scrub.go))
 - **Country**.
 
 ### On our websites: page views
@@ -97,6 +98,11 @@ stored as empty. ([limit.go](internal/auth/limit.go) `Country`)
   ([limit.go](internal/auth/limit.go) `ClientAddr`,
   [httpd.go](internal/httpd/httpd.go) `accessLog`,
   [record.go](internal/ingest/analytics/record.go) `stripIP`)
+- **Name, e-mail address and phone number.** The server drops details named
+  `email`, `phone` or `name` (with or without a leading `$`, in any case)
+  from app events, website events and profiles before they are queued, so
+  even an app version that sends them cannot store them.
+  ([record.go](internal/ingest/analytics/record.go) `StripPersonal`)
 - **Advertising IDs** (IDFA, GAID), vendor IDs, precise location, contacts,
   photos. ([platform.dart](sdk/hachi_flutter/lib/src/flutter/platform.dart))
 - **Automatic tracking.** The SDK records no screens, taps or other events
@@ -110,26 +116,17 @@ stored as empty. ([limit.go](internal/auth/limit.go) `Country`)
 | App and website events | 25 months, removed a whole month at a time | [retention.go](internal/jobs/retention.go) `DefaultAnalyticsMonths` |
 | Crash reports | 90 days | [retention.go](internal/jobs/retention.go) `DefaultCrashDays` |
 | Files attached to crash reports | 90 days | [retention.go](internal/jobs/retention.go) `DefaultAttachmentDays` |
+| Which device IDs hit each crash group | 90 days after the device first hit it, unless it crashed there again within the last 90 days | [retention_exec.go](internal/jobs/retention_exec.go) `issueUsers` |
+| Profile details an app sets on the random device ID (for example, the subscription plan) | deleted after 25 months with no change and no event | [retention_exec.go](internal/jobs/retention_exec.go) `profiles` |
+| Daily export files (a copy of events and crash summaries for our own offline analysis) | 25 months, like the events | [retention.go](internal/jobs/retention.go) `PlanExportFiles` |
 | Incoming-data queue | 24 hours after processing | [spool.go](internal/spool/spool.go) `Retention` |
 | Website visitor salt | the current and the previous month | [salt.go](internal/ingest/web/salt.go) |
 
 A job runs every day and deletes data past these limits automatically.
 ([builtin.go](internal/jobs/builtin.go) `RetentionJob`)
 
-Kept without a time limit:
-
-- **Crash group summaries**: the error title, counts, and which device IDs
-  hit each crash group and when they first did (used to count affected
-  users). ([0003_issues.sql](internal/store/pg/migrations/0003_issues.sql)
-  `issue_users`)
-- **Profile details** an app sets on the random device ID (for example, the
-  subscription plan). ([pipeline/people](internal/pipeline/people))
-- **Daily export files.** Every day the server writes a copy of the events
-  (device ID, session ID, event name and details, platform, app version) and
-  of crash summaries to files for our own offline analysis. The daily
-  deletion job does not remove these files.
-  ([export_events.go](internal/jobs/export_events.go),
-  [export_crash.go](internal/jobs/export_crash.go))
+Kept without a time limit: each crash group's error title and counts, which
+contain no device ID.
 
 ## Who can see the data
 
@@ -154,10 +151,11 @@ The main places:
 | Device details the app sends | [platform.dart](sdk/hachi_flutter/lib/src/flutter/platform.dart) |
 | IP is read only for in-memory hashes | [limit.go](internal/auth/limit.go) |
 | Access log has no IP | [httpd.go](internal/httpd/httpd.go) |
-| IP fields removed from crash reports | [scrub.go](internal/ingest/sentry/scrub.go) |
+| IP, name and e-mail removed from crash reports | [scrub.go](internal/ingest/sentry/scrub.go) |
+| Name, e-mail and phone dropped from events and profiles | [record.go](internal/ingest/analytics/record.go) |
 | Website: no cookies, visitor hash | [script.js](internal/ingest/web/script.js), [visits.go](internal/ingest/web/visits.go), [salt.go](internal/ingest/web/salt.go) |
 | Country code only | [limit.go](internal/auth/limit.go) |
-| Retention periods | [retention.go](internal/jobs/retention.go) |
+| Retention periods | [retention.go](internal/jobs/retention.go), [retention_exec.go](internal/jobs/retention_exec.go) |
 
 ---
 
@@ -186,7 +184,7 @@ hachi 是我们的 App 和网站使用的统计与崩溃上报服务。服务由
 - App 崩溃或出错时，App 里的 Sentry SDK 发送一份报告：错误和调用栈、App 版本、系统、机型和当时的设备状态（例如可用内存、屏幕尺寸），以及出错前 App 记下的最近几步操作。
 - 报告的用户 ID 就是上面的随机设备 ID，报告还带有会话 ID，所以一次崩溃能和同一会话里的事件对应起来。（[hachi_sentry.dart](sdk/hachi_sentry/lib/src/hachi_sentry.dart)）
 - App 附在报告上的文件，每个最大 1 MB。（[attachments/store.go](internal/attachments/store.go)）
-- 报告写入磁盘前，IP 地址字段会被删掉。（[scrub.go](internal/ingest/sentry/scrub.go)）
+- 报告写入磁盘前，服务器会删掉 IP 地址字段、用户名和邮箱字段，以及报告用户数据里出现的任何邮箱地址。（[scrub.go](internal/ingest/sentry/scrub.go)）
 - **国家**。
 
 ### 网站：页面访问
@@ -206,6 +204,7 @@ hachi 是我们的 App 和网站使用的统计与崩溃上报服务。服务由
 ## 我们不收集什么
 
 - **IP 地址。** 不存进任何表、不进待处理队列、不写进服务器访问日志。服务器只在两处读取地址，两处都只是在内存里把它变成哈希：上面的网站访客 ID，以及给管理接口登录失败限速的计数器（它的盐每个服务进程随机生成，哈希只存在内存里）。App 若在事件字段里放了 IP 键，也会被丢掉。（[limit.go](internal/auth/limit.go) `ClientAddr`、[httpd.go](internal/httpd/httpd.go) `accessLog`、[record.go](internal/ingest/analytics/record.go) `stripIP`）
+- **姓名、邮箱和手机号。** 服务器在数据进入队列前，从 App 事件、网站事件和画像里丢掉名为 `email`、`phone`、`name` 的字段（带不带 `$` 前缀、大小写都算），所以即使某个 App 版本发来了也存不下来。（[record.go](internal/ingest/analytics/record.go) `StripPersonal`）
 - **广告 ID**（IDFA、GAID）、厂商 ID、精确位置、通讯录、照片。（[platform.dart](sdk/hachi_flutter/lib/src/flutter/platform.dart)）
 - **自动采集。** SDK 不会自己记录页面、点击或其他事件，只发送 App 代码明确要求记录的事件。
 - 网站上的 **cookie**。
@@ -217,16 +216,15 @@ hachi 是我们的 App 和网站使用的统计与崩溃上报服务。服务由
 | App 和网站事件 | 25 个月，按整月删除 | [retention.go](internal/jobs/retention.go) `DefaultAnalyticsMonths` |
 | 崩溃报告 | 90 天 | [retention.go](internal/jobs/retention.go) `DefaultCrashDays` |
 | 崩溃报告附带的文件 | 90 天 | [retention.go](internal/jobs/retention.go) `DefaultAttachmentDays` |
+| 每个崩溃分组碰到过哪些设备 ID | 设备首次碰到后 90 天删除；最近 90 天内又在这里崩溃过的保留 | [retention_exec.go](internal/jobs/retention_exec.go) `issueUsers` |
+| App 设置在随机设备 ID 上的画像字段（例如订阅方案） | 25 个月没有变化也没有事件就删除 | [retention_exec.go](internal/jobs/retention_exec.go) `profiles` |
+| 每日导出文件（事件和崩溃摘要的副本，供我们自己离线分析） | 25 个月，与事件相同 | [retention.go](internal/jobs/retention.go) `PlanExportFiles` |
 | 待处理队列 | 处理完后 24 小时 | [spool.go](internal/spool/spool.go) `Retention` |
 | 网站访客盐 | 当月和上个月 | [salt.go](internal/ingest/web/salt.go) |
 
 每天有一个任务自动删除超过保留期的数据。（[builtin.go](internal/jobs/builtin.go) `RetentionJob`）
 
-没有保留期限的数据：
-
-- **崩溃分组摘要**：错误标题、次数，以及哪些设备 ID 碰到过这个崩溃分组、首次碰到的时间（用来统计受影响用户数）。（[0003_issues.sql](internal/store/pg/migrations/0003_issues.sql) `issue_users`）
-- App 设置在随机设备 ID 上的**画像字段**（例如订阅方案）。（[pipeline/people](internal/pipeline/people)）
-- **每日导出文件。** 服务器每天把事件（设备 ID、会话 ID、事件名和字段、平台、App 版本）和崩溃摘要复制一份写成文件，供我们自己离线分析。每日删除任务不会删这些文件。（[export_events.go](internal/jobs/export_events.go)、[export_crash.go](internal/jobs/export_crash.go)）
+没有保留期限的数据：每个崩溃分组的错误标题和次数，其中不含设备 ID。
 
 ## 谁能看到数据
 
@@ -245,10 +243,11 @@ hachi 是我们的 App 和网站使用的统计与崩溃上报服务。服务由
 | App 发送的设备信息 | [platform.dart](sdk/hachi_flutter/lib/src/flutter/platform.dart) |
 | IP 只用于内存里的哈希 | [limit.go](internal/auth/limit.go) |
 | 访问日志不含 IP | [httpd.go](internal/httpd/httpd.go) |
-| 崩溃报告去掉 IP 字段 | [scrub.go](internal/ingest/sentry/scrub.go) |
+| 崩溃报告去掉 IP、用户名和邮箱 | [scrub.go](internal/ingest/sentry/scrub.go) |
+| 事件和画像丢掉姓名、邮箱、手机号 | [record.go](internal/ingest/analytics/record.go) |
 | 网站：不用 cookie、访客哈希 | [script.js](internal/ingest/web/script.js)、[visits.go](internal/ingest/web/visits.go)、[salt.go](internal/ingest/web/salt.go) |
 | 只存国家代码 | [limit.go](internal/auth/limit.go) |
-| 保留期 | [retention.go](internal/jobs/retention.go) |
+| 保留期 | [retention.go](internal/jobs/retention.go)、[retention_exec.go](internal/jobs/retention_exec.go) |
 
 ---
 
@@ -277,7 +276,7 @@ hachi は、私たちのアプリとウェブサイトが使う分析・クラ�
 - アプリがクラッシュしたりエラーが起きたりすると、アプリ内の Sentry SDK がレポートを送ります：エラーとスタックトレース、アプリのバージョン、OS、機種とその時点の端末の状態（空きメモリや画面サイズなど）、エラー直前にアプリが記録した操作の履歴。
 - レポートのユーザー ID は上記のランダムな端末 ID と同じで、セッション ID も付くため、クラッシュをそのセッションのイベントと対応づけられます。（[hachi_sentry.dart](sdk/hachi_sentry/lib/src/hachi_sentry.dart)）
 - アプリがレポートに添付するファイル（1 件あたり最大 1 MB）。（[attachments/store.go](internal/attachments/store.go)）
-- IP アドレスの項目は、ディスクに書き込む前にレポートから削除されます。（[scrub.go](internal/ingest/sentry/scrub.go)）
+- レポートをディスクに書き込む前に、サーバーは IP アドレスの項目、ユーザー名とメールアドレスの項目、レポートのユーザーデータ内にあるメールアドレスを削除します。（[scrub.go](internal/ingest/sentry/scrub.go)）
 - **国**。
 
 ### ウェブサイト：ページ閲覧
@@ -297,6 +296,7 @@ hachi は、私たちのアプリとウェブサイトが使う分析・クラ�
 ## 収集しないもの
 
 - **IP アドレス。** どのテーブルにも、受信データのキューにも、サーバーのアクセスログにも保存しません。サーバーがアドレスを読むのは 2 か所だけで、どちらもメモリ上でハッシュに変えるだけです：上記のウェブサイト訪問者 ID と、管理 API へのログイン失敗が続いたときに速度を落とすカウンター（そのソルトはサーバープロセスごとにランダムで、ハッシュはメモリ上にしかありません）。アプリがイベントの詳細項目に IP のキーを入れても削除されます。（[limit.go](internal/auth/limit.go) `ClientAddr`、[httpd.go](internal/httpd/httpd.go) `accessLog`、[record.go](internal/ingest/analytics/record.go) `stripIP`）
+- **氏名、メールアドレス、電話番号。** サーバーはキューに入れる前に、アプリのイベント、ウェブサイトのイベント、プロフィールから `email`、`phone`、`name` という名前の項目（先頭の `$` の有無、大文字小文字を問わず）を捨てます。そのため、これらを送ってくるアプリのバージョンがあっても保存されません。（[record.go](internal/ingest/analytics/record.go) `StripPersonal`）
 - **広告 ID**（IDFA、GAID）、ベンダー ID、正確な位置情報、連絡先、写真。（[platform.dart](sdk/hachi_flutter/lib/src/flutter/platform.dart)）
 - **自動収集。** SDK が画面表示やタップなどのイベントを勝手に記録することはありません。アプリのコードが記録を指示したイベントだけを送ります。
 - ウェブサイトでの **Cookie**。
@@ -308,16 +308,15 @@ hachi は、私たちのアプリとウェブサイトが使う分析・クラ�
 | アプリとウェブサイトのイベント | 25 か月（月単位で削除） | [retention.go](internal/jobs/retention.go) `DefaultAnalyticsMonths` |
 | クラッシュレポート | 90 日 | [retention.go](internal/jobs/retention.go) `DefaultCrashDays` |
 | クラッシュレポートの添付ファイル | 90 日 | [retention.go](internal/jobs/retention.go) `DefaultAttachmentDays` |
+| 各クラッシュグループに当たった端末 ID | 最初に当たってから 90 日で削除（直近 90 日以内に同じクラッシュが再発した端末は残す） | [retention_exec.go](internal/jobs/retention_exec.go) `issueUsers` |
+| アプリがランダムな端末 ID に設定するプロフィール項目（例：サブスクリプションのプラン） | 25 か月変更もイベントもなければ削除 | [retention_exec.go](internal/jobs/retention_exec.go) `profiles` |
+| 日次エクスポートファイル（イベントとクラッシュ概要のコピー、私たち自身のオフライン分析用） | 25 か月（イベントと同じ） | [retention.go](internal/jobs/retention.go) `PlanExportFiles` |
 | 受信データのキュー | 処理後 24 時間 | [spool.go](internal/spool/spool.go) `Retention` |
 | ウェブサイト訪問者のソルト | 当月と前月 | [salt.go](internal/ingest/web/salt.go) |
 
 毎日動くジョブが、期間を過ぎたデータを自動で削除します。（[builtin.go](internal/jobs/builtin.go) `RetentionJob`）
 
-期限なしで保存するもの：
-
-- **クラッシュグループの概要**：エラーのタイトル、件数、各クラッシュグループに当たった端末 ID と最初に当たった日時（影響を受けたユーザー数を数えるため）。（[0003_issues.sql](internal/store/pg/migrations/0003_issues.sql) `issue_users`）
-- アプリがランダムな端末 ID に設定する**プロフィール項目**（例：サブスクリプションのプラン）。（[pipeline/people](internal/pipeline/people)）
-- **日次エクスポートファイル。** サーバーは毎日、イベント（端末 ID、セッション ID、イベント名と詳細項目、プラットフォーム、アプリのバージョン）とクラッシュ概要のコピーを、私たち自身のオフライン分析用にファイルへ書き出します。日次の削除ジョブはこれらのファイルを削除しません。（[export_events.go](internal/jobs/export_events.go)、[export_crash.go](internal/jobs/export_crash.go)）
+期限なしで保存するもの：各クラッシュグループのエラーのタイトルと件数。端末 ID は含みません。
 
 ## データを見られる人
 
@@ -336,7 +335,8 @@ hachi は、私たちのアプリとウェブサイトが使う分析・クラ�
 | アプリが送る端末情報 | [platform.dart](sdk/hachi_flutter/lib/src/flutter/platform.dart) |
 | IP はメモリ上のハッシュにだけ使う | [limit.go](internal/auth/limit.go) |
 | アクセスログに IP がない | [httpd.go](internal/httpd/httpd.go) |
-| クラッシュレポートから IP 項目を削除 | [scrub.go](internal/ingest/sentry/scrub.go) |
+| クラッシュレポートから IP、ユーザー名、メールアドレスを削除 | [scrub.go](internal/ingest/sentry/scrub.go) |
+| イベントとプロフィールから氏名、メール、電話番号を捨てる | [record.go](internal/ingest/analytics/record.go) |
 | ウェブサイト：Cookie なし、訪問者ハッシュ | [script.js](internal/ingest/web/script.js)、[visits.go](internal/ingest/web/visits.go)、[salt.go](internal/ingest/web/salt.go) |
 | 国コードだけを保存 | [limit.go](internal/auth/limit.go) |
-| 保存期間 | [retention.go](internal/jobs/retention.go) |
+| 保存期間 | [retention.go](internal/jobs/retention.go)、[retention_exec.go](internal/jobs/retention_exec.go) |

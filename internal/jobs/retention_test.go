@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/google/uuid"
+	"github.com/jackc/pgx/v5"
 
 	"github.com/xcc3641/hachi/internal/debugfiles"
 	"github.com/xcc3641/hachi/internal/store/ch"
@@ -392,5 +393,157 @@ func TestRetentionPass(t *testing.T) {
 	}
 	if again.Crash.DeletedRows != 0 || len(again.Crash.Drop) != 0 || len(again.Analytics.Drop) != 0 || again.DebugFiles.Deleted != 0 {
 		t.Errorf("second pass did work: %+v", again.Summary())
+	}
+}
+
+func TestPlanExportFiles(t *testing.T) {
+	names := []string{"raw_2026-09-30.parquet", "raw_2026-10-01.parquet", "raw_2026-10-02.parquet",
+		"_manifest.json", "issues.parquet", ".raw_2026-01-01.parquet.tmp-1", "raw_bad.parquet"}
+	got := PlanExportFiles(month("202610"), names)
+	if !eq(got, []string{"raw_2026-09-30.parquet"}) {
+		t.Fatalf("got %v", got)
+	}
+}
+
+// TestRetentionPrivacyParts: issue_users past the crash retention, stale
+// profiles (Postgres and ClickHouse) and export files past the event
+// retention go; rows still backed by data stay.
+func TestRetentionPrivacyParts(t *testing.T) {
+	pool := testutil.PG(t)
+	conn := migratedCH(t)
+	ctx := context.Background()
+	if err := pg.Migrate(ctx, pool); err != nil {
+		t.Fatal(err)
+	}
+	now := time.Now().UTC().Truncate(time.Second)
+	b := addProject(t, pool, "b", "B", "B")
+	if _, err := pool.Exec(ctx, `UPDATE projects SET settings = '{"retention_crash_days": 10, "retention_analytics_months": 2}' WHERE id = $1`, b); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pg.EnsureCrashEventPartitions(ctx, pool, now.AddDate(0, -1, 0), now); err != nil {
+		t.Fatal(err)
+	}
+	old := now.AddDate(0, 0, -30)
+	var issue int64
+	if err := pool.QueryRow(ctx, `INSERT INTO issues (project_id, short_number, title, first_seen, last_seen, user_count)
+		VALUES ($1, 1, 't', $2, $3, 3) RETURNING id`, b, old, now).Scan(&issue); err != nil {
+		t.Fatal(err)
+	}
+	// gone: old, no crash left; still: old but crashed again inside 10 days; new: recent.
+	for _, u := range []struct {
+		id    string
+		first time.Time
+	}{{"gone", old}, {"still", old}, {"new", now.AddDate(0, 0, -1)}} {
+		if _, err := pool.Exec(ctx, `INSERT INTO issue_users (issue_id, distinct_id, first_seen) VALUES ($1, $2, $3)`, issue, u.id, u.first); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO crash_events (project_id, event_id, ts, received_at, payload, issue_id, distinct_id)
+		VALUES ($1, $2, $3, $3, '{}', $4, 'still')`, b, uuid.New(), now.AddDate(0, 0, -2), issue); err != nil {
+		t.Fatal(err)
+	}
+
+	// Profiles: stale (old, no events), active (old, event now), aliased
+	// (old, event under an anonymous id aliased to it), fresh (recent).
+	stale := now.AddDate(0, -5, 0)
+	var chProfiles []ch.ProfileRow
+	for _, p := range []struct {
+		id string
+		at time.Time
+	}{{"p-stale", stale}, {"p-active", stale}, {"p-aliased", stale}, {"p-fresh", now}} {
+		if _, err := pool.Exec(ctx, `INSERT INTO profiles (project_id, distinct_id, props, first_seen, last_seen, updated_at)
+			VALUES ($1, $2, '{"plan":"pro"}', $3, $3, $3)`, b, p.id, p.at); err != nil {
+			t.Fatal(err)
+		}
+		chProfiles = append(chProfiles, ch.ProfileRow{ProjectID: b, DistinctID: p.id, Props: `{"plan":"pro"}`, FirstSeen: p.at, LastSeen: p.at, UpdatedAt: p.at})
+	}
+	if err := ch.InsertProfiles(ctx, conn, chProfiles); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO aliases (project_id, anon_id, distinct_id, ts, record_id) VALUES ($1, 'anon-1', 'p-aliased', $2, $3)`,
+		b, stale, uuid.New()); err != nil {
+		t.Fatal(err)
+	}
+	evs := []ch.EventRow{{ProjectID: b, TS: now, DistinctID: "p-active"}, {ProjectID: b, TS: now, DistinctID: "anon-1"}}
+	for i := range evs {
+		evs[i].EventID, evs[i].Name, evs[i].ClientTS, evs[i].ReceivedAt = uuid.NewString(), "open", now, now
+	}
+	if err := ch.InsertEvents(ctx, conn, evs); err != nil {
+		t.Fatal(err)
+	}
+
+	// Export files: b is the only project, so its 2 months set the cutoff.
+	exportDir := filepath.Join(t.TempDir(), "events")
+	if err := os.MkdirAll(exportDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	oldFile := "raw_" + now.AddDate(0, -4, 0).Format(time.DateOnly) + ".parquet"
+	newFile := "raw_" + now.Format(time.DateOnly) + ".parquet"
+	for _, n := range []string{oldFile, newFile} {
+		if err := os.WriteFile(filepath.Join(exportDir, n), []byte("x"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := updateManifest(exportDir, []FileResult{{File: oldFile}, {File: newFile}}, now); err != nil {
+		t.Fatal(err)
+	}
+
+	r := NewRetention(RetentionOptions{PG: pool, CH: conn, DataDir: t.TempDir(), ExportDirs: []string{exportDir}})
+	dry, err := r.Pass(ctx, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if dry.IssueUsers != 1 || dry.Profiles.Rows != 1 || len(dry.Exports.Files) != 1 {
+		t.Fatalf("dry run: issue_users %d profiles %d exports %v", dry.IssueUsers, dry.Profiles.Rows, dry.Exports.Files)
+	}
+	if _, err := os.Stat(filepath.Join(exportDir, oldFile)); err != nil {
+		t.Fatal("dry run removed an export file")
+	}
+	rep, err := r.Pass(ctx, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep.IssueUsers != 1 || rep.Profiles.Rows != 1 || len(rep.Exports.Files) != 1 {
+		t.Fatalf("pass: %+v", rep.Summary())
+	}
+	ids := func(q string, args ...any) []string {
+		t.Helper()
+		rows, err := pool.Query(ctx, q, args...)
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	if got := ids(`SELECT distinct_id FROM issue_users ORDER BY 1`); !eq(got, []string{"new", "still"}) {
+		t.Errorf("issue_users %v", got)
+	}
+	if got := ids(`SELECT distinct_id FROM profiles ORDER BY 1`); !eq(got, []string{"p-active", "p-aliased", "p-fresh"}) {
+		t.Errorf("profiles %v", got)
+	}
+	var chLeft uint64
+	if err := conn.QueryRow(ctx, `SELECT count() FROM profiles WHERE distinct_id = 'p-stale'`).Scan(&chLeft); err != nil {
+		t.Fatal(err)
+	}
+	if chLeft != 0 {
+		t.Errorf("ClickHouse kept %d p-stale rows", chLeft)
+	}
+	if _, err := os.Stat(filepath.Join(exportDir, oldFile)); err == nil {
+		t.Error("old export file kept")
+	}
+	if _, err := os.Stat(filepath.Join(exportDir, newFile)); err != nil {
+		t.Error("new export file removed")
+	}
+	m, err := ReadManifest(exportDir)
+	if err != nil || len(m.Files) != 1 || m.Files[newFile].File != newFile {
+		t.Errorf("manifest %+v %v", m, err)
+	}
+	var users int64
+	_ = pool.QueryRow(ctx, `SELECT user_count FROM issues WHERE id = $1`, issue).Scan(&users)
+	if users != 3 {
+		t.Errorf("user_count changed to %d", users)
 	}
 }

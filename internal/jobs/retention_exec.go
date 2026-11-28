@@ -11,6 +11,7 @@ import (
 	"regexp"
 	"time"
 
+	"github.com/ClickHouse/clickhouse-go/v2"
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -26,8 +27,11 @@ type RetentionOptions struct {
 	CH      driver.Conn // nil: the analytics part is skipped (reported)
 	Ready   Waiter      // ClickHouse migrations done; nil = do not wait
 	DataDir string      // HACHI_DATA_DIR (attachments, debug files)
-	Log     *slog.Logger
-	Now     func() time.Time
+	// ExportDirs hold daily export files (events, crash_events) that expire
+	// with the event retention. Empty: export files are not touched.
+	ExportDirs []string
+	Log        *slog.Logger
+	Now        func() time.Time
 }
 
 // Retention runs the retention pass (job "retention", hachi admin retention run).
@@ -55,6 +59,9 @@ type RetentionReport struct {
 	Crash        CrashReport        `json:"crash_events"`
 	Attachments  AttachmentReport   `json:"attachments"`
 	DebugFiles   DebugFileReport    `json:"debug_files"`
+	IssueUsers   int64              `json:"issue_users"` // rows past the crash retention with no crash left
+	Profiles     ProfileReport      `json:"profiles"`
+	Exports      ExportReport       `json:"exports"`
 	AuditLog     RowsReport         `json:"audit_log"`
 	AlertFirings RowsReport         `json:"alert_firings"`
 	Errors       []string           `json:"errors,omitempty"`
@@ -101,6 +108,17 @@ type DebugFileRef struct {
 	Size      int64  `json:"size"`
 }
 
+type ProfileReport struct {
+	Rows    int64  `json:"rows"` // stale profiles (deleted unless dry run)
+	Skipped string `json:"skipped,omitempty"`
+}
+
+type ExportReport struct {
+	Before time.Time `json:"before"` // the analytics partition cutoff
+	Files  []string  `json:"files"`  // dir/name of expired files
+	Bytes  int64     `json:"bytes"`
+}
+
 type RowsReport struct {
 	Before time.Time `json:"before"`
 	Rows   int64     `json:"rows"`
@@ -120,7 +138,9 @@ func (rep RetentionReport) Summary() map[string]any {
 		"crash_partitions_dropped": len(rep.Crash.Drop), "crash_rows_dropped": rep.Crash.DroppedRows, "crash_rows_deleted": rep.Crash.DeletedRows,
 		"attachments_deleted": rep.Crash.AttachmentFiles + int(rep.Attachments.Expired+rep.Attachments.OrphanRows) + len(rep.Attachments.OrphanFiles),
 		"debug_files_deleted": rep.DebugFiles.Deleted, "audit_rows": rep.AuditLog.Rows, "alert_firings": rep.AlertFirings.Rows,
-		"errors": rep.Errors,
+		"issue_users_deleted": rep.IssueUsers, "profiles_deleted": rep.Profiles.Rows, "profiles_skipped": rep.Profiles.Skipped,
+		"export_files_deleted": len(rep.Exports.Files),
+		"errors":               rep.Errors,
 	}
 }
 
@@ -145,8 +165,13 @@ func (r *Retention) Pass(ctx context.Context, dryRun bool) (RetentionReport, err
 	note("crash_events", r.crash(ctx, now, projects, dryRun, &rep.Crash))
 	note("attachments", r.attachments(ctx, now, projects, dryRun, &rep.Attachments))
 	note("debug_files", r.debugFiles(ctx, now, projects, dryRun, &rep.DebugFiles))
+	n, err := r.issueUsers(ctx, now, projects, dryRun)
+	rep.IssueUsers = n
+	note("issue_users", err)
+	note("profiles", r.profiles(ctx, now, projects, dryRun, &rep.Profiles))
+	note("exports", r.exports(now, projects, dryRun, &rep.Exports))
 	rep.AuditLog.Before = now.AddDate(0, 0, -AuditDays)
-	n, err := r.rows(ctx, dryRun, "audit_log", "at", rep.AuditLog.Before)
+	n, err = r.rows(ctx, dryRun, "audit_log", "at", rep.AuditLog.Before)
 	rep.AuditLog.Rows = n
 	note("audit_log", err)
 	rep.AlertFirings.Before = now.AddDate(0, 0, -AlertFiringDays)
@@ -515,6 +540,229 @@ func (r *Retention) debugFiles(ctx context.Context, now time.Time, projects []Pr
 	gc, err := store.GC(ctx, dryRun)
 	rep.GC = gc
 	return err
+}
+
+// --- issue_users ---
+
+// issueUsers deletes (project, issue, person) rows first seen before the
+// project's crash retention when no crash of that person on that issue is
+// left inside it. issues.user_count is not lowered: it stays the number of
+// people ever counted (a person coming back after the gap counts again).
+func (r *Retention) issueUsers(ctx context.Context, now time.Time, projects []ProjectRetention, dryRun bool) (int64, error) {
+	const where = `i.project_id = $1 AND iu.first_seen < $2 AND NOT EXISTS (
+		SELECT 1 FROM crash_events e WHERE e.project_id = i.project_id AND e.distinct_id = iu.distinct_id
+			AND e.issue_id = iu.issue_id AND e.ts >= $2)`
+	var total int64
+	for _, p := range projects {
+		cutoff := IssueUserCutoff(now, p)
+		if dryRun {
+			var n int64
+			if err := r.o.PG.QueryRow(ctx, `SELECT count(*) FROM issue_users iu JOIN issues i ON i.id = iu.issue_id WHERE `+where,
+				p.ProjectID, cutoff).Scan(&n); err != nil {
+				return total, err
+			}
+			total += n
+			continue
+		}
+		for ctx.Err() == nil {
+			tag, err := r.o.PG.Exec(ctx, `DELETE FROM issue_users WHERE (issue_id, distinct_id) IN (
+				SELECT iu.issue_id, iu.distinct_id FROM issue_users iu JOIN issues i ON i.id = iu.issue_id WHERE `+where+` LIMIT $3)`,
+				p.ProjectID, cutoff, deleteBatch)
+			if err != nil {
+				return total, err
+			}
+			total += tag.RowsAffected()
+			if tag.RowsAffected() < deleteBatch {
+				break
+			}
+		}
+		if err := ctx.Err(); err != nil {
+			return total, err
+		}
+	}
+	if !dryRun && total > 0 {
+		r.o.Log.Info("retention: deleted issue_users rows", "rows", total)
+	}
+	return total, nil
+}
+
+// --- profiles ---
+
+// profiles deletes, per project, profiles not changed or seen since the
+// event cutoff whose id (or an anonymous id aliased to it) has no event left
+// in ClickHouse. Postgres is the truth; the ClickHouse projection rows of
+// the same age go by mutation. Aliases stay (ids only). A person who comes
+// back starts a new profile.
+func (r *Retention) profiles(ctx context.Context, now time.Time, projects []ProjectRetention, dryRun bool, rep *ProfileReport) error {
+	if r.o.CH == nil {
+		rep.Skipped = "no clickhouse connection"
+		return nil
+	}
+	if r.o.Ready != nil {
+		if err := r.o.Ready.Wait(ctx); err != nil {
+			return err
+		}
+	}
+	for _, p := range projects {
+		cutoff := ProfileCutoff(now, p)
+		after := ""
+		for ctx.Err() == nil {
+			rows, err := r.o.PG.Query(ctx, `SELECT distinct_id FROM profiles
+				WHERE project_id = $1 AND updated_at < $2 AND last_seen < $2 AND distinct_id > $3
+				ORDER BY distinct_id LIMIT $4`, p.ProjectID, cutoff, after, deleteBatch)
+			if err != nil {
+				return err
+			}
+			ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+			if err != nil {
+				return err
+			}
+			if len(ids) == 0 {
+				break
+			}
+			after = ids[len(ids)-1]
+			stale, err := r.staleProfiles(ctx, p.ProjectID, ids)
+			if err != nil {
+				return err
+			}
+			if dryRun || len(stale) == 0 {
+				rep.Rows += int64(len(stale))
+			} else {
+				rows, err := r.o.PG.Query(ctx, `DELETE FROM profiles
+					WHERE project_id = $1 AND distinct_id = ANY($2) AND updated_at < $3 AND last_seen < $3
+					RETURNING distinct_id`, p.ProjectID, stale, cutoff)
+				if err != nil {
+					return err
+				}
+				gone, err := pgx.CollectRows(rows, pgx.RowTo[string])
+				if err != nil {
+					return err
+				}
+				rep.Rows += int64(len(gone))
+				if len(gone) > 0 {
+					// Wait for the mutation: the pass reports what is gone.
+					mctx := clickhouse.Context(ctx, clickhouse.WithSettings(clickhouse.Settings{"mutations_sync": 1}))
+					if err := r.o.CH.Exec(mctx, `ALTER TABLE profiles DELETE WHERE project_id = ? AND distinct_id IN (?) AND updated_at < ?`,
+						p.ProjectID, gone, cutoff); err != nil {
+						return err
+					}
+					r.o.Log.Info("retention: deleted profiles", "project", p.Slug, "before", cutoff, "rows", len(gone))
+				}
+			}
+			if len(ids) < deleteBatch {
+				break
+			}
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// staleProfiles returns the ids among ids with no event in ClickHouse under
+// the id itself or any anonymous id aliased to it.
+func (r *Retention) staleProfiles(ctx context.Context, projectID int64, ids []string) ([]string, error) {
+	owner := make(map[string]string, len(ids))
+	look := make([]string, 0, len(ids))
+	for _, id := range ids {
+		owner[id] = id
+		look = append(look, id)
+	}
+	rows, err := r.o.PG.Query(ctx, `SELECT anon_id, distinct_id FROM aliases WHERE project_id = $1 AND distinct_id = ANY($2)`, projectID, ids)
+	if err != nil {
+		return nil, err
+	}
+	for rows.Next() {
+		var anon, id string
+		if err := rows.Scan(&anon, &id); err != nil {
+			rows.Close()
+			return nil, err
+		}
+		if _, taken := owner[anon]; !taken {
+			owner[anon] = id
+			look = append(look, anon)
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	active := map[string]bool{}
+	crows, err := r.o.CH.Query(ctx, `SELECT DISTINCT distinct_id FROM events WHERE project_id = ? AND distinct_id IN (?) SETTINGS max_threads = 2`,
+		projectID, look)
+	if err != nil {
+		return nil, err
+	}
+	for crows.Next() {
+		var d string
+		if err := crows.Scan(&d); err != nil {
+			crows.Close()
+			return nil, err
+		}
+		active[owner[d]] = true
+	}
+	crows.Close()
+	if err := crows.Err(); err != nil {
+		return nil, err
+	}
+	stale := []string{}
+	for _, id := range ids {
+		if !active[id] {
+			stale = append(stale, id)
+		}
+	}
+	return stale, nil
+}
+
+// --- export files ---
+
+// exports removes daily export files older than the event retention and
+// drops them from each directory's manifest.
+func (r *Retention) exports(now time.Time, projects []ProjectRetention, dryRun bool, rep *ExportReport) error {
+	rep.Before = PlanAnalytics(now, projects, nil).DropBefore
+	rep.Files = []string{}
+	for _, dir := range r.o.ExportDirs {
+		ents, err := os.ReadDir(dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		names := make([]string, 0, len(ents))
+		size := map[string]int64{}
+		for _, e := range ents {
+			if !e.Type().IsRegular() {
+				continue
+			}
+			names = append(names, e.Name())
+			if info, err := e.Info(); err == nil {
+				size[e.Name()] = info.Size()
+			}
+		}
+		expired := PlanExportFiles(rep.Before, names)
+		for _, n := range expired {
+			rep.Files = append(rep.Files, filepath.Join(filepath.Base(dir), n))
+			rep.Bytes += size[n]
+			if dryRun {
+				continue
+			}
+			if err := os.Remove(filepath.Join(dir, n)); err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return err
+			}
+		}
+		if dryRun || len(expired) == 0 {
+			continue
+		}
+		if _, err := os.Stat(filepath.Join(dir, ManifestName)); err == nil {
+			if err := updateManifest(dir, nil, now); err != nil {
+				return err
+			}
+		}
+		r.o.Log.Info("retention: deleted export files", "dir", filepath.Base(dir), "files", len(expired), "before", rep.Before)
+	}
+	return nil
 }
 
 // --- plain age-limited tables ---

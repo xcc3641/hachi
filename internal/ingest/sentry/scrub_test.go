@@ -128,3 +128,18 @@ func TestTagCountry(t *testing.T) {
 		}
 	}
 }
+
+func TestScrubUserPersonal(t *testing.T) {
+	in := `{"user":{"id":"inst-1","Username":"N","email":"a@example.com","data":{"plan":"pro","contact":"b@example.com",` +
+		`"n":{"x":" c@example.com ","k":1},"list":["d@example.com","keep",2]}},"extra":{"e":"kept@example.com"}}`
+	out := scrubString(t, in)
+	want := `{"user":{"id":"inst-1","data":{"plan":"pro","n":{"k":1},"list":["keep",2]}},"extra":{"e":"kept@example.com"}}`
+	if out != want {
+		t.Fatalf("got  %s\nwant %s", out, want)
+	}
+	// Nothing to remove: bytes unchanged.
+	clean := `{"user":{"id":"inst-1","data":{"plan":"pro","at":"a@b"}}}`
+	if got := scrubString(t, clean); got != clean {
+		t.Fatalf("clean event changed: %s", got)
+	}
+}

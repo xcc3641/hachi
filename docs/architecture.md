@@ -300,13 +300,14 @@ Cloudflare 上的 WAF、Access、Bot Fight 不许挡前四行。
 | 数据 | 默认 | 机制 |
 |---|---|---|
 | 分析事件 | 25 个月 | 按月删分区 |
-| 画像 | 一直留，直到按用户删除 | — |
+| 画像 | 25 个月（事件保留期）没有变化、ClickHouse 里也没有它（含别名）的事件，就删 Postgres 行和 ClickHouse 投影 | 每天清理 |
 | 崩溃事件 | 90 天（同 crashlite 现值） | 按月删分区 |
-| issue 元数据 | 一直留 | — |
+| issue 元数据 | 一直留（标题、计数，不含设备 ID） | — |
+| issue_users | 首见早于崩溃保留期、且保留期内没有该用户在该 issue 的崩溃，就删；`user_count` 不回减 | 每天清理 |
 | 符号文件 | 90 天没用过才可能删，且每个项目最近 10 个上传批次（≈ release）的符号整批保留；两条都不满足才删（可配置；压缩 + 按内容去重） | 每天清理 |
 | 附件 | 90 天，单个 ≤1MB | 随事件删 |
 | 磁盘队列 | 消费完 24 小时 | 删段 |
-| Parquet 导出 | 一直留（lake 的归档） | — |
+| Parquet 导出 | 随事件保留期：整天早于分区截止的 `raw_YYYY-MM-DD.parquet` 删掉，manifest 同步 | 每天清理 |
 | 审计日志 | 1 年 | — |
 
 每个项目可以改自己的保留期。
@@ -327,10 +328,12 @@ Cloudflare 上的 WAF、Access、Bot Fight 不许挡前四行。
 | 项 | 默认 |
 |---|---|
 | IP | 不存。不进表、不进磁盘队列、不进访问日志 |
-| 地理位置 | 关。项目级开关打开后只存国家，来源只有 `CF-IPCountry` |
+| 地理位置 | 默认开（D33，项目级开关可关）。只存国家，来源只有 `CF-IPCountry`；XX、T1 存空 |
 | Sentry 的 `user.ip_address` | 剥掉，`{{auto}}` 也剥 |
-| Sentry 的 `sendDefaultPii` 字段 | 按脱敏规则处理 |
-| 限流用的来源标识 | 只在内存里放哈希 |
+| Sentry 的 user | 剥掉 `username`、`email`，以及 `user.data` 里像邮箱的值；`user.id`（随机安装 ID）保留 |
+| 打点里的个人字段 | 事件和 people（set / setOnce）里的 `$email`、`email`、`$phone`、`phone`、`$name`、`name` 入队前剥掉，SDK 和 web 两条路都是；剥空的 people 记录不入队 |
+| 限流用的来源标识 | 只在内存里放哈希（每进程随机盐） |
+| Web 访客 ID | SHA-256(月盐, 网站, 主机名, IP, UA)；IP 只在内存里参与计算。月盐存 Postgres `web_salts`，只留当月和上月；不用 cookie，完整 UA 不存 |
 | 设备属性 | 只有 SDK 自己采的：系统、版本、机型、语言、时区偏移 |
 | 广告 ID | 不采 |
 | 自动事件 | 全关 |

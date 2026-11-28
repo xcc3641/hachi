@@ -1,7 +1,9 @@
 package sentry
 
 import (
+	"bytes"
 	"encoding/json"
+	"regexp"
 	"strings"
 )
 
@@ -108,15 +110,113 @@ func scrubRequest(raw json.RawMessage) (json.RawMessage, bool) {
 	return writeObject(ms), true
 }
 
-// scrubEvent strips client addresses from a parsed event object: user,
-// request and sdk.
+// userFields are event.user members dropped besides ipFields: the person's
+// name and e-mail. user.id stays (the app's random install id).
+var userFields = map[string]bool{"username": true, "email": true}
+
+// scrubUser drops ipFields and userFields from event.user and every
+// e-mail-like string inside user.data.
+func scrubUser(raw json.RawMessage) (json.RawMessage, bool) {
+	ms, err := parseObject(raw)
+	if err != nil {
+		return raw, false
+	}
+	ms, removed := deleteMembers(ms, ipFields)
+	var r2 bool
+	ms, r2 = deleteMembers(ms, userFields)
+	removed = removed || r2
+	for i, m := range ms {
+		if strings.EqualFold(m.key, "data") {
+			if out, c := scrubEmails(m.raw); c {
+				ms[i].raw, removed = out, true
+			}
+		}
+	}
+	if !removed {
+		return raw, false
+	}
+	return writeObject(ms), true
+}
+
+// emailLike matches a string that looks like an e-mail address.
+var emailLike = regexp.MustCompile(`^[^@\s]+@[^@\s]+\.[^@\s]+$`)
+
+func isEmail(raw json.RawMessage) bool {
+	var s string
+	return json.Unmarshal(raw, &s) == nil && emailLike.MatchString(strings.TrimSpace(s))
+}
+
+// scrubEmails removes e-mail-like strings from a JSON value: object members
+// and array elements holding one are dropped, nested values are walked.
+// Other bytes are kept as sent.
+func scrubEmails(raw json.RawMessage) (json.RawMessage, bool) {
+	t := bytes.TrimSpace(raw)
+	if len(t) == 0 {
+		return raw, false
+	}
+	switch t[0] {
+	case '{':
+		ms, err := parseObject(t)
+		if err != nil {
+			return raw, false
+		}
+		out, changed := ms[:0:0], false
+		for _, m := range ms {
+			if isEmail(m.raw) {
+				changed = true
+				continue
+			}
+			if v, c := scrubEmails(m.raw); c {
+				m.raw, changed = v, true
+			}
+			out = append(out, m)
+		}
+		if !changed {
+			return raw, false
+		}
+		return writeObject(out), true
+	case '[':
+		var items []json.RawMessage
+		if json.Unmarshal(t, &items) != nil {
+			return raw, false
+		}
+		kept, changed := items[:0:0], false
+		for _, it := range items {
+			if isEmail(it) {
+				changed = true
+				continue
+			}
+			if v, c := scrubEmails(it); c {
+				it, changed = v, true
+			}
+			kept = append(kept, it)
+		}
+		if !changed {
+			return raw, false
+		}
+		buf := []byte{'['}
+		for i, it := range kept {
+			if i > 0 {
+				buf = append(buf, ',')
+			}
+			buf = append(buf, it...)
+		}
+		return append(buf, ']'), true
+	}
+	return raw, false
+}
+
+// scrubEvent strips client addresses from a parsed event object (user,
+// request and sdk) and the person's name and e-mail from user.
 func scrubEvent(ms []member) ([]member, bool) {
 	changed := false
 	for i, m := range ms {
 		var out json.RawMessage
 		var c bool
 		switch m.key {
-		case "user", "sdk":
+		case "user":
+			out, c = scrubUser(m.raw)
+		case "sdk":
 			out, c = scrubObject(m.raw)
 		case "request":
 			out, c = scrubRequest(m.raw)

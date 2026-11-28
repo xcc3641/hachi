@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -257,4 +258,41 @@ func PlanDebugFiles(now time.Time, projects []ProjectRetention, files []debugfil
 		out = append(out, debugfiles.Expired(byProject[id], pol, now)...)
 	}
 	return out
+}
+
+// --- export files ---
+
+// PlanExportFiles picks the daily export files (raw_YYYY-MM-DD.parquet)
+// whose whole day lies before dropBefore, the analytics partition cutoff:
+// a file holds every project's rows of one Tokyo day, so it goes with the
+// longest event retention. Other names (manifest, issues.parquet, temp
+// files) are never picked.
+func PlanExportFiles(dropBefore time.Time, names []string) []string {
+	out := []string{}
+	for _, n := range names {
+		if !strings.HasPrefix(n, "raw_") || !strings.HasSuffix(n, ".parquet") {
+			continue
+		}
+		d, err := time.Parse("2006-01-02", strings.TrimSuffix(strings.TrimPrefix(n, "raw_"), ".parquet"))
+		if err != nil {
+			continue
+		}
+		// The Tokyo day ends before the UTC day of the same date does.
+		if !d.AddDate(0, 0, 1).After(dropBefore) {
+			out = append(out, n)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// ProfileCutoff is a project's profile age limit: a profile neither changed
+// nor seen since, and with no event left in ClickHouse, is deleted.
+func ProfileCutoff(now time.Time, p ProjectRetention) time.Time {
+	return analyticsCutoff(now, p.AnalyticsMonths)
+}
+
+// IssueUserCutoff is a project's issue_users age limit (crash retention).
+func IssueUserCutoff(now time.Time, p ProjectRetention) time.Time {
+	return now.UTC().AddDate(0, 0, -p.CrashDays)
 }

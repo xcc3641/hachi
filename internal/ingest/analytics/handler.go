@@ -334,7 +334,10 @@ func (b batch) process(lines [][]byte) (api.BatchResponse, [][]byte) {
 			resp.Accepted++
 			continue
 		}
-		stripIP(in.P)
+		if StripPersonal(in.P) && len(in.P) == 0 && (in.T == api.RecordPeopleSet || in.T == api.RecordPeopleSetOnce) {
+			resp.Accepted++ // nothing left to set
+			continue
+		}
 		p, err := Encode(b.record(in, dc))
 		if err != nil { // unreachable: every raw value was decoded from valid JSON
 			resp.Rejected = append(resp.Rejected, rejection(in.ID, i+1, api.RejectInvalidJSON))

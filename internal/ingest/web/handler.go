@@ -308,6 +308,9 @@ func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
 	}
 	payloads := make([][]byte, 0, len(recs))
 	for _, rec := range recs {
+		if analytics.StripPersonal(rec.Props) && len(rec.Props) == 0 && rec.Kind == analytics.KindPeopleSet {
+			continue // nothing left to set
+		}
 		p, err := analytics.Encode(rec)
 		if err != nil {
 			h.counters.add(ref.ID, now, KindRejected, "bad_request")

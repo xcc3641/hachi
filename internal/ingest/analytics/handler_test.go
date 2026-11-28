@@ -423,6 +423,35 @@ func TestNoIPInSpool(t *testing.T) {
 	}
 }
 
+func TestPersonalPropsStripped(t *testing.T) {
+	personal := `"$email":"a@example.com","Email":"b@example.com","$phone":"+10000000000","phone":"1","$name":"N","NAME":"M"`
+	setOnce := fmt.Sprintf(`{"t":"people_set_once","id":"%s","ts":%d,"d":"%s","p":{%s,"first_seen":"x"}}`, uuid(3), ms(-time.Minute), distinct, personal)
+	e := newEnv(t, nil)
+	w := e.post(t, req{body: ndjson(ctxIOS,
+		track(1, `{`+personal+`,"keep":1}`),
+		peopleSet(2, `{`+personal+`,"plan":"pro"}`),
+		setOnce)})
+	if w.Code != 200 {
+		t.Fatalf("status %d", w.Code)
+	}
+	recs := e.records(t)
+	if len(recs) != 3 {
+		t.Fatalf("stored %d", len(recs))
+	}
+	if w := e.post(t, req{body: ndjson(peopleSet(4, `{"$email":"a@example.com"}`))}); w.Code != 200 || decodeResp(t, w).Accepted != 1 {
+		t.Fatalf("status %d: %s", w.Code, w.Body)
+	}
+	if n := e.sp.Stats().LastSeq; n != 3 {
+		t.Errorf("empty people_set queued: %d records", n)
+	}
+	want := []string{"keep", "plan", "first_seen"}
+	for i, r := range recs {
+		if len(r.Props) != 1 || r.Props[want[i]] == nil {
+			t.Errorf("%s: props %v, want only %s", r.Kind, r.Props, want[i])
+		}
+	}
+}
+
 func TestSpoolFull(t *testing.T) {
 	e := newEnv(t, func(so *spool.Options, _ *Options) { so.MaxBytes = 4096; so.SegmentSize = 4096 })
 	body := ndjson(track(1, ""), track(2, ""), track(3, ""), track(4, ""), track(5, ""))

@@ -249,6 +249,26 @@ func TestIdentifyQueued(t *testing.T) {
 	}
 }
 
+func TestIdentifyPersonalStripped(t *testing.T) {
+	e := newEnv(t, Options{})
+	b := `{"type":"identify","payload":{"website":"` + siteGeo + `","hostname":"clipapp.example","id":"user-1","data":{"email":"a@example.com","$Name":"N","plan":"pro"}}}`
+	if w := e.post(b, iPhoneUA, "application/json", nil); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	rs := e.records(t)
+	if len(rs) != 2 || len(rs[1].Props) != 1 || rs[1].Props["plan"] == nil {
+		t.Fatalf("%+v", rs)
+	}
+	// Only personal data: the identify stays, the empty people_set goes.
+	b = `{"type":"identify","payload":{"website":"` + siteGeo + `","hostname":"clipapp.example","id":"user-2","data":{"email":"a@example.com"}}}`
+	if w := e.post(b, iPhoneUA, "application/json", nil); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	if n := e.sp.Stats().LastSeq; n != 3 {
+		t.Fatalf("queued %d records, want 3 (no empty people_set)", n)
+	}
+}
+
 // TestWebsiteKeysAndSalts runs against Postgres: a website id registered
 // with its original value resolves from the cache and turns geo on; salts
 // survive a restart and old months are deleted.

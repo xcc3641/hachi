@@ -16,7 +16,7 @@ import (
 // lease and records its summary in job_state like the daily job; a dry run
 // only reads and prints the plan.
 func init() {
-	registerAdmin("retention", "run [--dry-run] [--json]: delete expired events, attachments, debug files, audit rows", func(args []string) int {
+	registerAdmin("retention", "run [--dry-run] [--json]: delete expired events, crashes, profiles, exports, attachments, debug files, audit rows", func(args []string) int {
 		return subcommands("retention", args, map[string]func([]string) int{"run": adminRetentionRun})
 	})
 }
@@ -31,7 +31,11 @@ func adminRetentionRun(args []string) int {
 		return 2
 	}
 	return withJobsEnv(*asJSON, func(ctx context.Context, e *jobsEnv) error {
-		o := jobs.RetentionOptions{PG: e.pool, DataDir: e.cfg.DataDir, Log: e.log}
+		ec, cerr := jobs.ExportConfigFromEnv(os.LookupEnv, e.cfg.DataDir)
+		if cerr != nil {
+			return cerr
+		}
+		o := jobs.RetentionOptions{PG: e.pool, DataDir: e.cfg.DataDir, ExportDirs: []string{ec.EventsDir(), ec.CrashEventsDir()}, Log: e.log}
 		if !*noCH {
 			conn, _, err := openCH(ctx, e.cfg)
 			if err != nil {
@@ -107,6 +111,13 @@ func printRetentionReport(rep jobs.RetentionReport) {
 		fmt.Printf(", deleted %d, skipped %d", rep.DebugFiles.Deleted, rep.DebugFiles.Skipped)
 	}
 	fmt.Println()
+	fmt.Printf("  issue_users: %d\n", rep.IssueUsers)
+	if rep.Profiles.Skipped != "" {
+		fmt.Printf("  profiles: skipped (%s)\n", rep.Profiles.Skipped)
+	} else {
+		fmt.Printf("  profiles: %d\n", rep.Profiles.Rows)
+	}
+	fmt.Printf("  export files before %s: %d (%d B)\n", rep.Exports.Before.Format(time.DateOnly), len(rep.Exports.Files), rep.Exports.Bytes)
 	fmt.Printf("  audit_log before %s: %d\n", rep.AuditLog.Before.Format(time.DateOnly), rep.AuditLog.Rows)
 	fmt.Printf("  alert_firings before %s: %d\n", rep.AlertFirings.Before.Format(time.DateOnly), rep.AlertFirings.Rows)
 	for _, e := range rep.Errors {
