@@ -99,22 +99,30 @@ func Decode(b []byte) (Record, error) {
 	return r, nil
 }
 
-// strippedProps are property keys removed before a record reaches the queue:
-// client IPs (privacy rule P1) and personal contact fields (name, e-mail,
-// phone), so neither an event nor a profile can hold them, whatever an app
-// version sends. Compared case-insensitively, top level of props only.
-var strippedProps = []string{
+// eventStripped are property keys removed from every record before it
+// reaches the queue: client IPs (privacy rule P1) and contact fields (e-mail,
+// phone), whatever an app version sends. "name" stays: events use it for
+// page and step names. Compared case-insensitively, top level of props only.
+var eventStripped = []string{
 	"$ip", "ip", "ip_address", "$ip_address",
-	"$email", "email", "$phone", "phone", "$name", "name",
+	"$email", "email", "$phone", "phone",
 }
 
+// peopleStripped adds the person's display name, which only profiles carry.
+var peopleStripped = append(append([]string{}, eventStripped...), "$name")
+
 // StripPersonal deletes IP-carrying and personal keys from p in place and
-// reports whether it removed any. Both the SDK batch and the web tracker
-// call it before a record is queued; a people record left empty is dropped.
-func StripPersonal(p map[string]json.RawMessage) bool {
+// reports whether it removed any; people selects the profile list. Both the
+// SDK batch and the web tracker call it before a record is queued; a people
+// record left empty is dropped.
+func StripPersonal(p map[string]json.RawMessage, people bool) bool {
+	keys := eventStripped
+	if people {
+		keys = peopleStripped
+	}
 	removed := false
 	for k := range p {
-		for _, s := range strippedProps {
+		for _, s := range keys {
 			if strings.EqualFold(k, s) {
 				delete(p, k)
 				removed = true

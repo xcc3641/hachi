@@ -308,7 +308,8 @@ func (h *Handler) send(w http.ResponseWriter, r *http.Request) {
 	}
 	payloads := make([][]byte, 0, len(recs))
 	for _, rec := range recs {
-		if analytics.StripPersonal(rec.Props) && len(rec.Props) == 0 && rec.Kind == analytics.KindPeopleSet {
+		people := rec.Kind == analytics.KindPeopleSet
+		if analytics.StripPersonal(rec.Props, people) && len(rec.Props) == 0 && people {
 			continue // nothing left to set
 		}
 		p, err := analytics.Encode(rec)

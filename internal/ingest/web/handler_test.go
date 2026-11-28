@@ -249,6 +249,18 @@ func TestIdentifyQueued(t *testing.T) {
 	}
 }
 
+func TestEventKeepsNameDropsEmail(t *testing.T) {
+	e := newEnv(t, Options{})
+	b := `{"type":"event","payload":{"website":"` + siteGeo + `","hostname":"clipapp.example","url":"/","name":"signup","data":{"name":"pricing","$email":"a@example.com","plan":"pro"}}}`
+	if w := e.post(b, iPhoneUA, "text/plain", nil); w.Code != 200 {
+		t.Fatalf("%d %s", w.Code, w.Body)
+	}
+	rs := e.records(t)
+	if len(rs) != 1 || rs[0].Props["name"] == nil || rs[0].Props["plan"] == nil || rs[0].Props["$email"] != nil {
+		t.Fatalf("%+v", rs)
+	}
+}
+
 func TestIdentifyPersonalStripped(t *testing.T) {
 	e := newEnv(t, Options{})
 	b := `{"type":"identify","payload":{"website":"` + siteGeo + `","hostname":"clipapp.example","id":"user-1","data":{"email":"a@example.com","$Name":"N","plan":"pro"}}}`

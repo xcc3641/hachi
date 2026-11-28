@@ -97,11 +97,12 @@ stored as empty. ([limit.go](internal/auth/limit.go) `Country`)
   details are dropped.
   ([limit.go](internal/auth/limit.go) `ClientAddr`,
   [httpd.go](internal/httpd/httpd.go) `accessLog`,
-  [record.go](internal/ingest/analytics/record.go) `stripIP`)
-- **Name, e-mail address and phone number.** The server drops details named
-  `email`, `phone` or `name` (with or without a leading `$`, in any case)
-  from app events, website events and profiles before they are queued, so
-  even an app version that sends them cannot store them.
+  [record.go](internal/ingest/analytics/record.go) `StripPersonal`)
+- **E-mail address and phone number.** Before anything is queued, the
+  server drops details named `email` or `phone` (with or without a leading
+  `$`, in any case) from app events, website events and profiles, and
+  `$name` from profiles, so even an app version that sends them cannot store
+  them. Events keep a plain `name` detail, which holds page and step names.
   ([record.go](internal/ingest/analytics/record.go) `StripPersonal`)
 - **Advertising IDs** (IDFA, GAID), vendor IDs, precise location, contacts,
   photos. ([platform.dart](sdk/hachi_flutter/lib/src/flutter/platform.dart))
@@ -152,7 +153,7 @@ The main places:
 | IP is read only for in-memory hashes | [limit.go](internal/auth/limit.go) |
 | Access log has no IP | [httpd.go](internal/httpd/httpd.go) |
 | IP, name and e-mail removed from crash reports | [scrub.go](internal/ingest/sentry/scrub.go) |
-| Name, e-mail and phone dropped from events and profiles | [record.go](internal/ingest/analytics/record.go) |
+| E-mail and phone dropped from events and profiles | [record.go](internal/ingest/analytics/record.go) |
 | Website: no cookies, visitor hash | [script.js](internal/ingest/web/script.js), [visits.go](internal/ingest/web/visits.go), [salt.go](internal/ingest/web/salt.go) |
 | Country code only | [limit.go](internal/auth/limit.go) |
 | Retention periods | [retention.go](internal/jobs/retention.go), [retention_exec.go](internal/jobs/retention_exec.go) |
@@ -203,8 +204,8 @@ hachi 是我们的 App 和网站使用的统计与崩溃上报服务。服务由
 
 ## 我们不收集什么
 
-- **IP 地址。** 不存进任何表、不进待处理队列、不写进服务器访问日志。服务器只在两处读取地址，两处都只是在内存里把它变成哈希：上面的网站访客 ID，以及给管理接口登录失败限速的计数器（它的盐每个服务进程随机生成，哈希只存在内存里）。App 若在事件字段里放了 IP 键，也会被丢掉。（[limit.go](internal/auth/limit.go) `ClientAddr`、[httpd.go](internal/httpd/httpd.go) `accessLog`、[record.go](internal/ingest/analytics/record.go) `stripIP`）
-- **姓名、邮箱和手机号。** 服务器在数据进入队列前，从 App 事件、网站事件和画像里丢掉名为 `email`、`phone`、`name` 的字段（带不带 `$` 前缀、大小写都算），所以即使某个 App 版本发来了也存不下来。（[record.go](internal/ingest/analytics/record.go) `StripPersonal`）
+- **IP 地址。** 不存进任何表、不进待处理队列、不写进服务器访问日志。服务器只在两处读取地址，两处都只是在内存里把它变成哈希：上面的网站访客 ID，以及给管理接口登录失败限速的计数器（它的盐每个服务进程随机生成，哈希只存在内存里）。App 若在事件字段里放了 IP 键，也会被丢掉。（[limit.go](internal/auth/limit.go) `ClientAddr`、[httpd.go](internal/httpd/httpd.go) `accessLog`、[record.go](internal/ingest/analytics/record.go) `StripPersonal`）
+- **邮箱和手机号。** 数据进入队列前，服务器从 App 事件、网站事件和画像里丢掉名为 `email`、`phone` 的字段（带不带 `$` 前缀、大小写都算），并从画像里丢掉 `$name`，所以即使某个 App 版本发来了也存不下来。事件里普通的 `name` 字段会保留，它记的是页面名和步骤名。（[record.go](internal/ingest/analytics/record.go) `StripPersonal`）
 - **广告 ID**（IDFA、GAID）、厂商 ID、精确位置、通讯录、照片。（[platform.dart](sdk/hachi_flutter/lib/src/flutter/platform.dart)）
 - **自动采集。** SDK 不会自己记录页面、点击或其他事件，只发送 App 代码明确要求记录的事件。
 - 网站上的 **cookie**。
@@ -244,7 +245,7 @@ hachi 是我们的 App 和网站使用的统计与崩溃上报服务。服务由
 | IP 只用于内存里的哈希 | [limit.go](internal/auth/limit.go) |
 | 访问日志不含 IP | [httpd.go](internal/httpd/httpd.go) |
 | 崩溃报告去掉 IP、用户名和邮箱 | [scrub.go](internal/ingest/sentry/scrub.go) |
-| 事件和画像丢掉姓名、邮箱、手机号 | [record.go](internal/ingest/analytics/record.go) |
+| 事件和画像丢掉邮箱、手机号 | [record.go](internal/ingest/analytics/record.go) |
 | 网站：不用 cookie、访客哈希 | [script.js](internal/ingest/web/script.js)、[visits.go](internal/ingest/web/visits.go)、[salt.go](internal/ingest/web/salt.go) |
 | 只存国家代码 | [limit.go](internal/auth/limit.go) |
 | 保留期 | [retention.go](internal/jobs/retention.go)、[retention_exec.go](internal/jobs/retention_exec.go) |
@@ -295,8 +296,8 @@ hachi は、私たちのアプリとウェブサイトが使う分析・クラ�
 
 ## 収集しないもの
 
-- **IP アドレス。** どのテーブルにも、受信データのキューにも、サーバーのアクセスログにも保存しません。サーバーがアドレスを読むのは 2 か所だけで、どちらもメモリ上でハッシュに変えるだけです：上記のウェブサイト訪問者 ID と、管理 API へのログイン失敗が続いたときに速度を落とすカウンター（そのソルトはサーバープロセスごとにランダムで、ハッシュはメモリ上にしかありません）。アプリがイベントの詳細項目に IP のキーを入れても削除されます。（[limit.go](internal/auth/limit.go) `ClientAddr`、[httpd.go](internal/httpd/httpd.go) `accessLog`、[record.go](internal/ingest/analytics/record.go) `stripIP`）
-- **氏名、メールアドレス、電話番号。** サーバーはキューに入れる前に、アプリのイベント、ウェブサイトのイベント、プロフィールから `email`、`phone`、`name` という名前の項目（先頭の `$` の有無、大文字小文字を問わず）を捨てます。そのため、これらを送ってくるアプリのバージョンがあっても保存されません。（[record.go](internal/ingest/analytics/record.go) `StripPersonal`）
+- **IP アドレス。** どのテーブルにも、受信データのキューにも、サーバーのアクセスログにも保存しません。サーバーがアドレスを読むのは 2 か所だけで、どちらもメモリ上でハッシュに変えるだけです：上記のウェブサイト訪問者 ID と、管理 API へのログイン失敗が続いたときに速度を落とすカウンター（そのソルトはサーバープロセスごとにランダムで、ハッシュはメモリ上にしかありません）。アプリがイベントの詳細項目に IP のキーを入れても削除されます。（[limit.go](internal/auth/limit.go) `ClientAddr`、[httpd.go](internal/httpd/httpd.go) `accessLog`、[record.go](internal/ingest/analytics/record.go) `StripPersonal`）
+- **メールアドレス、電話番号。** キューに入れる前に、サーバーはアプリのイベント、ウェブサイトのイベント、プロフィールから `email`、`phone` という名前の項目（先頭の `$` の有無、大文字小文字を問わず）を、プロフィールからは `$name` も捨てます。そのため、これらを送ってくるアプリのバージョンがあっても保存されません。イベントの普通の `name` 項目は残します。ページ名やステップ名を記録しているためです。（[record.go](internal/ingest/analytics/record.go) `StripPersonal`）
 - **広告 ID**（IDFA、GAID）、ベンダー ID、正確な位置情報、連絡先、写真。（[platform.dart](sdk/hachi_flutter/lib/src/flutter/platform.dart)）
 - **自動収集。** SDK が画面表示やタップなどのイベントを勝手に記録することはありません。アプリのコードが記録を指示したイベントだけを送ります。
 - ウェブサイトでの **Cookie**。
@@ -336,7 +337,7 @@ hachi は、私たちのアプリとウェブサイトが使う分析・クラ�
 | IP はメモリ上のハッシュにだけ使う | [limit.go](internal/auth/limit.go) |
 | アクセスログに IP がない | [httpd.go](internal/httpd/httpd.go) |
 | クラッシュレポートから IP、ユーザー名、メールアドレスを削除 | [scrub.go](internal/ingest/sentry/scrub.go) |
-| イベントとプロフィールから氏名、メール、電話番号を捨てる | [record.go](internal/ingest/analytics/record.go) |
+| イベントとプロフィールからメール、電話番号を捨てる | [record.go](internal/ingest/analytics/record.go) |
 | ウェブサイト：Cookie なし、訪問者ハッシュ | [script.js](internal/ingest/web/script.js)、[visits.go](internal/ingest/web/visits.go)、[salt.go](internal/ingest/web/salt.go) |
 | 国コードだけを保存 | [limit.go](internal/auth/limit.go) |
 | 保存期間 | [retention.go](internal/jobs/retention.go)、[retention_exec.go](internal/jobs/retention_exec.go) |

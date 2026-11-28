@@ -13,6 +13,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -444,10 +445,17 @@ func TestPersonalPropsStripped(t *testing.T) {
 	if n := e.sp.Stats().LastSeq; n != 3 {
 		t.Errorf("empty people_set queued: %d records", n)
 	}
-	want := []string{"keep", "plan", "first_seen"}
+	// Events keep "name" and "$name" (page and step names); profiles keep
+	// a plain "name" but lose "$name".
+	want := [][]string{{"$name", "NAME", "keep"}, {"NAME", "plan"}, {"NAME", "first_seen"}}
 	for i, r := range recs {
-		if len(r.Props) != 1 || r.Props[want[i]] == nil {
-			t.Errorf("%s: props %v, want only %s", r.Kind, r.Props, want[i])
+		var got []string
+		for k := range r.Props {
+			got = append(got, k)
+		}
+		sort.Strings(got)
+		if strings.Join(got, ",") != strings.Join(want[i], ",") {
+			t.Errorf("%s: props %v, want %v", r.Kind, got, want[i])
 		}
 	}
 }

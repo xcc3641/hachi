@@ -334,7 +334,8 @@ func (b batch) process(lines [][]byte) (api.BatchResponse, [][]byte) {
 			resp.Accepted++
 			continue
 		}
-		if StripPersonal(in.P) && len(in.P) == 0 && (in.T == api.RecordPeopleSet || in.T == api.RecordPeopleSetOnce) {
+		people := in.T == api.RecordPeopleSet || in.T == api.RecordPeopleSetOnce
+		if StripPersonal(in.P, people) && len(in.P) == 0 && people {
 			resp.Accepted++ // nothing left to set
 			continue
 		}

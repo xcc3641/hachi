@@ -331,7 +331,7 @@ Cloudflare 上的 WAF、Access、Bot Fight 不许挡前四行。
 | 地理位置 | 默认开（D33，项目级开关可关）。只存国家，来源只有 `CF-IPCountry`；XX、T1 存空 |
 | Sentry 的 `user.ip_address` | 剥掉，`{{auto}}` 也剥 |
 | Sentry 的 user | 剥掉 `username`、`email`，以及 `user.data` 里像邮箱的值；`user.id`（随机安装 ID）保留 |
-| 打点里的个人字段 | 事件和 people（set / setOnce）里的 `$email`、`email`、`$phone`、`phone`、`$name`、`name` 入队前剥掉，SDK 和 web 两条路都是；剥空的 people 记录不入队 |
+| 打点里的个人字段 | 入队前剥掉（不分大小写，SDK 和 web 两条路都是）：事件和 people（set / setOnce）里的 `$email`、`email`、`$phone`、`phone`；people 另外剥 `$name`。普通 `name` 都保留（事件靠它记页面名、步骤名）；剥空的 people 记录不入队 |
 | 限流用的来源标识 | 只在内存里放哈希（每进程随机盐） |
 | Web 访客 ID | SHA-256(月盐, 网站, 主机名, IP, UA)；IP 只在内存里参与计算。月盐存 Postgres `web_salts`，只留当月和上月；不用 cookie，完整 UA 不存 |
 | 设备属性 | 只有 SDK 自己采的：系统、版本、机型、语言、时区偏移 |
