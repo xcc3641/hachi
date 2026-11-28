@@ -77,7 +77,7 @@ func LineChart(c *ui.Context, s *LineState, d LineData) ui.Element {
 				}
 			}
 		}
-		header(c, pal, d.Title, legend)
+		header(c, pal, d.Icon, d.Title, legend)
 		if n == 0 || len(d.Series) == 0 {
 			noData(c, pal, height)
 			return

@@ -17,6 +17,7 @@ import (
 	"github.com/xcc3641/hachi/console/internal/kit"
 	"github.com/xcc3641/hachi/console/internal/nav"
 	"github.com/xcc3641/hachi/console/internal/pages/internal/filterbar"
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/console/internal/widgets"
 	"github.com/xcc3641/hachi/pkg/api"
 	"github.com/xcc3641/hachi/pkg/api/client"
@@ -89,7 +90,11 @@ func (s *state) view(c *ui.Context) {
 				return
 			}
 			s.stats(c, a.V)
+			kit.SectionHeader(c, kit.IconTrendingUp, "流量趋势", nil)
 			s.trend(c, a.V)
+			kit.SectionHeader(c, kit.IconLayers, "多维分布", func() {
+				ui.Text(c, "点排行里的一行按它过滤").FontSize(style.SizeTiny).TextColor(c.Theme().TextMuted)
+			})
 			s.rankings(c, a.V)
 		})
 	})
@@ -121,7 +126,8 @@ func (s *state) hasWebData(c *ui.Context, slug string) bool {
 func (s *state) header(c *ui.Context, rangeLabel string) {
 	t := c.Theme()
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-		filterbar.Title(c, "网站 · "+rangeLabel)
+		ui.Icon(c, kit.IconActivity).Size(14, 14).TextColor(t.TextMuted)
+		ui.Text(c, "核心指标 · "+rangeLabel).FontSize(style.SizeSmall).FontWeight(600).TextColor(t.TextMuted)
 		remove := -1
 		for i, ch := range s.chips {
 			ui.Row(c.Key(i)).Gap(4).Padding(3, 4, 3, 10).Radius(12).AlignItems(ui.Center).
@@ -137,9 +143,6 @@ func (s *state) header(c *ui.Context, rangeLabel string) {
 		}
 		if len(s.chips) > 0 && ui.Button(c, "清空过滤").Clicked() {
 			s.chips = nil
-		}
-		if len(s.chips) == 0 {
-			ui.Text(c, "点排行里的一行按它过滤").FontSize(11).TextColor(t.TextMuted)
 		}
 		ui.Spacer(c)
 		if v, ok := s.res.Value(); ok {
@@ -159,6 +162,9 @@ func (s *state) onboarding(c *ui.Context) {
 	snippet := `<script defer src="` + server + `/script.js" data-website-id="…"></script>`
 	kit.Card(c, func() {
 		ui.Column(c).Gap(10).Padding(24).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).Size(44, 44).Radius(22).Background(t.Accent.Alpha(0.12)).Center().Children(func() {
+				ui.Icon(c, kit.IconGlobe).Size(22, 22).TextColor(t.Accent)
+			})
 			ui.Text(c, "这个项目还没有网站数据").FontWeight(650).FontSize(16)
 			ui.Text(c, "在网站的 <head> 里加这一行（website id 用 hachi admin key create --kind umami 登记）：").
 				FontSize(12).TextColor(t.TextMuted)
@@ -176,43 +182,43 @@ func (s *state) onboarding(c *ui.Context) {
 // --- the stat cards ---
 
 func (s *state) stats(c *ui.Context, r *api.WebResponse) {
+	pal := widgets.PaletteFor(c.Theme())
 	sparks := [][]float64{Floats(r.Pageviews), Floats(r.Visitors)}
+	meta := []struct {
+		ic  *ui.SVG
+		col ui.Color
+	}{
+		{kit.IconEye, pal.Color(0)},
+		{kit.IconMetricUsers, pal.Color(1)},
+		{kit.IconClick, pal.Color(2)},
+		{kit.IconBounce, pal.Color(3)},
+		{kit.IconClock, pal.Color(5)},
+	}
 	ui.Row(c).Gap(12).AlignItems(ui.Stretch).Wrap().Children(func() {
 		for i, st := range Stats(r.Summary, r.Previous) {
 			var spark []float64
 			if i < len(sparks) {
 				spark = sparks[i]
 			}
-			statCard(c.Key(i), st, spark)
+			var ic *ui.SVG
+			var col ui.Color
+			if i < len(meta) {
+				ic, col = meta[i].ic, meta[i].col
+			}
+			widgets.StatCard(c.Key(i), widgets.StatData{
+				Title:         st.Title,
+				Icon:          ic,
+				Color:         col,
+				ValueText:     st.Value,
+				HasDelta:      true,
+				DeltaText:     st.Delta,
+				DeltaSign:     st.Sign,
+				EmptyDelta:    "上一周期无数据",
+				LowerIsBetter: st.LowerBetter,
+				Spark:         spark,
+			})
 		}
 	})
-}
-
-// statCard is widgets.StatCard with the value already in words (the
-// average visit is 1m 23s, not a count).
-func statCard(c *ui.Context, d Stat, spark []float64) ui.Element {
-	pal := widgets.PaletteFor(c.Theme())
-	return ui.Column(c).Gap(6).Padding(14, 16).Radius(10).MinWidth(170).Grow(1).Basis(0).
-		Background(pal.Plot).Border(1, pal.Border).Children(func() {
-		ui.Text(c, d.Title).SingleLine().FontSize(12).TextColor(pal.Muted)
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, d.Value).NoWrap().FontSize(24).Bold().TextColor(pal.Text)
-			ui.Spacer(c)
-			if len(spark) > 1 {
-				widgets.Sparkline(c, spark, ui.Color{}, 64, 26)
-			}
-		})
-		text, col := d.Delta, pal.Muted
-		if text == "" {
-			text = "上一周期无数据"
-		} else if d.Sign != 0 {
-			col = pal.Down
-			if d.Good() {
-				col = pal.Up
-			}
-		}
-		ui.Text(c, text).NoWrap().FontSize(12).TextColor(col)
-	}).Label(d.Title + " " + d.Value)
 }
 
 // --- the trend ---
@@ -227,16 +233,23 @@ func (s *state) trend(c *ui.Context, r *api.WebResponse) {
 	}
 	if !SplitCharts(r.Pageviews, r.Visitors) {
 		kit.Card(c, func() {
-			widgets.LineChart(c, &s.line, widgets.LineData{Title: "浏览量与访客 · " + by, X: x, Series: []widgets.Series{pv, vis}, Height: 220})
+			widgets.LineChart(c, &s.line, widgets.LineData{
+				Title:  "浏览量与访客 · " + by,
+				Icon:   kit.IconActivity,
+				X:      x,
+				Series: []widgets.Series{pv, vis},
+				Area:   true,
+				Height: 220,
+			})
 		}).Label("趋势图")
 		return
 	}
 	ui.Row(c).Gap(16).AlignItems(ui.Stretch).Children(func() {
 		kit.Card(c, func() {
-			widgets.LineChart(c, &s.pvLine, widgets.LineData{Title: "浏览量 · " + by, X: x, Series: []widgets.Series{pv}, Height: 180})
+			widgets.LineChart(c, &s.pvLine, widgets.LineData{Title: "浏览量 · " + by, Icon: kit.IconEye, X: x, Series: []widgets.Series{pv}, Area: true, Height: 180})
 		}).Grow(1).Basis(0).Label("浏览量图")
 		kit.Card(c, func() {
-			widgets.LineChart(c, &s.visLine, widgets.LineData{Title: "访客 · " + by, X: x, Series: []widgets.Series{vis}, Height: 180})
+			widgets.LineChart(c, &s.visLine, widgets.LineData{Title: "访客 · " + by, Icon: kit.IconMetricUsers, X: x, Series: []widgets.Series{vis}, Area: true, Height: 180})
 		}).Grow(1).Basis(0).Label("访客图")
 	})
 }
@@ -247,27 +260,26 @@ var utmKinds = []api.WebRanking{api.WebUTMSource, api.WebUTMMedium, api.WebUTMCa
 
 func (s *state) rankings(c *ui.Context, r *api.WebResponse) {
 	ui.Grid(c).Columns(2).Gap(16).Children(func() {
-		s.block(c.Key("pages"), "页面", api.WebPages, r, nil)
-		s.block(c.Key("referrers"), "来源", api.WebReferrers, r, nil)
+		s.block(c.Key("pages"), kit.IconFileText, "页面", api.WebPages, r, nil)
+		s.block(c.Key("referrers"), kit.IconLink2, "来源", api.WebReferrers, r, nil)
 		utm := utmKinds[min(max(s.utm, 0), len(utmKinds)-1)]
-		s.block(c.Key("utm"), "UTM", utm, r, func() {
+		s.block(c.Key("utm"), kit.IconTag, "UTM", utm, r, func() {
 			ui.Segmented(c, &s.utm, "来源", "媒介", "活动").Label("UTM 维度")
 		})
-		s.block(c.Key("countries"), "国家", api.WebCountries, r, nil)
-		s.block(c.Key("browsers"), "浏览器", api.WebBrowsers, r, nil)
-		s.block(c.Key("os"), "系统", api.WebOS, r, nil)
-		s.block(c.Key("devices"), "设备", api.WebDevices, r, nil)
-		s.block(c.Key("events"), "自定义事件", api.WebEvents, r, nil)
+		s.block(c.Key("countries"), kit.IconGlobe, "国家", api.WebCountries, r, nil)
+		s.block(c.Key("browsers"), kit.IconCompass, "浏览器", api.WebBrowsers, r, nil)
+		s.block(c.Key("os"), kit.IconMonitor, "系统", api.WebOS, r, nil)
+		s.block(c.Key("devices"), kit.IconLaptop, "设备", api.WebDevices, r, nil)
+		s.block(c.Key("events"), kit.IconClick, "自定义事件", api.WebEvents, r, nil)
 	})
 }
 
-// block is one ranking card: title (and tabs), 复制 CSV, the rows, 显示更多.
-func (s *state) block(c *ui.Context, title string, kind api.WebRanking, r *api.WebResponse, tabs func()) {
+// block is one ranking card: icon + title (and tabs), 复制 CSV, the rows, 显示更多.
+func (s *state) block(c *ui.Context, ic *ui.SVG, title string, kind api.WebRanking, r *api.WebResponse, tabs func()) {
 	t := c.Theme()
 	rows := Ranking(r, kind)
 	kit.Card(c, func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			filterbar.Title(c, title).Grow(1)
+		kit.CardHeader(c, ic, title, func() {
 			if tabs != nil {
 				tabs()
 			}
@@ -278,17 +290,17 @@ func (s *state) block(c *ui.Context, title string, kind api.WebRanking, r *api.W
 		})
 		switch {
 		case kind == api.WebCountries && NoCountry(rows):
-			ui.Text(c, "没有国家数据：请求没有经过 Cloudflare").FontSize(12).TextColor(t.TextMuted).Padding(16, 0)
+			kit.CompactEmptyState(c, kit.IconGlobe, "没有国家数据：请求没有经过 Cloudflare")
 			return
 		case len(rows) == 0:
-			ui.Text(c, "没有数据").FontSize(12).TextColor(t.TextMuted).Padding(16, 0)
+			kit.CompactEmptyState(c, ic, "这段时间没有"+title+"数据")
 			return
 		}
 		a, b := Columns(kind)
 		ui.Row(c).Gap(8).Padding(0, 6).Children(func() {
 			ui.Text(c, Title(kind)).FontSize(11).TextColor(t.TextMuted).Grow(1)
-			ui.Text(c, a).FontSize(11).TextColor(t.TextMuted).Width(56).TextAlign(ui.End)
-			ui.Text(c, b).FontSize(11).TextColor(t.TextMuted).Width(56).TextAlign(ui.End)
+			ui.Text(c, a).FontSize(11).TextColor(t.TextMuted).Width(60).TextAlign(ui.End)
+			ui.Text(c, b).FontSize(11).TextColor(t.TextMuted).Width(60).TextAlign(ui.End)
 		})
 		n := min(len(rows), shown)
 		if s.expanded[kind] {
@@ -316,14 +328,14 @@ func (s *state) rankRow(c *ui.Context, kind api.WebRanking, row api.WebRow, shar
 	chip := Chip{Kind: kind, Value: row.Value}
 	label := Label(kind, row.Value)
 	active := s.chips.Has(chip)
-	el := ui.Column(c).Gap(3).Padding(4, 6).Radius(5).Cursor(ui.CursorPointer).Children(func() {
+	el := ui.Column(c).Gap(4).Padding(5, 6).Radius(6).Cursor(ui.CursorPointer).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, label).SingleLine().Grow(1).Shrink(1).MinWidth(0).FontSize(12).TextColor(pal.Text)
-			ui.Text(c, widgets.FormatInt(float64(First(kind, row)))).NoWrap().Width(56).TextAlign(ui.End).FontSize(12).TextColor(pal.Text)
-			ui.Text(c, widgets.FormatInt(float64(row.Visitors))).NoWrap().Width(56).TextAlign(ui.End).FontSize(12).TextColor(pal.Muted)
+			ui.Text(c, label).SingleLine().Grow(1).Shrink(1).MinWidth(0).FontSize(12.5).TextColor(pal.Text)
+			ui.Text(c, widgets.FormatInt(float64(First(kind, row)))).NoWrap().Width(60).TextAlign(ui.End).FontSize(12).FontWeight(550).FontFeatures(style.Tnum).TextColor(pal.Text)
+			ui.Text(c, widgets.FormatInt(float64(row.Visitors))).NoWrap().Width(60).TextAlign(ui.End).FontSize(12).FontFeatures(style.Tnum).TextColor(pal.Muted)
 		})
 		ui.Box(c).Height(3).Radius(1.5).Background(pal.Track).Children(func() {
-			ui.Box(c).WidthPercent(float32(share * 100)).FillHeight().Radius(1.5).Background(pal.Color(0))
+			ui.Box(c).WidthPercent(float32(share * 100)).FillHeight().Radius(1.5).Background(pal.Color(0).Alpha(0.85))
 		})
 	}).Role(ui.RoleButton).Label("过滤 " + Title(kind) + " " + label).Tooltip(label + "：点击按它过滤")
 	if active {

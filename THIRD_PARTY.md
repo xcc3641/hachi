@@ -49,5 +49,11 @@ is listed in NOTICE.
 | `path_provider` | BSD-3-Clause |
 | `sentry_flutter` (hachi_sentry only) | MIT |
 
+## Assets and icons (`console/`)
+
+| Asset | Source | License |
+|---|---|---|
+| Dashboard & metric SVG icons | [Lucide](https://lucide.dev) v1.83.0 (`lucide-icons/lucide`) | ISC |
+
 Regenerate the Go list after changing `go.mod` (license read from each
 module's LICENSE file in the module cache).

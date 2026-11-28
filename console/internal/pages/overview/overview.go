@@ -45,6 +45,7 @@ type state struct {
 	users, usersPrev   kit.Resource[trend]
 	events, eventsPrev kit.Resource[trend]
 	top                kit.Resource[trend]
+	countries          kit.Resource[trend]
 	issues             kit.Resource[*api.IssueListResponse]
 	crash              kit.Resource[*api.CrashFreeResponse]
 	ingest             kit.Resource[*api.IngestStats]
@@ -63,7 +64,7 @@ type serverAt struct {
 
 func build(pc nav.PageContext) nav.View {
 	s := &state{pc: pc}
-	for _, r := range []*kit.Resource[trend]{&s.users, &s.usersPrev, &s.events, &s.eventsPrev, &s.top} {
+	for _, r := range []*kit.Resource[trend]{&s.users, &s.usersPrev, &s.events, &s.eventsPrev, &s.top, &s.countries} {
 		r.Poll = poll
 	}
 	s.issues.Poll, s.crash.Poll, s.ingest.Poll = poll, poll, poll
@@ -92,7 +93,8 @@ func interval(span time.Duration) api.Interval {
 }
 
 // use starts every block's request for the project and the range.
-func (s *state) use(c *ui.Context, slug string) {
+func (s *state) use(c *ui.Context, p *api.Project) {
+	slug := p.Slug
 	pc := s.pc
 	rng, tz := pc.Range(), pc.TZ()
 	from, to := rng.Bounds(time.Now(), tz)
@@ -124,6 +126,10 @@ func (s *state) use(c *ui.Context, slug string) {
 	trends(&s.eventsPrev, true, api.TrendsRequest{Series: all, Measure: api.MeasureCount, Interval: iv})
 	byName := &api.PropRef{Kind: api.PropColumn, Name: api.ColumnName}
 	trends(&s.top, false, api.TrendsRequest{Series: all, Measure: api.MeasureCount, Interval: api.IntervalMonth, Breakdown: byName, Limit: 10})
+	if p.Settings.GeoEnabled {
+		byCountry := &api.PropRef{Kind: api.PropColumn, Name: api.ColumnCountry}
+		trends(&s.countries, false, api.TrendsRequest{Series: all, Measure: api.MeasureUniqueUsers, Interval: api.IntervalMonth, Breakdown: byCountry, Limit: 10})
+	}
 
 	s.issues.Fetch = func(ctx context.Context, cl *client.Client) (*api.IssueListResponse, error) {
 		f, t := rng.Ms(time.Now(), tz)
@@ -147,20 +153,41 @@ func (s *state) view(c *ui.Context) {
 	s.server.Use(c, pc)
 	s.me.Use(c, pc)
 	p := pc.Project()
+	t := c.Theme()
 	kit.ScrollPage(c, func() {
 		if p == nil {
 			kit.EmptyState(c, "没有项目：在「设置 → 项目」里建一个")
 		} else {
-			s.use(c, p.Slug)
+			s.use(c, p)
+			rangeLabel := pc.Range().Label(time.Now(), pc.TZ())
+			kit.SectionHeader(c, kit.IconActivity, "核心指标", func() {
+				ui.Text(c, rangeLabel+" · 对比上一周期").FontSize(style.SizeTiny).TextColor(t.TextMuted)
+			})
 			s.stats(c)
+
+			kit.SectionHeader(c, kit.IconTrendingUp, "趋势分析", nil)
 			ui.Row(c).Gap(16).AlignItems(ui.Stretch).Children(func() {
 				s.usersChart(c)
 				s.eventsChart(c)
 			})
-			ui.Row(c).Gap(16).AlignItems(ui.Stretch).Children(func() {
-				s.topEvents(c)
-				s.recentIssues(c)
-			})
+
+			kit.SectionHeader(c, kit.IconLayers, "分布与异常", nil)
+			if pc.Source() == api.SourceWeb && p.Settings.GeoEnabled {
+				ui.Row(c).Gap(16).AlignItems(ui.Stretch).Children(func() {
+					s.topEvents(c)
+					s.countryDistribution(c).Grow(1).Basis(0)
+				})
+			} else {
+				ui.Row(c).Gap(16).AlignItems(ui.Stretch).Children(func() {
+					s.topEvents(c)
+					s.recentIssues(c)
+				})
+				if p.Settings.GeoEnabled {
+					s.countryDistribution(c)
+				}
+			}
+
+			kit.SectionHeader(c, kit.IconServer, "运行状态", nil)
 			s.ingestLine(c)
 		}
 		s.connection(c)
@@ -170,28 +197,46 @@ func (s *state) view(c *ui.Context) {
 // --- the stat cards ---
 
 func (s *state) stats(c *ui.Context) {
+	t := c.Theme()
+	pal := widgets.PaletteFor(t)
 	tz := s.pc.TZ()
 	from, to := s.pc.Range().Bounds(time.Now(), tz)
 	label := s.pc.Range().Label(time.Now(), tz)
-	ui.Row(c).Gap(16).AlignItems(ui.Stretch).Wrap().Children(func() {
+	ui.Row(c).Gap(12).AlignItems(ui.Stretch).Wrap().Children(func() {
 		s.usersStats(c, label)
-		statBlock(c.Key("events"), "事件量", &s.events, func(v trend) widgets.StatData {
-			return widgets.StatData{Title: "事件量", Value: sumAll(sum(v.V)), Prev: prevTotal(&s.eventsPrev), Spark: sum(v.V)}
+		statBlock(c.Key("events"), "事件量", kit.IconZap, pal.Color(2), &s.events, func(v trend) widgets.StatData {
+			return widgets.StatData{
+				Title:      "事件量",
+				Icon:       kit.IconZap,
+				Color:      pal.Color(2),
+				Value:      sumAll(sum(v.V)),
+				Prev:       prevTotal(&s.eventsPrev),
+				EmptyDelta: "上期无数据",
+				Spark:      sum(v.V),
+			}
 		})
-		issueBlock := func(key, title string, at func(api.Issue) int64) {
-			statBlock(c.Key(key), title, &s.issues, func(v *api.IssueListResponse) widgets.StatData {
+		issueBlock := func(key, title string, ic *ui.SVG, col ui.Color, at func(api.Issue) int64) {
+			statBlock(c.Key(key), title, ic, col, &s.issues, func(v *api.IssueListResponse) widgets.StatData {
 				cur, prev, times := countIssues(v.Issues, at, from.UnixMilli(), to.UnixMilli())
 				var buckets []int64
 				if u, ok := s.users.Value(); ok && u.V != nil {
 					buckets = u.V.BucketsMs
 				}
-				return widgets.StatData{Title: title, Value: float64(cur), Prev: float64(prev), LowerIsBetter: true,
-					Spark: anakit.CountByBucket(times, buckets, to.UnixMilli())}
+				return widgets.StatData{
+					Title:         title,
+					Icon:          ic,
+					Color:         col,
+					Value:         float64(cur),
+					Prev:          float64(prev),
+					EmptyDelta:    fmt.Sprintf("上期 %d", prev),
+					LowerIsBetter: true,
+					Spark:         anakit.CountByBucket(times, buckets, to.UnixMilli()),
+				}
 			})
 		}
 		if s.pc.Source() != api.SourceWeb {
-			issueBlock("new", "新 issue", func(i api.Issue) int64 { return i.FirstSeenMs })
-			issueBlock("regressed", "回归", func(i api.Issue) int64 { return i.RegressedAtMs })
+			issueBlock("new", "新 issue", kit.IconBug, t.Warning, func(i api.Issue) int64 { return i.FirstSeenMs })
+			issueBlock("regressed", "回归", kit.IconRotateCcw, t.Danger, func(i api.Issue) int64 { return i.RegressedAtMs })
 			s.crashFree(c.Key("crash"))
 		}
 	})
@@ -199,9 +244,22 @@ func (s *state) stats(c *ui.Context) {
 
 // usersStats is the 活跃用户 card; under 全部 one card per source (D33).
 func (s *state) usersStats(c *ui.Context, label string) {
+	pal := widgets.PaletteFor(c.Theme())
 	if s.pc.Source() != nav.SourceAll {
-		statBlock(c.Key("users"), "活跃用户 · "+label, &s.users, func(v trend) widgets.StatData {
-			d := widgets.StatData{Title: "活跃用户 · " + label, Value: total(v.V), Prev: prevTotal(&s.usersPrev), Spark: sum(v.V)}
+		ic, col := kit.IconMetricUsers, pal.Color(0)
+		if s.pc.Source() == api.SourceWeb {
+			ic, col = kit.IconGlobe, pal.Color(1)
+		}
+		statBlock(c.Key("users"), "活跃用户 · "+label, ic, col, &s.users, func(v trend) widgets.StatData {
+			d := widgets.StatData{
+				Title:      "活跃用户 · " + label,
+				Icon:       ic,
+				Color:      col,
+				Value:      total(v.V),
+				Prev:       prevTotal(&s.usersPrev),
+				EmptyDelta: "上期无数据",
+				Spark:      sum(v.V),
+			}
 			if v.V.Interval == api.IntervalDay && len(d.Spark) > 0 {
 				d.Note = "今日 " + widgets.FormatInt(d.Spark[len(d.Spark)-1])
 			}
@@ -211,15 +269,22 @@ func (s *state) usersStats(c *ui.Context, label string) {
 	}
 	v, ok := s.users.Value()
 	if !ok || v.V == nil {
-		statBlock(c.Key("users"), "活跃用户 · "+label, &s.users, func(trend) widgets.StatData { return widgets.StatData{} })
+		statBlock(c.Key("users"), "活跃用户 · "+label, kit.IconMetricUsers, pal.Color(0), &s.users, func(trend) widgets.StatData { return widgets.StatData{} })
 		return
 	}
 	prev, _ := s.usersPrev.Value()
 	for _, src := range api.Sources {
-		title := "活跃用户 · " + nav.SourceLabel(src) + " · " + label
-		d := widgets.StatData{Title: title, Prev: math.NaN()}
+		ic, col := kit.IconSmartphone, pal.Color(0)
+		if src == api.SourceWeb {
+			ic, col = kit.IconGlobe, pal.Color(1)
+		}
+		title := nav.SourceLabel(src) + " 活跃 · " + label
+		d := widgets.StatData{Title: title, Icon: ic, Color: col, Prev: math.NaN(), EmptyDelta: "上期无数据"}
 		if ser := bySource(v.V, src); ser != nil {
 			d.Value, d.Spark = ser.Total, ser.Values
+			if v.V.Interval == api.IntervalDay && len(d.Spark) > 0 {
+				d.Note = "今日 " + widgets.FormatInt(d.Spark[len(d.Spark)-1])
+			}
 		}
 		if prev.V != nil && s.usersPrev.Phase() != kit.Failed {
 			if ps := bySource(prev.V, src); ps != nil && covered(*ps) {
@@ -243,12 +308,12 @@ func bySource(r *api.TrendsResponse, src api.Source) *api.TrendSeries {
 
 // statBlock is a stat card once its request answered; until then, or
 // when it failed, a card of the same size saying so.
-func statBlock[T any](c *ui.Context, title string, r *kit.Resource[T], data func(T) widgets.StatData) {
+func statBlock[T any](c *ui.Context, title string, ic *ui.SVG, col ui.Color, r *kit.Resource[T], data func(T) widgets.StatData) {
 	if v, ok := r.Value(); ok {
 		widgets.StatCard(c, data(v))
 		return
 	}
-	statShell(c, title, func() {
+	statShell(c, title, ic, col, func() {
 		if r.Err() != nil && !r.Loading() {
 			ui.Text(c, "没查到").FontSize(13).TextColor(c.Theme().Danger).Tooltip(r.Err().Error())
 			return
@@ -257,12 +322,22 @@ func statBlock[T any](c *ui.Context, title string, r *kit.Resource[T], data func
 	})
 }
 
-func statShell(c *ui.Context, title string, fn func()) ui.Element {
+func statShell(c *ui.Context, title string, ic *ui.SVG, col ui.Color, fn func()) ui.Element {
 	t := c.Theme()
 	pal := widgets.PaletteFor(t)
-	return ui.Column(c).Gap(10).Padding(16, 20).Radius(style.RadiusCard).MinWidth(164).Grow(1).
+	if col.A == 0 {
+		col = pal.Color(0)
+	}
+	return ui.Column(c).Gap(8).Padding(14, 16).Radius(style.RadiusCard).MinWidth(172).Grow(1).Basis(0).
 		Background(pal.Plot).Border(1, pal.Hairline).Children(func() {
-		ui.Text(c, title).SingleLine().FontSize(12).FontWeight(500).TextColor(pal.Muted)
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, title).SingleLine().FontSize(12).FontWeight(500).TextColor(pal.Muted).Grow(1).MinWidth(0)
+			if ic != nil {
+				ui.Box(c).Size(24, 24).Radius(6).Background(col.Alpha(0.11)).Center().Shrink(0).Children(func() {
+					ui.Icon(c, ic).Size(14, 14).TextColor(col)
+				})
+			}
+		})
 		fn()
 	})
 }
@@ -270,29 +345,53 @@ func statShell(c *ui.Context, title string, fn func()) ui.Element {
 // skeleton is a stat card's value while it loads: two soft bars.
 func skeleton(c *ui.Context) {
 	fill := style.Skeleton(c.Theme())
-	ui.Column(c).Gap(10).Label("正在加载").Children(func() {
-		ui.Box(c).Width(112).Height(26).Radius(6).Background(fill)
-		ui.Box(c).Width(64).Height(14).Radius(6).Background(fill)
+	ui.Column(c).Gap(8).Label("正在加载").Children(func() {
+		ui.Box(c).Width(96).Height(26).Radius(6).Background(fill)
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Box(c).Width(56).Height(18).Radius(6).Background(fill)
+			ui.Spacer(c)
+			ui.Box(c).Width(60).Height(22).Radius(5).Background(fill)
+		})
 	})
 }
 
 func (s *state) crashFree(c *ui.Context) {
-	statShell(c, "无崩溃用户率 · 最新版本", func() {
-		v, ok := s.crash.Value()
-		switch {
-		case !ok && s.crash.Err() != nil && !s.crash.Loading():
-			ui.Text(c, "没查到").FontSize(13).TextColor(c.Theme().Danger).Tooltip(s.crash.Err().Error())
-		case !ok:
-			skeleton(c)
-		case len(v.Rows) == 0:
-			ui.Text(c, "没有版本数据").FontSize(13).TextColor(c.Theme().TextMuted)
-		default:
-			d := widgets.FromCrashFree(api.CrashFreeResponse{Rows: v.Rows[:1]})
-			r := d.Rows[0]
-			widgets.Meter(c, widgets.CrashFreeMeter(r.Version, r.Rate,
-				fmt.Sprintf("%s 人 · %s 人崩溃", widgets.FormatInt(float64(r.Users)), widgets.FormatInt(float64(r.Crashed)))))
-		}
-	}).MinWidth(196)
+	t := c.Theme()
+	v, ok := s.crash.Value()
+	if !ok || len(v.Rows) == 0 {
+		statShell(c, "无崩溃用户率 · 最新版本", kit.IconShieldCheck, t.Success, func() {
+			switch {
+			case !ok && s.crash.Err() != nil && !s.crash.Loading():
+				ui.Text(c, "没查到").FontSize(13).TextColor(t.Danger).Tooltip(s.crash.Err().Error())
+			case !ok:
+				skeleton(c)
+			default:
+				ui.Text(c, "—").FontSize(26).FontWeight(700).TextColor(t.TextMuted)
+				ui.Text(c, "没有版本数据").FontSize(11).TextColor(t.TextMuted)
+			}
+		})
+		return
+	}
+	d := widgets.FromCrashFree(api.CrashFreeResponse{Rows: v.Rows[:1]})
+	r := d.Rows[0]
+	col := t.Success
+	switch {
+	case !math.IsNaN(r.Rate) && r.Rate < 0.99:
+		col = t.Danger
+	case !math.IsNaN(r.Rate) && r.Rate < 0.995:
+		col = t.Warning
+	}
+	rate := r.Rate
+	widgets.StatCard(c, widgets.StatData{
+		Title:      "无崩溃率 · " + r.Version,
+		Icon:       kit.IconShieldCheck,
+		Color:      col,
+		ValueText:  widgets.Percent.Full(r.Rate),
+		Prev:       math.NaN(),
+		Meter:      &rate,
+		MeterColor: col,
+		Note:       fmt.Sprintf("%s 人 · %s 人崩溃", widgets.FormatInt(float64(r.Users)), widgets.FormatInt(float64(r.Crashed))),
+	})
 }
 
 // countIssues counts the issues whose at falls in [from, to) and in the
@@ -382,6 +481,7 @@ func (s *state) usersChart(c *ui.Context) {
 		s.users.View(c, func(v trend) {
 			d := widgets.FromTrends(*v.V, s.pc.TZ())
 			d.Title = "活跃用户"
+			d.Icon = kit.IconMetricUsers
 			if s.pc.Source() == nav.SourceAll {
 				for i := range d.Series {
 					d.Series[i].Name = nav.SourceLabel(api.Source(d.Series[i].Name)) // the breakdown value
@@ -408,6 +508,7 @@ func (s *state) eventsChart(c *ui.Context) {
 		s.events.View(c, func(v trend) {
 			d := widgets.FromTrends(*v.V, s.pc.TZ()).Bars(true)
 			d.Title = "事件量 · 按平台"
+			d.Icon = kit.IconChartColumn
 			widgets.BarChart(c, &s.bars, d)
 		})
 	})
@@ -424,9 +525,33 @@ func (s *state) topEvents(c *ui.Context) {
 				items = append(items, widgets.RankItem{Label: sr.Breakdown, Value: sr.Total})
 			}
 			slices.SortStableFunc(items, func(a, b widgets.RankItem) int { return cmp.Compare(b.Value, a.Value) })
-			widgets.RankBars(c, widgets.RankData{Title: "事件 Top 10", Items: items, Kind: widgets.Count})
+			widgets.RankBars(c, widgets.RankData{Title: "事件 Top 10", Icon: kit.IconZap, Items: items, Kind: widgets.Count})
 		})
 	})
+}
+
+func (s *state) countryDistribution(c *ui.Context) ui.Element {
+	return kit.Card(c, func() {
+		s.countries.View(c, func(v trend) {
+			var items []widgets.RankItem
+			for _, sr := range v.V.Series {
+				if sr.Breakdown == "$other" || sr.Total <= 0 {
+					continue
+				}
+				items = append(items, widgets.RankItem{
+					Label: kit.CountryBreakdownLabel(sr.Breakdown),
+					Value: sr.Total,
+				})
+			}
+			slices.SortStableFunc(items, func(a, b widgets.RankItem) int { return cmp.Compare(b.Value, a.Value) })
+			if len(items) == 0 {
+				kit.CardHeader(c, kit.IconGlobe, "国家 / 地区 · 活跃用户", nil)
+				kit.CompactEmptyState(c, kit.IconGlobe, "这段时间没有国家 / 地区数据")
+				return
+			}
+			widgets.RankBars(c, widgets.RankData{Title: "国家 / 地区 · 活跃用户", Icon: kit.IconGlobe, Items: items, Kind: widgets.Count})
+		})
+	}).Label("国家 / 地区分布")
 }
 
 // recent is an issue new or regressed in the range, at when.
@@ -440,7 +565,7 @@ func (s *state) recentIssues(c *ui.Context) {
 	tz := s.pc.TZ()
 	from, _ := s.pc.Range().Ms(time.Now(), tz)
 	half(c, "最近的新 issue 和回归", func() {
-		kit.CardTitle(c, "最近的新 issue / 回归")
+		kit.CardHeader(c, kit.IconBug, "最近的新 issue / 回归", nil)
 		s.issues.View(c, func(v *api.IssueListResponse) {
 			var list []recent
 			for _, i := range v.Issues {
@@ -452,7 +577,7 @@ func (s *state) recentIssues(c *ui.Context) {
 			}
 			slices.SortStableFunc(list, func(a, b recent) int { return cmp.Compare(b.when, a.when) })
 			if len(list) == 0 {
-				kit.EmptyState(c, "这段时间没有新 issue，也没有回归")
+				kit.CompactEmptyState(c, kit.IconCircleCheck, "这段时间没有新 issue，也没有回归")
 				return
 			}
 			for i, r := range list[:min(5, len(list))] {
@@ -474,7 +599,7 @@ func (s *state) issueRow(c *ui.Context, r recent) {
 			ui.Text(c, r.Title).SingleLine().FontSize(13)
 			ui.Text(c, r.ShortID).FontSize(11).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap()
 		})
-		ui.Text(c, fmt.Sprintf("%d 次 · %d 人", r.Count, r.UserCount)).FontSize(11).TextColor(t.TextMuted).NoWrap()
+		ui.Text(c, fmt.Sprintf("%d 次 · %d 人", r.Count, r.UserCount)).FontSize(11).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap()
 		ui.Text(c, anakit.Relative(r.when, time.Now(), s.pc.TZ())).FontSize(11).TextColor(t.TextMuted).NoWrap()
 	}).Role(ui.RoleButton).Label("打开 " + r.ShortID)
 	if row.Hovered() {
@@ -514,11 +639,12 @@ func (s *state) ingestLine(c *ui.Context) {
 	if len(parts) == 0 {
 		return
 	}
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Padding(0, 4).Children(func() {
+	style.Card(t, ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(10, 14)).Children(func() {
+		ui.Icon(c, kit.IconHeartPulse).Size(15, 15).TextColor(worst)
 		kit.Dot(c, worst)
-		ui.Text(c, "摄入健康").FontSize(12).Bold()
-		ui.Text(c, strings.Join(parts, " · ")).FontSize(12).TextColor(t.TextMuted)
-		ui.Text(c, fmt.Sprintf("近 24 小时接收 %s 条", widgets.FormatInt(float64(v.BatchAccepted)))).FontSize(12).TextColor(t.TextMuted)
+		ui.Text(c, "摄入健康").FontSize(12).FontWeight(600)
+		ui.Text(c, strings.Join(parts, " · ")).FontSize(12).FontFeatures(style.Tnum).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+		ui.Text(c, fmt.Sprintf("近 24 小时接收 %s 条", widgets.FormatInt(float64(v.BatchAccepted)))).FontSize(12).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap()
 	}).Label("摄入健康")
 }
 
@@ -537,7 +663,7 @@ func topicLabel(topic string) string {
 func (s *state) connection(c *ui.Context) {
 	ui.Row(c).Gap(16).AlignItems(ui.Stretch).Children(func() {
 		kit.Card(c, func() {
-			ui.Text(c, "服务器").FontWeight(600).FontSize(13)
+			kit.CardHeader(c, kit.IconServer, "服务器", nil)
 			s.server.View(c, func(v serverAt) {
 				kit.KeyValue(c, "版本", v.Version)
 				if v.Commit != "" {
@@ -549,7 +675,7 @@ func (s *state) connection(c *ui.Context) {
 			})
 		}).Grow(1).Basis(0).Label("服务器")
 		kit.Card(c, func() {
-			ui.Text(c, "这台设备").FontWeight(600).FontSize(13)
+			kit.CardHeader(c, kit.IconLaptop, "这台设备", nil)
 			s.me.View(c, func(m *api.Me) {
 				kit.KeyValue(c, "名字", m.Name)
 				kit.KeyValue(c, "角色", RoleLabel(m.Role))

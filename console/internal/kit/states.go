@@ -97,6 +97,63 @@ func CardTitle(c *ui.Context, text string) ui.Element {
 	return ui.Text(c, text).FontSize(style.SizeCard).FontWeight(600).SingleLine()
 }
 
+// IconBadge is a small semantic icon on a soft tinted rounded tile.
+func IconBadge(c *ui.Context, ic *ui.SVG, color ui.Color, size float32) ui.Element {
+	if color.A == 0 {
+		color = c.Theme().TextMuted
+	}
+	box := size + 10
+	return ui.Box(c).Size(box, box).Radius(style.RadiusChip).Background(color.Alpha(0.11)).Center().Shrink(0).Children(func() {
+		ui.Icon(c, ic).Size(size, size).TextColor(color)
+	})
+}
+
+// SectionHeader is a dashboard group heading: a subtle icon, a compact
+// title, and an optional right-side slot (range hint, alert count, etc.).
+func SectionHeader(c *ui.Context, ic *ui.SVG, title string, right func()) ui.Element {
+	t := c.Theme()
+	return ui.Row(c).Gap(style.S2).AlignItems(ui.Center).Padding(2, 2, 0, 2).Children(func() {
+		if ic != nil {
+			ui.Icon(c, ic).Size(14, 14).TextColor(t.TextMuted)
+		}
+		ui.Text(c, title).FontSize(style.SizeSmall).FontWeight(600).TextColor(t.TextMuted).SingleLine()
+		ui.Spacer(c)
+		if right != nil {
+			right()
+		}
+	})
+}
+
+// CardHeader is a card's title row with a leading semantic icon and an
+// optional right-side slot (actions, tabs, query time).
+func CardHeader(c *ui.Context, ic *ui.SVG, title string, right func()) ui.Element {
+	t := c.Theme()
+	return ui.Row(c).Gap(style.S2).AlignItems(ui.Center).Children(func() {
+		if ic != nil {
+			ui.Icon(c, ic).Size(15, 15).TextColor(t.TextMuted)
+		}
+		ui.Text(c, title).FontSize(style.SizeCard).FontWeight(600).SingleLine().Grow(1).MinWidth(0)
+		if right != nil {
+			right()
+		}
+	})
+}
+
+// CompactEmptyState is an empty state inside a card (rankings, lists):
+// a quiet icon circle above one centered line.
+func CompactEmptyState(c *ui.Context, ic *ui.SVG, text string) ui.Element {
+	t := c.Theme()
+	if ic == nil {
+		ic = IconInbox
+	}
+	return ui.Column(c).Grow(1).Center().Gap(style.S2).Padding(style.S6, style.S4).Children(func() {
+		ui.Box(c).Size(32, 32).Radius(16).Background(t.Surface).Center().Children(func() {
+			ui.Icon(c, ic).Size(16, 16).TextColor(t.TextMuted)
+		})
+		ui.Text(c, text).FontSize(style.SizeSmall).TextColor(t.TextMuted).TextAlign(ui.Center)
+	})
+}
+
 // ScrollPage is a page of cards that scrolls, 24 DIPs from the edges.
 func ScrollPage(c *ui.Context, fn func()) ui.Element {
 	return ui.Scroll(c).Grow(1).Children(func() {

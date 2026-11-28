@@ -16,7 +16,7 @@ import (
 func FunnelBars(c *ui.Context, d FunnelData) ui.Element {
 	pal := PaletteFor(c.Theme())
 	return ui.Column(c).Gap(6).Children(func() {
-		header(c, pal, d.Title, nil)
+		header(c, pal, nil, d.Title, nil)
 		if len(d.Steps) == 0 || d.Steps[0].Users <= 0 {
 			noData(c, pal, 120)
 			return

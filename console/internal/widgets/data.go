@@ -4,6 +4,8 @@ import (
 	"math"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/xcc3641/hachi/pkg/api"
 )
 
@@ -67,6 +69,7 @@ func (s Series) at(i int) float64 {
 // charts, not on a second axis.
 type LineData struct {
 	Title  string
+	Icon   *ui.SVG
 	X      Axis
 	Series []Series
 	// Compare is the previous period, drawn dashed in its series' color:
@@ -106,13 +109,14 @@ func (d LineData) WithCompare(prev LineData) LineData {
 
 // Bars is d as a bar chart.
 func (d LineData) Bars(stacked bool) BarData {
-	return BarData{Title: d.Title, X: d.X, Series: d.Series, Stacked: stacked, Kind: d.Kind, Height: d.Height}
+	return BarData{Title: d.Title, Icon: d.Icon, X: d.X, Series: d.Series, Stacked: stacked, Kind: d.Kind, Height: d.Height}
 }
 
 // BarData is what a bar chart shows: a band per bucket, and one series
 // or several side by side as a stack (Stacked).
 type BarData struct {
 	Title   string
+	Icon    *ui.SVG
 	X       Axis
 	Series  []Series
 	Stacked bool
@@ -123,6 +127,7 @@ type BarData struct {
 // RankData is a horizontal bar per item, longest first, as a top N.
 type RankData struct {
 	Title string
+	Icon  *ui.SVG
 	Items []RankItem
 	Kind  Kind
 }

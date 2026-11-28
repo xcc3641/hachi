@@ -32,7 +32,7 @@ func RetentionGrid(c *ui.Context, d RetentionData) ui.Element {
 	}
 	top := RetentionScale(d)
 	return ui.Column(c).Gap(retGap).Children(func() {
-		header(c, pal, d.Title, nil)
+		header(c, pal, nil, d.Title, nil)
 		if len(d.Rows) == 0 || d.Periods == 0 {
 			noData(c, pal, 120)
 			return

@@ -7,10 +7,10 @@ import (
 	"github.com/egoist/mygo/ui/chart"
 )
 
-// Sparkline is a small line of values, w×h DIPs, with no axes: the trend
-// of a stat card. It spans its lowest to its highest value, so the shape
-// shows (a flat series sits in the middle); NaN breaks it. A zero color
-// is the first series color.
+// Sparkline is a small line of values, w×h DIPs (w <= 0 fills width),
+// with no axes: the trend of a stat card. It spans its lowest to its
+// highest value, so the shape shows (a flat series sits in the middle);
+// NaN breaks it. A zero color is the first series color.
 func Sparkline(c *ui.Context, values []float64, color ui.Color, w, h float32) ui.Element {
 	pal := PaletteFor(c.Theme())
 	if color.A == 0 {
@@ -18,12 +18,18 @@ func Sparkline(c *ui.Context, values []float64, color ui.Color, w, h float32) ui
 	}
 	n := len(values)
 	lo, hi := sparkRange(values)
-	box := ui.Box(c).Size(w, h)
+	box := ui.Box(c).Height(h)
+	if w > 0 {
+		box.Width(w)
+	} else {
+		box.FillWidth()
+	}
 	if n == 0 {
 		return box
 	}
 	xs := make([]float32, n)
 	ys := make([]float32, n)
+	last := -1
 	for i, v := range values {
 		xs[i] = PointX(i, n)
 		switch {
@@ -31,18 +37,29 @@ func Sparkline(c *ui.Context, values []float64, color ui.Color, w, h float32) ui
 			ys[i] = float32(math.NaN())
 		case hi > lo:
 			ys[i] = float32((v - lo) / (hi - lo))
+			last = i
 		default:
 			ys[i] = 0.5
+			last = i
 		}
 	}
 	return box.Draw(func(p *ui.Painter, r ui.Rect) {
-		r = ui.Rect{X: r.X + 1, Y: r.Y + 2, W: r.W - 2, H: r.H - 4} // room for the stroke
-		if n == 1 {
-			p.Fill(ui.Rect{X: chart.X(r, 0.5) - 2, Y: chart.Y(r, ys[0]) - 2, W: 4, H: 4}, color, 2)
+		r = ui.Rect{X: r.X + 2, Y: r.Y + 3, W: r.W - 5, H: r.H - 6} // room for stroke + end dot
+		if r.W <= 0 || r.H <= 0 {
 			return
 		}
-		p.FillPath(chart.Area(r, xs, nil, ys, chart.CurveLinear), color.Alpha(0.10))
-		p.StrokePath(chart.Line(r, xs, ys, chart.CurveLinear), 1.6, color)
+		if n == 1 {
+			if last == 0 {
+				p.Fill(ui.Rect{X: chart.X(r, 0.5) - 2.5, Y: chart.Y(r, ys[0]) - 2.5, W: 5, H: 5}, color, 2.5)
+			}
+			return
+		}
+		p.FillPath(chart.Area(r, xs, nil, ys, chart.CurveLinear), color.Alpha(0.11))
+		p.StrokePath(chart.Line(r, xs, ys, chart.CurveLinear), 1.7, color)
+		if last >= 0 {
+			px, py := chart.X(r, xs[last]), chart.Y(r, ys[last])
+			p.Fill(ui.Rect{X: px - 2.25, Y: py - 2.25, W: 4.5, H: 4.5}, color, 2.25)
+		}
 	})
 }
 
@@ -66,20 +83,39 @@ func StatValue(v float64, k Kind) string {
 	return k.Full(v)
 }
 
-// StatData is a stat card: a title, a value in big type, its change
-// since Prev and its trend.
+// StatData is a KPI stat card: a title, an optional semantic icon, a
+// value in big tabular type, its period-over-period change, and a mini
+// trend sparkline (or threshold meter bar).
 type StatData struct {
 	Title string
+	Icon  *ui.SVG  // optional semantic icon shown in a soft badge
+	Color ui.Color // optional accent for the icon badge & sparkline
 	Value float64
 	Kind  Kind
+	// ValueText, when non-empty, replaces StatValue(Value, Kind) (e.g.
+	// formatted durations like "2m 22s").
+	ValueText string
 	// Prev is the value of the period before; NaN for none (no change
-	// shown).
+	// shown). Ignored when HasDelta is true.
 	Prev float64
-	// LowerIsBetter makes a rise bad, as crashes: the change is colored
-	// as Down. ▲ / ▼ always say the direction, so color is never alone.
+	// HasDelta supplies a pre-formatted delta text and sign (-1/0/1).
+	HasDelta  bool
+	DeltaText string
+	DeltaSign int
+	DeltaTip  string // tooltip on the delta badge; defaults to "对比上一周期"
+	// EmptyDelta, when set, is shown muted when no period comparison is
+	// available.
+	EmptyDelta string
+	// LowerIsBetter makes a rise bad, as crashes or bounce rate: the
+	// change is colored as Down. ▲ / ▼ always say the direction, so
+	// color is never alone.
 	LowerIsBetter bool
 	Spark         []float64
-	Note          string // a muted line under the value
+	Note          string // a muted subline under the value
+	// Meter, when set, draws a thin progress bar (0..1) in MeterColor
+	// in place of the sparkline row (e.g. crash-free user rate).
+	Meter      *float64
+	MeterColor ui.Color
 }
 
 // Delta is the relative change from prev to cur, and whether there is
@@ -129,40 +165,92 @@ func sign(v float64) int {
 	return 0
 }
 
-// StatCard draws d in a card of its own width: the title small and
-// muted, the value large in tabular figures, the change as a soft pill
-// beside the trend.
+// StatCard draws d in a PostHog-inspired KPI card: header with title
+// and semantic icon badge, big tabular hero figure, optional muted note,
+// and a bottom row pairing the period-over-period pill with the mini
+// trend sparkline (or threshold meter bar).
 func StatCard(c *ui.Context, d StatData) ui.Element {
 	pal := PaletteFor(c.Theme())
-	return ui.Column(c).Gap(10).Padding(16, 20).Radius(12).MinWidth(164).Grow(1).
-		Background(pal.Plot).Border(1, pal.Hairline).Children(func() {
-		ui.Text(c, d.Title).SingleLine().FontSize(12).FontWeight(500).TextColor(pal.Muted)
-		ui.Row(c).Gap(8).AlignItems(ui.Baseline).Children(func() {
-			ui.Text(c, StatValue(d.Value, d.Kind)).NoWrap().FontSize(26).FontWeight(650).LetterSpacing(-0.4).FontFeatures("tnum").TextColor(pal.Text)
-			if d.Note != "" {
-				ui.Text(c, d.Note).SingleLine().FontSize(12).TextColor(pal.Muted).MinWidth(0)
+	accent := d.Color
+	if accent.A == 0 {
+		accent = pal.Color(0)
+	}
+	valText := d.ValueText
+	if valText == "" {
+		valText = StatValue(d.Value, d.Kind)
+	}
+	deltaText, deltaSign := d.DeltaText, d.DeltaSign
+	if !d.HasDelta {
+		deltaText, deltaSign = DeltaText(d.Value, d.Prev, d.Kind)
+	}
+	deltaTip := d.DeltaTip
+	if deltaTip == "" {
+		deltaTip = "对比上一周期"
+	}
+
+	return ui.Column(c).Gap(8).Padding(14, 16).Radius(12).MinWidth(172).Grow(1).Basis(0).
+		Background(pal.Plot).Border(1, pal.Hairline).Label(d.Title + " " + valText).Children(func() {
+		// Header row: metric title + semantic icon badge.
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, d.Title).SingleLine().FontSize(12).FontWeight(500).TextColor(pal.Muted).Grow(1).MinWidth(0)
+			if d.Icon != nil {
+				ui.Box(c).Size(24, 24).Radius(6).Background(accent.Alpha(0.11)).Center().Shrink(0).Children(func() {
+					ui.Icon(c, d.Icon).Size(14, 14).TextColor(accent)
+				})
 			}
 		})
-		text, s := DeltaText(d.Value, d.Prev, d.Kind)
-		ui.Row(c).Gap(8).AlignItems(ui.Center).MinHeight(24).Children(func() {
-			if text != "" {
-				col := pal.Muted
-				good := s > 0
-				if d.LowerIsBetter {
-					good = s < 0
-				}
-				if s != 0 {
-					col = pal.Down
-					if good {
-						col = pal.Up
-					}
-				}
-				ui.Text(c, text).NoWrap().FontSize(11.5).FontWeight(600).FontFeatures("tnum").Padding(2, 6).Radius(6).
-					TextColor(col).Background(col.Alpha(0.1))
+		// Hero number (never cramped by inline notes).
+		ui.Text(c, valText).NoWrap().FontSize(26).FontWeight(700).LetterSpacing(-0.5).FontFeatures("tnum").TextColor(pal.Text)
+
+		if d.Meter != nil {
+			v := *d.Meter
+			if math.IsNaN(v) {
+				v = 0
 			}
-			ui.Spacer(c)
+			v = math.Max(0, math.Min(1, v))
+			mcol := d.MeterColor
+			if mcol.A == 0 {
+				mcol = accent
+			}
+			ui.Column(c).Gap(6).Children(func() {
+				ui.Box(c).FillWidth().Height(5).Radius(2.5).Background(pal.Track).Role(ui.RoleMeter).Label(d.Title).Children(func() {
+					ui.Box(c).WidthPercent(float32(v * 100)).FillHeight().Radius(2.5).Background(mcol)
+				})
+				if d.Note != "" {
+					ui.Text(c, d.Note).SingleLine().FontSize(11).FontFeatures("tnum").TextColor(pal.Muted)
+				}
+			})
+			return
+		}
+
+		// Comparison pill + sparkline row.
+		ui.Row(c).Gap(8).AlignItems(ui.Center).MinHeight(26).Children(func() {
+			ui.Column(c).Gap(3).Grow(1).MinWidth(0).Children(func() {
+				if deltaText != "" {
+					col := pal.Muted
+					good := deltaSign > 0
+					if d.LowerIsBetter {
+						good = deltaSign < 0
+					}
+					if deltaSign != 0 {
+						col = pal.Down
+						if good {
+							col = pal.Up
+						}
+					}
+					ui.Row(c).Children(func() {
+						ui.Text(c, deltaText).NoWrap().FontSize(11).FontWeight(600).FontFeatures("tnum").
+							Padding(2, 6).Radius(6).TextColor(col).Background(col.Alpha(0.11)).Tooltip(deltaTip)
+					})
+				} else if d.EmptyDelta != "" {
+					ui.Text(c, d.EmptyDelta).SingleLine().FontSize(11).TextColor(pal.Muted)
+				}
+				if d.Note != "" {
+					ui.Text(c, d.Note).SingleLine().FontSize(11).FontFeatures("tnum").TextColor(pal.Muted)
+				}
+			})
 			if len(d.Spark) > 0 {
-				Sparkline(c, d.Spark, ui.Color{}, 64, 24)
+				Sparkline(c, d.Spark, accent, 68, 26)
 			}
 		})
 	})

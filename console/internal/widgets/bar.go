@@ -53,7 +53,7 @@ func BarChart(c *ui.Context, s *BarState, d BarData) ui.Element {
 				}
 			}
 		}
-		header(c, pal, d.Title, legend)
+		header(c, pal, d.Icon, d.Title, legend)
 		if n == 0 || len(d.Series) == 0 {
 			noData(c, pal, height)
 			return
@@ -230,7 +230,7 @@ func barBody(c *ui.Context, s *BarState, d BarData, pal Palette, height float32,
 func RankBars(c *ui.Context, d RankData) ui.Element {
 	pal := PaletteFor(c.Theme())
 	return ui.Column(c).Gap(6).Children(func() {
-		header(c, pal, d.Title, nil)
+		header(c, pal, d.Icon, d.Title, nil)
 		if len(d.Items) == 0 {
 			noData(c, pal, 80)
 			return
