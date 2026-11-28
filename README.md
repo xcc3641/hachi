@@ -1,6 +1,7 @@
 # hachi
 
 Self-hosted product analytics and crash reporting in one place.
+Privacy: [PRIVACY.md](PRIVACY.md).
 
 | Part | Where | What |
 |---|---|---|
@@ -83,6 +84,8 @@ offset, SDK version, environment). It does not collect advertising ids,
 vendor ids, location or contacts, and the anonymous id is a random UUID
 stored by the app. The server does not store client IP addresses (the web
 tracker only uses them, in memory, inside a visitor hash whose salt changes every month).
+What hachi collects, how long it keeps it, and the code behind each point:
+[PRIVACY.md](PRIVACY.md).
 
 ## Development
 

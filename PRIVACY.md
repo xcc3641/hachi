@@ -1,0 +1,342 @@
+# Privacy
+
+[English](#english) · [简体中文](#简体中文) · [日本語](#日本語)
+
+<a id="english"></a>
+
+hachi is the analytics and crash-reporting server behind our apps and
+websites. We run it ourselves, and its code is public in this repository.
+Each statement below links to the code that does what it says, so you can
+check it yourself.
+
+Our analytics are anonymous statistics that are not linked to your identity.
+
+Last updated: 2026-11-28.
+
+## What we collect
+
+### In our apps: usage events
+
+- **Events the app records**, such as "export finished", with the details
+  the app attaches to them. On its own the SDK sends only counts of
+  records it had to drop (for example, because the queue was full).
+  ([core.dart](sdk/hachi_flutter/lib/src/core/core.dart),
+  [state_store.dart](sdk/hachi_flutter/lib/src/queue/state_store.dart))
+- **A random device ID.** On first launch the SDK creates a random ID (a
+  UUID) and keeps it in the app's own storage. It is not derived from your
+  device, your advertising ID or your account. Deleting the app deletes it,
+  and a reinstall creates a new one. We cannot match it to a person.
+  ([core.dart](sdk/hachi_flutter/lib/src/core/core.dart) `_load`,
+  [deps.dart](sdk/hachi_flutter/lib/src/queue/deps.dart) `uuidV4`)
+- **A session ID**: another random ID, replaced after 30 minutes without
+  activity. ([options.dart](sdk/hachi_flutter/lib/src/core/options.dart),
+  [core.dart](sdk/hachi_flutter/lib/src/core/core.dart) `_touchSession`)
+- **Device details**: platform, operating system and version, app version
+  and build, device model, language, time-zone offset, SDK version.
+  ([platform.dart](sdk/hachi_flutter/lib/src/flutter/platform.dart),
+  [record.go](internal/ingest/analytics/record.go))
+- **Country** (see [Country](#country)).
+
+### In our apps: crash reports
+
+- When the app crashes or hits an error, the Sentry SDK in the app sends a
+  report: the error and stack trace, app version, operating system, device
+  model and device state at that moment (such as free memory and screen
+  size), and the last steps the app logged before the error.
+- The report's user ID is the same random device ID, and the report carries
+  the session ID, so a crash can be linked to the events of that session.
+  ([hachi_sentry.dart](sdk/hachi_sentry/lib/src/hachi_sentry.dart))
+- Files the app attaches to a report, up to 1 MB each.
+  ([attachments/store.go](internal/attachments/store.go))
+- IP address fields are removed from the report before it is written to
+  disk. ([scrub.go](internal/ingest/sentry/scrub.go))
+- **Country**.
+
+### On our websites: page views
+
+- The page address (path and query string; `utm_` campaign values are kept,
+  ad click IDs such as `gclid` are reduced to "present"), page title,
+  referring page, screen size, browser language, and the browser, operating
+  system and device type read from the user-agent. The full user-agent
+  string is not stored. ([event.go](internal/ingest/web/event.go),
+  [ua.go](internal/ingest/web/ua.go))
+- Clicks on buttons and links the site has marked for counting.
+  ([script.js](internal/ingest/web/script.js))
+- **No cookies.** The script sends its requests without credentials. It
+  reads one key from your browser's local storage, `umami.disabled`; when it
+  is set, the script sends nothing from that browser.
+  ([script.js](internal/ingest/web/script.js))
+- **A visitor ID**: a SHA-256 hash of a secret monthly salt, the site, your
+  IP address and your user-agent. The IP address is used only in memory to
+  compute this hash. The salt changes every calendar month and old salts are
+  deleted, so visits in different months cannot be linked. A visit ends
+  after 30 minutes without activity.
+  ([visits.go](internal/ingest/web/visits.go),
+  [salt.go](internal/ingest/web/salt.go),
+  [handler.go](internal/ingest/web/handler.go))
+- **Country**.
+
+<a id="country"></a>
+
+### Country
+
+Cloudflare, which carries traffic to our server, adds a two-letter country
+code to each request based on your connection. We store only that code: no
+IP address, region, city or coordinates. Unknown locations and Tor are
+stored as empty. ([limit.go](internal/auth/limit.go) `Country`)
+
+## What we don't collect
+
+- **IP addresses.** They are not stored in any table, in the incoming-data
+  queue or in the server's access log. The server reads the address in
+  exactly two places, and both only turn it into a hash in memory: the
+  website visitor ID above, and a counter that slows down repeated failed
+  logins to the admin API (its salt is random per server process and the
+  hashes are kept only in memory). IP keys that an app might put into event
+  details are dropped.
+  ([limit.go](internal/auth/limit.go) `ClientAddr`,
+  [httpd.go](internal/httpd/httpd.go) `accessLog`,
+  [record.go](internal/ingest/analytics/record.go) `stripIP`)
+- **Advertising IDs** (IDFA, GAID), vendor IDs, precise location, contacts,
+  photos. ([platform.dart](sdk/hachi_flutter/lib/src/flutter/platform.dart))
+- **Automatic tracking.** The SDK records no screens, taps or other events
+  by itself; only events the app code asks for are sent.
+- **Cookies** on our websites.
+
+## How long we keep it
+
+| Data | Kept for | Code |
+|---|---|---|
+| App and website events | 25 months, removed a whole month at a time | [retention.go](internal/jobs/retention.go) `DefaultAnalyticsMonths` |
+| Crash reports | 90 days | [retention.go](internal/jobs/retention.go) `DefaultCrashDays` |
+| Files attached to crash reports | 90 days | [retention.go](internal/jobs/retention.go) `DefaultAttachmentDays` |
+| Incoming-data queue | 24 hours after processing | [spool.go](internal/spool/spool.go) `Retention` |
+| Website visitor salt | the current and the previous month | [salt.go](internal/ingest/web/salt.go) |
+
+A job runs every day and deletes data past these limits automatically.
+([builtin.go](internal/jobs/builtin.go) `RetentionJob`)
+
+Kept without a time limit:
+
+- **Crash group summaries**: the error title, counts, and which device IDs
+  hit each crash group and when they first did (used to count affected
+  users). ([0003_issues.sql](internal/store/pg/migrations/0003_issues.sql)
+  `issue_users`)
+- **Profile details** an app sets on the random device ID (for example, the
+  subscription plan). ([pipeline/people](internal/pipeline/people))
+- **Daily export files.** Every day the server writes a copy of the events
+  (device ID, session ID, event name and details, platform, app version) and
+  of crash summaries to files for our own offline analysis. The daily
+  deletion job does not remove these files.
+  ([export_events.go](internal/jobs/export_events.go),
+  [export_crash.go](internal/jobs/export_crash.go))
+
+## Who can see the data
+
+- We run hachi on our own server. Your data is not sent to any third-party
+  analytics or crash-reporting service.
+- We do not sell or share the data.
+- Cloudflare carries the traffic between your device and our server. Like
+  any network provider, it sees your IP address in transit; it passes us
+  only the country code.
+- Crash alerts sent to our team's chat contain the error title, the code
+  location, counts, app version and operating system, and no device ID.
+  ([payload.go](internal/alert/payload.go))
+
+## How to check
+
+The links above point to the code on the `main` branch of this repository.
+The main places:
+
+| Statement | Code |
+|---|---|
+| Random device ID and session ID | [core.dart](sdk/hachi_flutter/lib/src/core/core.dart) |
+| Device details the app sends | [platform.dart](sdk/hachi_flutter/lib/src/flutter/platform.dart) |
+| IP is read only for in-memory hashes | [limit.go](internal/auth/limit.go) |
+| Access log has no IP | [httpd.go](internal/httpd/httpd.go) |
+| IP fields removed from crash reports | [scrub.go](internal/ingest/sentry/scrub.go) |
+| Website: no cookies, visitor hash | [script.js](internal/ingest/web/script.js), [visits.go](internal/ingest/web/visits.go), [salt.go](internal/ingest/web/salt.go) |
+| Country code only | [limit.go](internal/auth/limit.go) |
+| Retention periods | [retention.go](internal/jobs/retention.go) |
+
+---
+
+<a id="简体中文"></a>
+
+# 隐私说明
+
+hachi 是我们的 App 和网站使用的统计与崩溃上报服务。服务由我们自己运行，代码公开在本仓库。下面每一条都链接到实现它的代码，你可以自己核实。
+
+我们做的是匿名统计，不与你的身份关联。
+
+最后更新：2026-11-28。
+
+## 我们收集什么
+
+### App 内：使用事件
+
+- **App 记录的事件**，例如「导出完成」，以及 App 附带的说明字段。SDK 自己只发送一种数据：因队列已满等原因丢弃的记录条数。（[core.dart](sdk/hachi_flutter/lib/src/core/core.dart)、[state_store.dart](sdk/hachi_flutter/lib/src/queue/state_store.dart)）
+- **随机设备 ID。** 首次启动时 SDK 生成一个随机 ID（UUID），存在 App 自己的存储里。它不来自你的设备、广告 ID 或账号。删除 App 就会删掉它，重新安装会生成新的。我们无法把它对应到具体的人。（[core.dart](sdk/hachi_flutter/lib/src/core/core.dart) `_load`、[deps.dart](sdk/hachi_flutter/lib/src/queue/deps.dart) `uuidV4`）
+- **会话 ID**：另一个随机 ID，30 分钟没有操作后换新。（[options.dart](sdk/hachi_flutter/lib/src/core/options.dart)、[core.dart](sdk/hachi_flutter/lib/src/core/core.dart) `_touchSession`）
+- **设备信息**：平台、系统及版本、App 版本和构建号、机型、语言、时区偏移、SDK 版本。（[platform.dart](sdk/hachi_flutter/lib/src/flutter/platform.dart)、[record.go](internal/ingest/analytics/record.go)）
+- **国家**（见[国家](#国家)）。
+
+### App 内：崩溃报告
+
+- App 崩溃或出错时，App 里的 Sentry SDK 发送一份报告：错误和调用栈、App 版本、系统、机型和当时的设备状态（例如可用内存、屏幕尺寸），以及出错前 App 记下的最近几步操作。
+- 报告的用户 ID 就是上面的随机设备 ID，报告还带有会话 ID，所以一次崩溃能和同一会话里的事件对应起来。（[hachi_sentry.dart](sdk/hachi_sentry/lib/src/hachi_sentry.dart)）
+- App 附在报告上的文件，每个最大 1 MB。（[attachments/store.go](internal/attachments/store.go)）
+- 报告写入磁盘前，IP 地址字段会被删掉。（[scrub.go](internal/ingest/sentry/scrub.go)）
+- **国家**。
+
+### 网站：页面访问
+
+- 页面地址（路径和查询参数；`utm_` 推广参数的值保留，`gclid` 等广告点击 ID 只记「有」）、页面标题、来源页面、屏幕尺寸、浏览器语言，以及从 user-agent 解析出的浏览器、系统和设备类型。完整的 user-agent 字符串不保存。（[event.go](internal/ingest/web/event.go)、[ua.go](internal/ingest/web/ua.go)）
+- 网站标记为需要计数的按钮和链接的点击。（[script.js](internal/ingest/web/script.js)）
+- **不用 cookie。** 脚本发请求时不带凭据。它只读浏览器本地存储里的一个键 `umami.disabled`；设置了这个键，这个浏览器就什么都不发。（[script.js](internal/ingest/web/script.js)）
+- **访客 ID**：由每月一换的密钥盐、网站、你的 IP 地址和 user-agent 计算出的 SHA-256 哈希。IP 地址只在内存里用来算这个哈希。盐每个自然月更换，旧盐会被删除，所以不同月份的访问无法关联。30 分钟没有操作，一次访问结束。（[visits.go](internal/ingest/web/visits.go)、[salt.go](internal/ingest/web/salt.go)、[handler.go](internal/ingest/web/handler.go)）
+- **国家**。
+
+<a id="国家"></a>
+
+### 国家
+
+负责把流量送到我们服务器的 Cloudflare 会根据你的连接，在每个请求上加一个两位字母的国家代码。我们只存这个代码：不存 IP 地址、地区、城市或坐标。未知地区和 Tor 存为空。（[limit.go](internal/auth/limit.go) `Country`）
+
+## 我们不收集什么
+
+- **IP 地址。** 不存进任何表、不进待处理队列、不写进服务器访问日志。服务器只在两处读取地址，两处都只是在内存里把它变成哈希：上面的网站访客 ID，以及给管理接口登录失败限速的计数器（它的盐每个服务进程随机生成，哈希只存在内存里）。App 若在事件字段里放了 IP 键，也会被丢掉。（[limit.go](internal/auth/limit.go) `ClientAddr`、[httpd.go](internal/httpd/httpd.go) `accessLog`、[record.go](internal/ingest/analytics/record.go) `stripIP`）
+- **广告 ID**（IDFA、GAID）、厂商 ID、精确位置、通讯录、照片。（[platform.dart](sdk/hachi_flutter/lib/src/flutter/platform.dart)）
+- **自动采集。** SDK 不会自己记录页面、点击或其他事件，只发送 App 代码明确要求记录的事件。
+- 网站上的 **cookie**。
+
+## 数据存多久
+
+| 数据 | 保留期 | 代码 |
+|---|---|---|
+| App 和网站事件 | 25 个月，按整月删除 | [retention.go](internal/jobs/retention.go) `DefaultAnalyticsMonths` |
+| 崩溃报告 | 90 天 | [retention.go](internal/jobs/retention.go) `DefaultCrashDays` |
+| 崩溃报告附带的文件 | 90 天 | [retention.go](internal/jobs/retention.go) `DefaultAttachmentDays` |
+| 待处理队列 | 处理完后 24 小时 | [spool.go](internal/spool/spool.go) `Retention` |
+| 网站访客盐 | 当月和上个月 | [salt.go](internal/ingest/web/salt.go) |
+
+每天有一个任务自动删除超过保留期的数据。（[builtin.go](internal/jobs/builtin.go) `RetentionJob`）
+
+没有保留期限的数据：
+
+- **崩溃分组摘要**：错误标题、次数，以及哪些设备 ID 碰到过这个崩溃分组、首次碰到的时间（用来统计受影响用户数）。（[0003_issues.sql](internal/store/pg/migrations/0003_issues.sql) `issue_users`）
+- App 设置在随机设备 ID 上的**画像字段**（例如订阅方案）。（[pipeline/people](internal/pipeline/people)）
+- **每日导出文件。** 服务器每天把事件（设备 ID、会话 ID、事件名和字段、平台、App 版本）和崩溃摘要复制一份写成文件，供我们自己离线分析。每日删除任务不会删这些文件。（[export_events.go](internal/jobs/export_events.go)、[export_crash.go](internal/jobs/export_crash.go)）
+
+## 谁能看到数据
+
+- hachi 运行在我们自己的服务器上。你的数据不会发给任何第三方统计或崩溃上报服务。
+- 我们不出售、不共享这些数据。
+- Cloudflare 负责在你的设备和我们的服务器之间传输流量。和所有网络服务商一样，它在传输中能看到你的 IP 地址；它只把国家代码转给我们。
+- 发到我们团队聊天里的崩溃告警只包含错误标题、代码位置、次数、App 版本和系统，不含设备 ID。（[payload.go](internal/alert/payload.go)）
+
+## 怎么核实
+
+上面的链接都指向本仓库 `main` 分支上的代码。主要位置：
+
+| 说法 | 代码 |
+|---|---|
+| 随机设备 ID 和会话 ID | [core.dart](sdk/hachi_flutter/lib/src/core/core.dart) |
+| App 发送的设备信息 | [platform.dart](sdk/hachi_flutter/lib/src/flutter/platform.dart) |
+| IP 只用于内存里的哈希 | [limit.go](internal/auth/limit.go) |
+| 访问日志不含 IP | [httpd.go](internal/httpd/httpd.go) |
+| 崩溃报告去掉 IP 字段 | [scrub.go](internal/ingest/sentry/scrub.go) |
+| 网站：不用 cookie、访客哈希 | [script.js](internal/ingest/web/script.js)、[visits.go](internal/ingest/web/visits.go)、[salt.go](internal/ingest/web/salt.go) |
+| 只存国家代码 | [limit.go](internal/auth/limit.go) |
+| 保留期 | [retention.go](internal/jobs/retention.go) |
+
+---
+
+<a id="日本語"></a>
+
+# プライバシー
+
+hachi は、私たちのアプリとウェブサイトが使う分析・クラッシュレポートのサーバーです。私たち自身が運用しており、コードはこのリポジトリで公開しています。以下の各項目は、その内容を実装しているコードにリンクしているので、ご自身で確認できます。
+
+私たちの分析は匿名の統計で、あなたの身元とは結びつきません。
+
+最終更新：2026-11-28。
+
+## 収集するもの
+
+### アプリ内：利用イベント
+
+- **アプリが記録するイベント**（例：「書き出し完了」）と、アプリが付ける詳細項目。SDK が自分から送るのは、キューが満杯だったなどの理由で捨てた記録の件数だけです。（[core.dart](sdk/hachi_flutter/lib/src/core/core.dart)、[state_store.dart](sdk/hachi_flutter/lib/src/queue/state_store.dart)）
+- **ランダムな端末 ID。** 初回起動時に SDK がランダムな ID（UUID）を作り、アプリ自身の保存領域に置きます。端末、広告 ID、アカウントから作られたものではありません。アプリを削除すると消え、再インストールすると新しい ID になります。私たちはこの ID を特定の人に結びつけられません。（[core.dart](sdk/hachi_flutter/lib/src/core/core.dart) `_load`、[deps.dart](sdk/hachi_flutter/lib/src/queue/deps.dart) `uuidV4`）
+- **セッション ID**：別のランダムな ID で、30 分操作がないと新しくなります。（[options.dart](sdk/hachi_flutter/lib/src/core/options.dart)、[core.dart](sdk/hachi_flutter/lib/src/core/core.dart) `_touchSession`）
+- **端末情報**：プラットフォーム、OS とバージョン、アプリのバージョンとビルド番号、機種、言語、タイムゾーンの時差、SDK のバージョン。（[platform.dart](sdk/hachi_flutter/lib/src/flutter/platform.dart)、[record.go](internal/ingest/analytics/record.go)）
+- **国**（[国](#国)を参照）。
+
+### アプリ内：クラッシュレポート
+
+- アプリがクラッシュしたりエラーが起きたりすると、アプリ内の Sentry SDK がレポートを送ります：エラーとスタックトレース、アプリのバージョン、OS、機種とその時点の端末の状態（空きメモリや画面サイズなど）、エラー直前にアプリが記録した操作の履歴。
+- レポートのユーザー ID は上記のランダムな端末 ID と同じで、セッション ID も付くため、クラッシュをそのセッションのイベントと対応づけられます。（[hachi_sentry.dart](sdk/hachi_sentry/lib/src/hachi_sentry.dart)）
+- アプリがレポートに添付するファイル（1 件あたり最大 1 MB）。（[attachments/store.go](internal/attachments/store.go)）
+- IP アドレスの項目は、ディスクに書き込む前にレポートから削除されます。（[scrub.go](internal/ingest/sentry/scrub.go)）
+- **国**。
+
+### ウェブサイト：ページ閲覧
+
+- ページのアドレス（パスとクエリ文字列。`utm_` キャンペーンの値は残し、`gclid` などの広告クリック ID は「あり」とだけ記録）、ページタイトル、参照元ページ、画面サイズ、ブラウザの言語、user-agent から読み取ったブラウザ・OS・端末の種類。user-agent の文字列そのものは保存しません。（[event.go](internal/ingest/web/event.go)、[ua.go](internal/ingest/web/ua.go)）
+- サイトが計測対象として指定したボタンやリンクのクリック。（[script.js](internal/ingest/web/script.js)）
+- **Cookie は使いません。** スクリプトは認証情報なしでリクエストを送ります。ブラウザのローカルストレージからは `umami.disabled` という 1 つのキーだけを読み、これが設定されているとそのブラウザからは何も送りません。（[script.js](internal/ingest/web/script.js)）
+- **訪問者 ID**：毎月変わる秘密のソルト、サイト、あなたの IP アドレス、user-agent から計算した SHA-256 ハッシュ。IP アドレスはこのハッシュの計算のためにメモリ上でだけ使います。ソルトは暦月ごとに変わり、古いソルトは削除されるため、別の月の訪問は結びつけられません。30 分操作がないと 1 回の訪問が終わります。（[visits.go](internal/ingest/web/visits.go)、[salt.go](internal/ingest/web/salt.go)、[handler.go](internal/ingest/web/handler.go)）
+- **国**。
+
+<a id="国"></a>
+
+### 国
+
+私たちのサーバーまで通信を運ぶ Cloudflare が、接続元にもとづいて各リクエストに 2 文字の国コードを付けます。私たちが保存するのはこのコードだけで、IP アドレス、地域、都市、座標は保存しません。不明な場所と Tor は空として保存します。（[limit.go](internal/auth/limit.go) `Country`）
+
+## 収集しないもの
+
+- **IP アドレス。** どのテーブルにも、受信データのキューにも、サーバーのアクセスログにも保存しません。サーバーがアドレスを読むのは 2 か所だけで、どちらもメモリ上でハッシュに変えるだけです：上記のウェブサイト訪問者 ID と、管理 API へのログイン失敗が続いたときに速度を落とすカウンター（そのソルトはサーバープロセスごとにランダムで、ハッシュはメモリ上にしかありません）。アプリがイベントの詳細項目に IP のキーを入れても削除されます。（[limit.go](internal/auth/limit.go) `ClientAddr`、[httpd.go](internal/httpd/httpd.go) `accessLog`、[record.go](internal/ingest/analytics/record.go) `stripIP`）
+- **広告 ID**（IDFA、GAID）、ベンダー ID、正確な位置情報、連絡先、写真。（[platform.dart](sdk/hachi_flutter/lib/src/flutter/platform.dart)）
+- **自動収集。** SDK が画面表示やタップなどのイベントを勝手に記録することはありません。アプリのコードが記録を指示したイベントだけを送ります。
+- ウェブサイトでの **Cookie**。
+
+## 保存期間
+
+| データ | 保存期間 | コード |
+|---|---|---|
+| アプリとウェブサイトのイベント | 25 か月（月単位で削除） | [retention.go](internal/jobs/retention.go) `DefaultAnalyticsMonths` |
+| クラッシュレポート | 90 日 | [retention.go](internal/jobs/retention.go) `DefaultCrashDays` |
+| クラッシュレポートの添付ファイル | 90 日 | [retention.go](internal/jobs/retention.go) `DefaultAttachmentDays` |
+| 受信データのキュー | 処理後 24 時間 | [spool.go](internal/spool/spool.go) `Retention` |
+| ウェブサイト訪問者のソルト | 当月と前月 | [salt.go](internal/ingest/web/salt.go) |
+
+毎日動くジョブが、期間を過ぎたデータを自動で削除します。（[builtin.go](internal/jobs/builtin.go) `RetentionJob`）
+
+期限なしで保存するもの：
+
+- **クラッシュグループの概要**：エラーのタイトル、件数、各クラッシュグループに当たった端末 ID と最初に当たった日時（影響を受けたユーザー数を数えるため）。（[0003_issues.sql](internal/store/pg/migrations/0003_issues.sql) `issue_users`）
+- アプリがランダムな端末 ID に設定する**プロフィール項目**（例：サブスクリプションのプラン）。（[pipeline/people](internal/pipeline/people)）
+- **日次エクスポートファイル。** サーバーは毎日、イベント（端末 ID、セッション ID、イベント名と詳細項目、プラットフォーム、アプリのバージョン）とクラッシュ概要のコピーを、私たち自身のオフライン分析用にファイルへ書き出します。日次の削除ジョブはこれらのファイルを削除しません。（[export_events.go](internal/jobs/export_events.go)、[export_crash.go](internal/jobs/export_crash.go)）
+
+## データを見られる人
+
+- hachi は私たち自身のサーバーで動いています。あなたのデータを第三者の分析サービスやクラッシュレポートサービスに送ることはありません。
+- データを販売・共有することはありません。
+- Cloudflare はあなたの端末と私たちのサーバーの間の通信を運びます。ほかのネットワーク事業者と同じく、通信中に IP アドレスを見ますが、私たちに渡すのは国コードだけです。
+- チームのチャットに送るクラッシュ通知に含まれるのは、エラーのタイトル、コードの位置、件数、アプリのバージョン、OS だけで、端末 ID は含みません。（[payload.go](internal/alert/payload.go)）
+
+## 確認のしかた
+
+上のリンクはすべてこのリポジトリの `main` ブランチのコードを指しています。主な場所：
+
+| 内容 | コード |
+|---|---|
+| ランダムな端末 ID とセッション ID | [core.dart](sdk/hachi_flutter/lib/src/core/core.dart) |
+| アプリが送る端末情報 | [platform.dart](sdk/hachi_flutter/lib/src/flutter/platform.dart) |
+| IP はメモリ上のハッシュにだけ使う | [limit.go](internal/auth/limit.go) |
+| アクセスログに IP がない | [httpd.go](internal/httpd/httpd.go) |
+| クラッシュレポートから IP 項目を削除 | [scrub.go](internal/ingest/sentry/scrub.go) |
+| ウェブサイト：Cookie なし、訪問者ハッシュ | [script.js](internal/ingest/web/script.js)、[visits.go](internal/ingest/web/visits.go)、[salt.go](internal/ingest/web/salt.go) |
+| 国コードだけを保存 | [limit.go](internal/auth/limit.go) |
+| 保存期間 | [retention.go](internal/jobs/retention.go) |
