@@ -198,7 +198,11 @@ func props(c *ui.Context, m map[string]json.RawMessage, empty string) {
 	}
 	ui.Column(c).Gap(3).Selectable().Children(func() {
 		for _, k := range sortedKeys(m) {
-			kit.KeyValue(c, k, anakit.ValueText(m[k]))
+			val := anakit.ValueText(m[k])
+			if (strings.EqualFold(k, "country") || k == "$geoip_country_code") && val != "" {
+				val = kit.CountryLabel(val)
+			}
+			kit.KeyValue(c, k, val)
 		}
 	})
 }

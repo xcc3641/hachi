@@ -86,7 +86,7 @@ func TestSplitCharts(t *testing.T) {
 }
 
 func TestCountryAndLabels(t *testing.T) {
-	for code, want := range map[string]string{"JP": "日本", "jp": "日本", "US": "美国", "CN": "中国", "XK": "XK", "": "未知", " ": "未知"} {
+	for code, want := range map[string]string{"JP": "日本", "jp": "日本", "US": "美国", "CN": "中国", "XK": "XK", "XX": "未知", "unknown": "未知", "": "未知", " ": "未知"} {
 		if got := CountryName(code); got != want {
 			t.Errorf("CountryName(%q) = %q, want %q", code, got, want)
 		}
@@ -98,9 +98,11 @@ func TestCountryAndLabels(t *testing.T) {
 	}{
 		{api.WebReferrers, "", "直接访问"},
 		{api.WebReferrers, "google.com", "google.com"},
-		{api.WebCountries, "JP", "JP 日本"},
-		{api.WebCountries, "XK", "XK"},
-		{api.WebCountries, "", "未知"},
+		{api.WebCountries, "JP", "🇯🇵 日本"},
+		{api.WebCountries, "XK", "🇽🇰 XK"},
+		{api.WebCountries, "XX", "🌐 未知"},
+		{api.WebCountries, "unknown", "🌐 未知"},
+		{api.WebCountries, "", "🌐 未知"},
 		{api.WebBrowsers, "", "未知"},
 		{api.WebDevices, "mobile", "手机"},
 		{api.WebDevices, "laptop", "笔记本"},

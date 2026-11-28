@@ -225,7 +225,8 @@ func (s *state) controls(c *ui.Context, span time.Duration) {
 
 func (s *state) chartView(c *ui.Context, sp spec, r *api.TrendsResponse) {
 	tz := s.pc.TZ()
-	d := widgets.FromTrends(*r, tz)
+	bd := filterbar.ParseProp(sp.Breakdown)
+	d := widgets.FromTrends(formatBreakdown(*r, bd), tz)
 	if sp.Measure == api.MeasurePerUser {
 		d.Kind = widgets.Decimal
 	}
@@ -236,7 +237,7 @@ func (s *state) chartView(c *ui.Context, sp spec, r *api.TrendsResponse) {
 	}
 	if s.compare {
 		if pv, ok := s.prev.Value(); ok && pv.V != nil && s.prev.Phase() != kit.Failed {
-			d = d.WithCompare(widgets.FromTrends(*pv.V, tz))
+			d = d.WithCompare(widgets.FromTrends(formatBreakdown(*pv.V, bd), tz))
 			d.CompareName = "上一周期"
 		}
 	}
@@ -252,7 +253,7 @@ func (s *state) tableView(c *ui.Context, sp spec, r *api.TrendsResponse) {
 	if sp.Measure == api.MeasurePerUser {
 		kind = widgets.Decimal
 	}
-	tb := anakit.TrendTable(*r, s.pc.TZ(), kind)
+	tb := anakit.TrendTable(formatBreakdown(*r, filterbar.ParseProp(sp.Breakdown)), s.pc.TZ(), kind)
 	cols := []ui.TableColumn{{Title: "时间", ID: "time", Width: 150, MinWidth: 110}}
 	for i, name := range tb.Columns {
 		cols = append(cols, ui.TableColumn{Title: name, ID: fmt.Sprint("s", i), Width: 120, MinWidth: 70, Align: ui.End})
@@ -296,4 +297,21 @@ func (s *state) tableView(c *ui.Context, sp spec, r *api.TrendsResponse) {
 		}).Height(h).Label("趋势数据").OnShortcut(ui.Cmd, ui.KeyC, copyRows)
 		ui.Text(c, "点选行（⌘ / ⇧ 多选），⌘C 复制为 CSV").FontSize(11).TextColor(t.TextMuted)
 	}).Label("趋势数据表")
+}
+
+// formatBreakdown formats country breakdown values with flag emojis and
+// Chinese names while keeping "$other" intact for chart folding.
+func formatBreakdown(r api.TrendsResponse, prop api.PropRef) api.TrendsResponse {
+	if prop.Kind != api.PropColumn || prop.Name != api.ColumnCountry || len(r.Series) == 0 {
+		return r
+	}
+	cp := r
+	cp.Series = slices.Clone(r.Series)
+	for i := range cp.Series {
+		b := cp.Series[i].Breakdown
+		if b != "" && b != "$other" {
+			cp.Series[i].Breakdown = kit.CountryBreakdownLabel(b)
+		}
+	}
+	return cp
 }

@@ -3,6 +3,7 @@ package issue
 import (
 	"fmt"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -42,8 +43,12 @@ func (s *State) detailTab(c *ui.Context, ev *api.CrashEvent) {
 					row.Background(t.Text.Alpha(0.05))
 				}
 				row.Children(func() {
+					shown := v
+					if (strings.EqualFold(k, "country") || k == "geo.country_code") && v != "" {
+						shown = kit.CountryLabel(v)
+					}
 					ui.Text(c, k).Width(KeyWidth).FontSize(12).TextColor(t.TextMuted).MaxLines(1)
-					ui.Text(c, v).FontSize(12).Font("monospace").Grow(1).Shrink(1).MaxLines(1)
+					ui.Text(c, shown).FontSize(12).Font("monospace").Grow(1).Shrink(1).MaxLines(1)
 				}).Label("复制 tag " + k).Tooltip(k + "=" + v)
 				if row.Clicked() {
 					s.pc.Copy(v)

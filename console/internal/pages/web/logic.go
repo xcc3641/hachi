@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/xcc3641/hachi/console/internal/kit"
 	"github.com/xcc3641/hachi/console/internal/widgets"
 	"github.com/xcc3641/hachi/pkg/api"
 )
@@ -109,30 +110,10 @@ func SplitCharts(pageviews, visitors []int64) bool {
 	return a > 10*b || b > 10*a
 }
 
-// countryNames are the common countries in Chinese; others show their
-// code.
-var countryNames = map[string]string{
-	"JP": "日本", "CN": "中国", "TW": "台湾", "HK": "香港", "MO": "澳门", "KR": "韩国",
-	"US": "美国", "CA": "加拿大", "MX": "墨西哥", "BR": "巴西", "AR": "阿根廷",
-	"GB": "英国", "DE": "德国", "FR": "法国", "IT": "意大利", "ES": "西班牙", "PT": "葡萄牙",
-	"NL": "荷兰", "BE": "比利时", "CH": "瑞士", "AT": "奥地利", "SE": "瑞典", "NO": "挪威",
-	"DK": "丹麦", "FI": "芬兰", "PL": "波兰", "IE": "爱尔兰", "RU": "俄罗斯", "UA": "乌克兰",
-	"TR": "土耳其", "IN": "印度", "ID": "印度尼西亚", "TH": "泰国", "VN": "越南",
-	"MY": "马来西亚", "SG": "新加坡", "PH": "菲律宾", "AU": "澳大利亚", "NZ": "新西兰",
-	"AE": "阿联酋", "SA": "沙特阿拉伯", "IL": "以色列", "EG": "埃及", "ZA": "南非",
-}
-
 // CountryName is a country code in words: 日本 for JP, the code itself
 // for one not listed, 未知 for none.
 func CountryName(code string) string {
-	c := strings.ToUpper(strings.TrimSpace(code))
-	if c == "" {
-		return "未知"
-	}
-	if n, ok := countryNames[c]; ok {
-		return n
-	}
-	return c
+	return kit.CountryName(code)
 }
 
 var deviceNames = map[string]string{"desktop": "桌面", "laptop": "笔记本", "tablet": "平板", "mobile": "手机"}
@@ -143,13 +124,7 @@ func Label(kind api.WebRanking, value string) string {
 	case kind == api.WebReferrers && value == "":
 		return "直接访问"
 	case kind == api.WebCountries:
-		if value == "" {
-			return "未知"
-		}
-		if n := CountryName(value); n != strings.ToUpper(value) {
-			return strings.ToUpper(value) + " " + n
-		}
-		return strings.ToUpper(value)
+		return kit.CountryLabel(value)
 	case value == "":
 		return "未知"
 	case kind == api.WebDevices:

@@ -293,9 +293,14 @@ func (s *state) breakdowns(c *ui.Context, r *api.FunnelResponse) {
 			}
 			cell(c, "总转化", 80, t.TextMuted, true)
 		})
+		isCountry := filterbar.ParseProp(s.breakdown) == api.PropRef{Kind: api.PropColumn, Name: api.ColumnCountry}
 		for i, g := range widgets.FromFunnel(*r).Groups {
+			name := g.Name
+			if isCountry {
+				name = kit.CountryBreakdownLabel(name)
+			}
 			ui.Row(c.Key(i)).Gap(12).Padding(4, 6).Children(func() {
-				cell(c, g.Name, 0, t.Text, false)
+				cell(c, name, 0, t.Text, false)
 				for k := range n {
 					v := "—"
 					if k < len(g.Steps) {
