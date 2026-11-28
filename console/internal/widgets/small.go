@@ -225,34 +225,31 @@ func StatCard(c *ui.Context, d StatData) ui.Element {
 
 		// Comparison pill + sparkline row.
 		ui.Row(c).Gap(8).AlignItems(ui.Center).MinHeight(26).Children(func() {
-			ui.Column(c).Gap(3).Grow(1).MinWidth(0).Children(func() {
-				if deltaText != "" {
-					col := pal.Muted
-					good := deltaSign > 0
-					if d.LowerIsBetter {
-						good = deltaSign < 0
-					}
-					if deltaSign != 0 {
-						col = pal.Down
-						if good {
-							col = pal.Up
-						}
-					}
-					ui.Row(c).Children(func() {
-						ui.Text(c, deltaText).NoWrap().FontSize(11).FontWeight(600).FontFeatures("tnum").
-							Padding(2, 6).Radius(6).TextColor(col).Background(col.Alpha(0.11)).Tooltip(deltaTip)
-					})
-				} else if d.EmptyDelta != "" {
-					ui.Text(c, d.EmptyDelta).SingleLine().FontSize(11).TextColor(pal.Muted)
+			if deltaText != "" {
+				col := pal.Muted
+				good := deltaSign > 0
+				if d.LowerIsBetter {
+					good = deltaSign < 0
 				}
-				if d.Note != "" {
-					ui.Text(c, d.Note).SingleLine().FontSize(11).FontFeatures("tnum").TextColor(pal.Muted)
+				if deltaSign != 0 {
+					col = pal.Down
+					if good {
+						col = pal.Up
+					}
 				}
-			})
+				ui.Text(c, deltaText).NoWrap().FontSize(11).FontWeight(600).FontFeatures("tnum").
+					Padding(2, 6).Radius(6).TextColor(col).Background(col.Alpha(0.11)).Tooltip(deltaTip)
+			} else if d.EmptyDelta != "" {
+				ui.Text(c, d.EmptyDelta).SingleLine().FontSize(11).TextColor(pal.Muted)
+			}
+			ui.Spacer(c)
 			if len(d.Spark) > 0 {
-				Sparkline(c, d.Spark, accent, 68, 26)
+				Sparkline(c, d.Spark, accent, 64, 26)
 			}
 		})
+		if d.Note != "" {
+			ui.Text(c, d.Note).SingleLine().FontSize(11).FontFeatures("tnum").TextColor(pal.Muted)
+		}
 	})
 }
 

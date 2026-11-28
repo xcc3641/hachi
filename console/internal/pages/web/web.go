@@ -183,7 +183,13 @@ func (s *state) onboarding(c *ui.Context) {
 
 func (s *state) stats(c *ui.Context, r *api.WebResponse) {
 	pal := widgets.PaletteFor(c.Theme())
-	sparks := [][]float64{Floats(r.Pageviews), Floats(r.Visitors)}
+	sparks := [][]float64{
+		Floats(r.Pageviews),
+		Floats(r.Visitors),
+		Floats(r.Visits),
+		r.BounceRate,
+		Floats(r.AvgVisitMs),
+	}
 	meta := []struct {
 		ic  *ui.SVG
 		col ui.Color

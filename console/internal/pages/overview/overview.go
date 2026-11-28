@@ -358,8 +358,8 @@ func skeleton(c *ui.Context) {
 func (s *state) crashFree(c *ui.Context) {
 	t := c.Theme()
 	v, ok := s.crash.Value()
-	if !ok || len(v.Rows) == 0 {
-		statShell(c, "无崩溃用户率 · 最新版本", kit.IconShieldCheck, t.Success, func() {
+	if !ok || (v.Current == nil && len(v.Rows) == 0) || (v.Current != nil && v.Current.Users == 0 && len(v.Rows) == 0) {
+		statShell(c, "无崩溃用户率", kit.IconShieldCheck, t.Success, func() {
 			switch {
 			case !ok && s.crash.Err() != nil && !s.crash.Loading():
 				ui.Text(c, "没查到").FontSize(13).TextColor(t.Danger).Tooltip(s.crash.Err().Error())
@@ -372,15 +372,39 @@ func (s *state) crashFree(c *ui.Context) {
 		})
 		return
 	}
+	if v.Current != nil {
+		rate := math.NaN()
+		if v.Current.CrashFreeRate != nil {
+			rate = *v.Current.CrashFreeRate
+		}
+		prev := math.NaN()
+		if v.Previous != nil && v.Previous.CrashFreeRate != nil {
+			prev = *v.Previous.CrashFreeRate
+		}
+		col := crashFreeColor(t, rate)
+		spark := crashFreeSpark(v.Rates)
+		d := widgets.StatData{
+			Title:      "无崩溃用户率",
+			Icon:       kit.IconShieldCheck,
+			Color:      col,
+			Value:      rate,
+			Kind:       widgets.Percent,
+			Prev:       prev,
+			EmptyDelta: "上期无数据",
+			Spark:      spark,
+			Note:       fmt.Sprintf("%s 人 · %s 人崩溃", widgets.FormatInt(float64(v.Current.Users)), widgets.FormatInt(float64(v.Current.CrashedUsers))),
+		}
+		if len(spark) == 0 && math.IsNaN(prev) {
+			r := rate
+			d.Meter, d.MeterColor = &r, col
+		}
+		widgets.StatCard(c, d)
+		return
+	}
+	// Fallback for older servers that return only per-version Rows.
 	d := widgets.FromCrashFree(api.CrashFreeResponse{Rows: v.Rows[:1]})
 	r := d.Rows[0]
-	col := t.Success
-	switch {
-	case !math.IsNaN(r.Rate) && r.Rate < 0.99:
-		col = t.Danger
-	case !math.IsNaN(r.Rate) && r.Rate < 0.995:
-		col = t.Warning
-	}
+	col := crashFreeColor(t, r.Rate)
 	rate := r.Rate
 	widgets.StatCard(c, widgets.StatData{
 		Title:      "无崩溃率 · " + r.Version,
@@ -392,6 +416,39 @@ func (s *state) crashFree(c *ui.Context) {
 		MeterColor: col,
 		Note:       fmt.Sprintf("%s 人 · %s 人崩溃", widgets.FormatInt(float64(r.Users)), widgets.FormatInt(float64(r.Crashed))),
 	})
+}
+
+func crashFreeColor(t *ui.Theme, rate float64) ui.Color {
+	switch {
+	case !math.IsNaN(rate) && rate < 0.99:
+		return t.Danger
+	case !math.IsNaN(rate) && rate < 0.995:
+		return t.Warning
+	}
+	return t.Success
+}
+
+// crashFreeSpark converts nullable bucket rates into sparkline points
+// (nil becomes NaN so gaps break cleanly); returns nil when no bucket
+// has data.
+func crashFreeSpark(rates []*float64) []float64 {
+	if len(rates) == 0 {
+		return nil
+	}
+	out := make([]float64, len(rates))
+	anyVal := false
+	for i, r := range rates {
+		if r == nil {
+			out[i] = math.NaN()
+		} else {
+			out[i] = *r
+			anyVal = true
+		}
+	}
+	if !anyVal {
+		return nil
+	}
+	return out
 }
 
 // countIssues counts the issues whose at falls in [from, to) and in the
