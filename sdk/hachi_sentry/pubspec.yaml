@@ -1,6 +1,6 @@
 name: hachi_sentry
-description: Bridges hachi_flutter identity and sessions into sentry_flutter events.
-version: 0.1.0
+description: Puts the hachi user and session ids on sentry_flutter events. No dependency on hachi_flutter.
+version: 0.2.0
 publish_to: none
 
 environment:
@@ -10,8 +10,6 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
-  hachi_flutter:
-    path: ../hachi_flutter
   sentry_flutter: ">=9.8.0 <11.0.0"
 
 dev_dependencies:

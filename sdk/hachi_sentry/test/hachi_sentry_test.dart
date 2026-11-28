@@ -1,43 +1,29 @@
-import 'dart:io';
-
-import 'package:hachi_flutter/hachi_core.dart';
 import 'package:hachi_sentry/hachi_sentry.dart';
 import 'package:sentry_flutter/sentry_flutter.dart';
 import 'package:test/test.dart';
 
 void main() {
-  late Directory dir;
-  late HachiCore core;
-
-  setUp(() async {
-    dir = await Directory.systemTemp.createTemp('hachi_sentry_test_');
-    core = HachiCore();
-    await core.init(HachiOptions(
-      endpoint: 'http://127.0.0.1:1',
-      apiKey: 'hk_pub_0123456789abcdef0123456789abcdef',
-      storageDirectory: dir.path,
-    ));
-  });
-  tearDown(() async {
-    await core.close();
-    await dir.delete(recursive: true);
+  var userId = '';
+  var sessionId = '';
+  setUp(() {
+    userId = 'anon-1';
+    sessionId = 'session-1';
   });
 
   HachiSentryEventProcessor processor() => HachiSentryEventProcessor(
-      distinctId: () => core.distinctId, sessionId: () => core.sessionId);
+      userId: () => userId, sessionId: () => sessionId);
 
   group('HachiSentryEventProcessor', () {
-    test('adds user.id and the session tag, following identify', () {
+    test('adds user.id and the session tag, following the getters', () {
       final p = processor();
       var e = p.apply(SentryEvent(), Hint())!;
-      expect(e.user!.id, core.distinctId);
-      expect(core.distinctId, core.anonymousId);
-      expect(e.tags![hachiSessionTag], core.sessionId);
+      expect(e.user!.id, 'anon-1');
+      expect(e.tags![hachiSessionTag], 'session-1');
 
-      core.identify('install-1');
+      userId = 'install-1';
       e = p.apply(SentryEvent(tags: {'other': 'x'}), Hint())!;
       expect(e.user!.id, 'install-1');
-      expect(e.tags, {'other': 'x', hachiSessionTag: core.sessionId});
+      expect(e.tags, {'other': 'x', hachiSessionTag: 'session-1'});
     });
 
     test('keeps a user.id the app set, fills an empty one', () {
@@ -48,7 +34,7 @@ void main() {
       expect(own.user!.username, 'u');
       final noId =
           p.apply(SentryEvent(user: SentryUser(email: 'a@b.c')), Hint())!;
-      expect(noId.user!.id, core.distinctId);
+      expect(noId.user!.id, 'anon-1');
       expect(noId.user!.email, 'a@b.c');
     });
 
@@ -58,40 +44,42 @@ void main() {
       expect(e.tags![hachiSessionTag], 'set');
     });
 
-    test('before Hachi.init (empty ids) the event is untouched', () {
-      final e = HachiSentryEventProcessor().apply(SentryEvent(), Hint())!;
+    test('empty ids (before Hachi.init) leave the event untouched', () {
+      userId = sessionId = '';
+      final e = processor().apply(SentryEvent(), Hint())!;
       expect(e.user, isNull);
       expect(e.tags, isNull);
     });
   });
 
-  group('applyHachiIdentity', () {
+  group('applyHachiIds', () {
     test('sets user.id and the tag on a scope, keeping other user fields',
         () async {
       final scope = Scope(SentryOptions());
       await scope.setUser(SentryUser(email: 'a@b.c'));
-      await applyHachiIdentity(scope, core.identity);
-      expect(scope.user!.id, core.distinctId);
+      await applyHachiIds(scope, 'anon-1', 'session-1');
+      expect(scope.user!.id, 'anon-1');
       expect(scope.user!.email, 'a@b.c');
-      expect(scope.tags[hachiSessionTag], core.sessionId);
-      core.reset();
-      await applyHachiIdentity(scope, core.identity);
-      expect(scope.user!.id, core.anonymousId);
-      expect(scope.tags[hachiSessionTag], core.sessionId);
+      expect(scope.tags[hachiSessionTag], 'session-1');
+      await applyHachiIds(scope, 'anon-2', 'session-2');
+      expect(scope.user!.id, 'anon-2');
+      expect(scope.tags[hachiSessionTag], 'session-2');
+    });
+
+    test('an empty user id changes nothing', () async {
+      final scope = Scope(SentryOptions());
+      await applyHachiIds(scope, '', 'session-1');
+      expect(scope.user, isNull);
+      expect(scope.tags, isEmpty);
     });
   });
 
   test('trackBreadcrumb', () {
-    final b = trackBreadcrumb(const HachiTrackedEvent(
-      name: 'export_done',
-      properties: {'duration_ms': 1200},
-      timestampMs: 1795748400000,
-      distinctId: 'd',
-      sessionId: 's',
-    ));
+    final b = trackBreadcrumb('export_done', {'duration_ms': 1200}, 1795748400000);
     expect(b.category, 'hachi.track');
     expect(b.message, 'export_done');
     expect(b.data, {'duration_ms': 1200});
     expect(b.timestamp.millisecondsSinceEpoch, 1795748400000);
+    expect(trackBreadcrumb('a', const {}, 0).data, isNull);
   });
 }
