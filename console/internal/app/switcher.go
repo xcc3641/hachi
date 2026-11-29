@@ -35,7 +35,7 @@ func (a *App) serverSwitcher(c *ui.Context) {
 			kit.Dot(c, dot)
 			ui.Text(c, it.Name).FontSize(13).FontWeight(500).SingleLine().MaxWidth(140)
 			kit.EnvBadgeFor(c, it.Name, it.Env)
-			ui.Icon(c, kit.IconChevron).Size(12, 12)
+			ui.Icon(c, kit.IconChevron).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted)
 		})
 	})
 	if btn.Clicked() {
@@ -64,7 +64,7 @@ func (a *App) serverSwitcher(c *ui.Context) {
 						ui.Text(c, srv.Host()+" · "+label).FontSize(11).Font("monospace").TextColor(t.TextMuted).SingleLine()
 					})
 					if s == a.cur {
-						ui.Icon(c, kit.IconCheck).Size(14, 14).TextColor(t.Accent)
+						ui.Icon(c, kit.IconCheck).Size(kit.IconSM, kit.IconSM).TextColor(t.Accent)
 					}
 				})
 			}

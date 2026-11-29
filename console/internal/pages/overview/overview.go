@@ -165,19 +165,21 @@ func (s *state) view(c *ui.Context) {
 				s.eventsChart(c)
 			})
 
-			if pc.Source() == api.SourceWeb && p.Settings.GeoEnabled {
+			if p.Settings.GeoEnabled {
 				ui.Row(c).Gap(16).AlignItems(ui.Stretch).Children(func() {
 					s.topEvents(c)
-					s.countryDistribution(c).Grow(1).Basis(0)
+					s.countryDistribution(c).Grow(1).Basis(0).MinWidth(0)
 				})
-			} else {
+				if pc.Source() != api.SourceWeb {
+					s.recentIssuesFull(c)
+				}
+			} else if pc.Source() != api.SourceWeb {
 				ui.Row(c).Gap(16).AlignItems(ui.Stretch).Children(func() {
 					s.topEvents(c)
 					s.recentIssues(c)
 				})
-				if p.Settings.GeoEnabled {
-					s.countryDistribution(c)
-				}
+			} else {
+				s.topEvents(c)
 			}
 		}
 		s.systemFooter(c)
@@ -193,9 +195,10 @@ func (s *state) stats(c *ui.Context) {
 	from, to := s.pc.Range().Bounds(time.Now(), tz)
 	ui.Row(c).Gap(12).AlignItems(ui.Stretch).Wrap().Children(func() {
 		s.usersStats(c)
-		statBlock(c.Key("events"), "事件量", &s.events, func(v trend) widgets.StatData {
+		statBlock(c.Key("events"), "事件量", kit.IconZap, &s.events, func(v trend) widgets.StatData {
 			return widgets.StatData{
 				Title:      "事件量",
+				Icon:       kit.IconZap,
 				Color:      pal.Muted,
 				Value:      sumAll(sum(v.V)),
 				Prev:       prevTotal(&s.eventsPrev),
@@ -203,8 +206,8 @@ func (s *state) stats(c *ui.Context) {
 				Spark:      sum(v.V),
 			}
 		})
-		issueBlock := func(key, title string, alertCol ui.Color, at func(api.Issue) int64) {
-			statBlock(c.Key(key), title, &s.issues, func(v *api.IssueListResponse) widgets.StatData {
+		issueBlock := func(key, title string, ic *ui.SVG, alertCol ui.Color, at func(api.Issue) int64) {
+			statBlock(c.Key(key), title, ic, &s.issues, func(v *api.IssueListResponse) widgets.StatData {
 				cur, prev, times := countIssues(v.Issues, at, from.UnixMilli(), to.UnixMilli())
 				var buckets []int64
 				if u, ok := s.users.Value(); ok && u.V != nil {
@@ -216,6 +219,7 @@ func (s *state) stats(c *ui.Context) {
 				}
 				return widgets.StatData{
 					Title:         title,
+					Icon:          ic,
 					Color:         col,
 					Value:         float64(cur),
 					Prev:          float64(prev),
@@ -226,8 +230,8 @@ func (s *state) stats(c *ui.Context) {
 			})
 		}
 		if s.pc.Source() != api.SourceWeb {
-			issueBlock("new", "新 issue", t.Warning, func(i api.Issue) int64 { return i.FirstSeenMs })
-			issueBlock("regressed", "回归", t.Danger, func(i api.Issue) int64 { return i.RegressedAtMs })
+			issueBlock("new", "新 issue", kit.IconBug, t.Warning, func(i api.Issue) int64 { return i.FirstSeenMs })
+			issueBlock("regressed", "回归", kit.IconRotateCcw, t.Danger, func(i api.Issue) int64 { return i.RegressedAtMs })
 			s.crashFree(c.Key("crash"))
 		}
 	})
@@ -237,13 +241,14 @@ func (s *state) stats(c *ui.Context) {
 func (s *state) usersStats(c *ui.Context) {
 	pal := widgets.PaletteFor(c.Theme())
 	if s.pc.Source() != nav.SourceAll {
-		col := pal.Color(0)
+		ic, col := kit.IconMetricUsers, pal.Color(0)
 		if s.pc.Source() == api.SourceWeb {
-			col = pal.Color(1)
+			ic, col = kit.IconGlobe, pal.Color(1)
 		}
-		statBlock(c.Key("users"), "活跃用户", &s.users, func(v trend) widgets.StatData {
+		statBlock(c.Key("users"), "活跃用户", ic, &s.users, func(v trend) widgets.StatData {
 			d := widgets.StatData{
 				Title:      "活跃用户",
+				Icon:       ic,
 				Color:      col,
 				Value:      total(v.V),
 				Prev:       prevTotal(&s.usersPrev),
@@ -259,7 +264,7 @@ func (s *state) usersStats(c *ui.Context) {
 	}
 	v, ok := s.users.Value()
 	if !ok || v.V == nil {
-		statBlock(c.Key("users"), "活跃用户", &s.users, func(trend) widgets.StatData { return widgets.StatData{} })
+		statBlock(c.Key("users"), "活跃用户", kit.IconMetricUsers, &s.users, func(trend) widgets.StatData { return widgets.StatData{} })
 		return
 	}
 	prev, _ := s.usersPrev.Value()
@@ -269,7 +274,7 @@ func (s *state) usersStats(c *ui.Context) {
 			col = pal.Color(1)
 		}
 		title := nav.SourceLabel(src) + " 活跃"
-		d := widgets.StatData{Title: title, Color: col, Prev: math.NaN(), EmptyDelta: "上期无数据"}
+		d := widgets.StatData{Title: title, Icon: kit.SourceIcon(src), Color: col, Prev: math.NaN(), EmptyDelta: "上期无数据"}
 		if ser := bySource(v.V, src); ser != nil {
 			d.Value, d.Spark = ser.Total, ser.Values
 			if v.V.Interval == api.IntervalDay && len(d.Spark) > 0 {
@@ -298,12 +303,12 @@ func bySource(r *api.TrendsResponse, src api.Source) *api.TrendSeries {
 
 // statBlock is a stat card once its request answered; until then, or
 // when it failed, a card of the same size saying so.
-func statBlock[T any](c *ui.Context, title string, r *kit.Resource[T], data func(T) widgets.StatData) {
+func statBlock[T any](c *ui.Context, title string, ic *ui.SVG, r *kit.Resource[T], data func(T) widgets.StatData) {
 	if v, ok := r.Value(); ok {
 		widgets.StatCard(c, data(v))
 		return
 	}
-	statShell(c, title, func() {
+	statShell(c, title, ic, func() {
 		if r.Err() != nil && !r.Loading() {
 			ui.Text(c, "没查到").FontSize(13).TextColor(c.Theme().Danger).Tooltip(r.Err().Error())
 			return
@@ -312,11 +317,16 @@ func statBlock[T any](c *ui.Context, title string, r *kit.Resource[T], data func
 	})
 }
 
-func statShell(c *ui.Context, title string, fn func()) ui.Element {
+func statShell(c *ui.Context, title string, ic *ui.SVG, fn func()) ui.Element {
 	pal := widgets.PaletteFor(c.Theme())
 	return ui.Column(c).Gap(6).Padding(14, 16).Radius(style.RadiusCard).MinWidth(176).Grow(1).Basis(0).
 		Background(pal.Plot).Border(1, pal.Hairline).Children(func() {
-		ui.Text(c, title).SingleLine().FontSize(12).FontWeight(500).TextColor(pal.Muted)
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			if ic != nil {
+				ui.Icon(c, ic).Size(kit.IconSM, kit.IconSM).TextColor(pal.Muted).Shrink(0)
+			}
+			ui.Text(c, title).SingleLine().FontSize(12).FontWeight(500).TextColor(pal.Muted).Grow(1).MinWidth(0)
+		})
 		fn()
 	})
 }
@@ -334,7 +344,7 @@ func (s *state) crashFree(c *ui.Context) {
 	t := c.Theme()
 	v, ok := s.crash.Value()
 	if !ok || (v.Current == nil && len(v.Rows) == 0) || (v.Current != nil && v.Current.Users == 0 && len(v.Rows) == 0) {
-		statShell(c, "无崩溃率", func() {
+		statShell(c, "无崩溃率", kit.IconShieldCheck, func() {
 			switch {
 			case !ok && s.crash.Err() != nil && !s.crash.Loading():
 				ui.Text(c, "没查到").FontSize(13).TextColor(t.Danger).Tooltip(s.crash.Err().Error())
@@ -360,6 +370,7 @@ func (s *state) crashFree(c *ui.Context) {
 		spark := crashFreeSpark(v.Rates)
 		d := widgets.StatData{
 			Title:      "无崩溃率",
+			Icon:       kit.IconShieldCheck,
 			Color:      col,
 			Value:      rate,
 			Kind:       widgets.Percent,
@@ -382,6 +393,7 @@ func (s *state) crashFree(c *ui.Context) {
 	rate := r.Rate
 	widgets.StatCard(c, widgets.StatData{
 		Title:      "无崩溃率 · " + r.Version,
+		Icon:       kit.IconShieldCheck,
 		Color:      col,
 		ValueText:  widgets.Percent.Full(r.Rate),
 		Prev:       math.NaN(),
@@ -591,40 +603,46 @@ type recent struct {
 }
 
 func (s *state) recentIssues(c *ui.Context) {
+	half(c, "最近的新 issue 和回归", func() { s.recentIssuesBody(c) })
+}
+
+func (s *state) recentIssuesFull(c *ui.Context) {
+	kit.Card(c, func() { s.recentIssuesBody(c) }).Label("最近的新 issue 和回归")
+}
+
+func (s *state) recentIssuesBody(c *ui.Context) {
 	tz := s.pc.TZ()
 	from, _ := s.pc.Range().Ms(time.Now(), tz)
-	half(c, "最近的新 issue 和回归", func() {
-		kit.CardHeader(c, kit.IconBug, "最近的新 issue / 回归", nil)
-		s.issues.View(c, func(v *api.IssueListResponse) {
-			var list []recent
-			for _, i := range v.Issues {
-				if i.RegressedAtMs >= from {
-					list = append(list, recent{i, true, i.RegressedAtMs})
-				} else if i.FirstSeenMs >= from {
-					list = append(list, recent{i, false, i.FirstSeenMs})
-				}
+	kit.CardHeader(c, kit.IconBug, "最近的新 issue / 回归", nil)
+	s.issues.View(c, func(v *api.IssueListResponse) {
+		var list []recent
+		for _, i := range v.Issues {
+			if i.RegressedAtMs >= from {
+				list = append(list, recent{i, true, i.RegressedAtMs})
+			} else if i.FirstSeenMs >= from {
+				list = append(list, recent{i, false, i.FirstSeenMs})
 			}
-			slices.SortStableFunc(list, func(a, b recent) int { return cmp.Compare(b.when, a.when) })
-			if len(list) == 0 {
-				kit.CompactEmptyState(c, kit.IconCircleCheck, "这段时间没有新 issue，也没有回归")
-				return
-			}
-			for i, r := range list[:min(5, len(list))] {
-				s.issueRow(c.Key(i), r)
-			}
-		})
+		}
+		slices.SortStableFunc(list, func(a, b recent) int { return cmp.Compare(b.when, a.when) })
+		if len(list) == 0 {
+			kit.CompactEmptyState(c, kit.IconCircleCheck, "这段时间没有新 issue，也没有回归")
+			return
+		}
+		for i, r := range list[:min(5, len(list))] {
+			s.issueRow(c.Key(i), r)
+		}
 	})
 }
 
 func (s *state) issueRow(c *ui.Context, r recent) {
 	t := c.Theme()
 	row := ui.Row(c).Gap(10).Padding(6, 6).Radius(8).AlignItems(ui.Center).Cursor(ui.CursorPointer).Children(func() {
-		tag, col := "新", t.Warning
+		tag, ic, col := "新", kit.IconBug, t.Warning
 		if r.regressed {
-			tag, col = "回归", t.Danger
+			tag, ic, col = "回归", kit.IconRotateCcw, t.Danger
 		}
-		ui.Row(c).Width(46).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
-			kit.Dot(c, col)
+		ui.Row(c).Width(56).Gap(5).AlignItems(ui.Center).Shrink(0).Children(func() {
+			ui.Icon(c, ic).Size(kit.IconSM, kit.IconSM).TextColor(col).Shrink(0)
 			ui.Text(c, tag).FontSize(11.5).FontWeight(600).TextColor(col).NoWrap()
 		})
 		ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
@@ -704,7 +722,11 @@ func (s *state) systemFooter(c *ui.Context) {
 	style.Card(t, ui.Column(c).Gap(8).Padding(12, style.S5)).Label("运行状态").Children(func() {
 		if showIngest {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-				kit.Dot(c, worst)
+				stIcon := kit.IconCircleCheck
+				if worst != t.Success {
+					stIcon = kit.IconIssues
+				}
+				ui.Icon(c, stIcon).Size(kit.IconSM, kit.IconSM).TextColor(worst).Shrink(0)
 				ui.Text(c, "摄入健康").FontSize(12).FontWeight(600).NoWrap()
 				ui.Text(c, strings.Join(ingParts, " · ")).FontSize(12).FontFeatures(style.Tnum).TextColor(t.TextMuted).Grow(1).MinWidth(0)
 				ui.Text(c, fmt.Sprintf("近 24 小时接收 %s 条", widgets.FormatInt(float64(ing.BatchAccepted)))).FontSize(12).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap()

@@ -53,7 +53,7 @@ is listed in NOTICE.
 
 | Asset | Source | License |
 |---|---|---|
-| Dashboard & metric SVG icons | [Lucide](https://lucide.dev) v1.83.0 (`lucide-icons/lucide`) | ISC |
+| Console SVG icon set (navigation, toolbar, dashboards, metrics, status) | [Lucide](https://lucide.dev) v1.83.0 (`lucide-icons/lucide`) | ISC |
 
 Regenerate the Go list after changing `go.mod` (license read from each
 module's LICENSE file in the module cache).

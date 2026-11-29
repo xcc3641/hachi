@@ -122,7 +122,10 @@ func (s *state) view(c *ui.Context) {
 				if worstAll == Bad {
 					col = t.Danger
 				}
-				ui.Text(c, fmt.Sprintf("%d 个需关注", alertProjects)).FontSize(style.SizeTiny).FontWeight(600).TextColor(col).NoWrap()
+				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+					ui.Icon(c, kit.IconIssues).Size(kit.IconSM, kit.IconSM).TextColor(col).Shrink(0)
+					ui.Text(c, fmt.Sprintf("%d 个需关注", alertProjects)).FontSize(style.SizeTiny).FontWeight(600).TextColor(col).NoWrap()
+				})
 				ui.Text(c, "·").FontSize(style.SizeTiny).TextColor(t.TextMuted)
 			}
 			ui.Text(c, "今日按 "+pc.TZ().String()+" 计").FontSize(style.SizeTiny).TextColor(t.TextMuted).NoWrap()
@@ -343,7 +346,8 @@ func sourceBlock(c *ui.Context, st SourceStat, compact bool) {
 		numSize = 24
 	}
 	ui.Column(c).Gap(6).Grow(1).Basis(0).MinWidth(0).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Baseline).Children(func() {
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Icon(c, kit.SourceIcon(st.Source)).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted).Shrink(0)
 			ui.Text(c, title).FontSize(style.SizeSmall).FontWeight(500).TextColor(t.TextMuted).SingleLine().Grow(1).MinWidth(0)
 			if ch, ok := Change(st); ok {
 				dc := t.TextMuted
@@ -447,8 +451,8 @@ func extraAlerts(alerts []Alert, hasCrash bool) []Alert {
 func alertList(c *ui.Context, alerts []Alert) {
 	t := c.Theme()
 	if len(alerts) == 0 {
-		ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
-			kit.Dot(c, t.Success)
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Icon(c, kit.IconCircleCheck).Size(kit.IconSM, kit.IconSM).TextColor(t.Success).Shrink(0)
 			ui.Text(c, "一切正常").FontSize(style.SizeSmall).TextColor(t.TextMuted)
 		})
 		return
@@ -459,8 +463,8 @@ func alertList(c *ui.Context, alerts []Alert) {
 			if a.Level == Bad {
 				col = t.Danger
 			}
-			ui.Row(c.Key(i)).Gap(7).AlignItems(ui.Center).Children(func() {
-				kit.Dot(c, col)
+			ui.Row(c.Key(i)).Gap(6).AlignItems(ui.Center).Children(func() {
+				ui.Icon(c, kit.IconIssues).Size(kit.IconSM, kit.IconSM).TextColor(col).Shrink(0)
 				ui.Text(c, a.Text).FontSize(style.SizeSmall).TextColor(t.Text).Grow(1).MinWidth(0)
 			}).Role(ui.RoleAlert)
 		}
@@ -475,7 +479,7 @@ func (s *state) guide(c *ui.Context) {
 	ui.Column(c).Grow(1).AlignItems(ui.Center).Padding(style.S8, 0).Children(func() {
 		style.Card(t, ui.Column(c).Width(520).Padding(style.S6).Gap(style.S4)).Children(func() {
 			ui.Column(c).Gap(style.S2).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, kit.IconStarOn).Size(22, 22).TextColor(style.Brand)
+				ui.Icon(c, kit.IconStarOn).Size(kit.IconXL, kit.IconXL).TextColor(style.Brand)
 				ui.Text(c, "还没有特别关注的项目").FontSize(16).FontWeight(650)
 				ui.Text(c, "点项目旁的 ☆，它就会在这里占一张卡：活跃、崩溃和异常提醒一眼看完。侧栏的项目切换器、设置 → 项目和每个项目页的标题旁都能点。").
 					FontSize(style.SizeSmall).TextColor(t.TextMuted).TextAlign(ui.Center)

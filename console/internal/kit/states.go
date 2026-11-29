@@ -43,12 +43,12 @@ func Splash(c *ui.Context, text string) ui.Element {
 	})
 }
 
-// EmptyState is a request that came back empty: a quiet icon over the
-// sentence, centered where the content would be.
+// EmptyState is a request that came back empty: a crisp line icon over
+// one centered sentence, where the content would be.
 func EmptyState(c *ui.Context, text string) ui.Element {
 	t := c.Theme()
-	return ui.Column(c).Grow(1).Center().Gap(style.S2).Padding(style.S8, style.S4).Children(func() {
-		ui.Icon(c, IconInbox).Size(20, 20).TextColor(t.TextMuted.Alpha(0.7))
+	return ui.Column(c).Grow(1).Center().Gap(style.S3).Padding(style.S8, style.S4).Children(func() {
+		ui.Icon(c, IconInbox).Size(IconXL, IconXL).TextColor(t.TextMuted.Alpha(0.65))
 		ui.Text(c, text).FontSize(style.SizeBody).TextColor(t.TextMuted).TextAlign(ui.Center)
 	})
 }
@@ -58,7 +58,7 @@ func EmptyState(c *ui.Context, text string) ui.Element {
 func ErrorState(c *ui.Context, err error, retry func()) ui.Element {
 	t := c.Theme()
 	return ui.Column(c).Grow(1).Center().Gap(style.S2).Padding(style.S8, style.S4).Children(func() {
-		ui.Icon(c, IconAlert).Size(20, 20).TextColor(t.Danger)
+		ui.Icon(c, IconAlert).Size(IconXL, IconXL).TextColor(t.Danger)
 		ui.Text(c, conn.Message(err)).TextColor(t.Text).FontWeight(600).Role(ui.RoleAlert)
 		if d := conn.Detail(err); d != "" {
 			ui.Text(c, d).FontSize(11).TextColor(t.TextMuted).Font("monospace").Selectable()
@@ -117,10 +117,14 @@ func SectionHeader(c *ui.Context, _ *ui.SVG, title string, right func()) ui.Elem
 	})
 }
 
-// CardHeader is a card's title row with an optional right-side slot
-// (actions, tabs, query time).
-func CardHeader(c *ui.Context, _ *ui.SVG, title string, right func()) ui.Element {
-	return ui.Row(c).Gap(style.S2).AlignItems(ui.Center).Children(func() {
+// CardHeader is a card's title row with an optional 16px muted leading
+// icon and an optional right-side slot (actions, tabs, query time).
+func CardHeader(c *ui.Context, ic *ui.SVG, title string, right func()) ui.Element {
+	t := c.Theme()
+	return ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+		if ic != nil {
+			ui.Icon(c, ic).Size(IconMD, IconMD).TextColor(t.TextMuted).Shrink(0)
+		}
 		ui.Text(c, title).FontSize(style.SizeCard).FontWeight(600).SingleLine().Grow(1).MinWidth(0)
 		if right != nil {
 			right()
@@ -129,14 +133,14 @@ func CardHeader(c *ui.Context, _ *ui.SVG, title string, right func()) ui.Element
 }
 
 // CompactEmptyState is an empty state inside a card (rankings, lists):
-// a quiet icon above one centered line.
+// a crisp 20px line icon above one centered sentence.
 func CompactEmptyState(c *ui.Context, ic *ui.SVG, text string) ui.Element {
 	t := c.Theme()
 	if ic == nil {
 		ic = IconInbox
 	}
 	return ui.Column(c).Grow(1).Center().Gap(style.S2).Padding(style.S6, style.S4).Children(func() {
-		ui.Icon(c, ic).Size(16, 16).TextColor(t.TextMuted.Alpha(0.7))
+		ui.Icon(c, ic).Size(IconLG, IconLG).TextColor(t.TextMuted.Alpha(0.65))
 		ui.Text(c, text).FontSize(style.SizeSmall).TextColor(t.TextMuted).TextAlign(ui.Center)
 	})
 }

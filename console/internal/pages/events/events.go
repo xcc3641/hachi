@@ -84,7 +84,7 @@ var columns = []ui.TableColumn{
 	{Title: "时间", ID: "time", Width: 124, MinWidth: 100},
 	{Title: "事件", ID: "name", Width: 120, MinWidth: 70},
 	{Title: "用户", ID: "user", Width: 100, MinWidth: 70},
-	{Title: "平台", ID: "platform", Width: 72, MinWidth: 44},
+	{Title: "平台", ID: "platform", Width: 94, MinWidth: 64},
 	{Title: "版本", ID: "version", Width: 64, MinWidth: 44},
 	{Title: "属性", ID: "props", MinWidth: 100},
 }
@@ -165,7 +165,12 @@ func (s *state) tableView(c *ui.Context, items []api.Event) {
 				s.pc.Go("/users/" + url.PathEscape(e.DistinctID))
 			}
 		case 3:
-			ui.Text(c, e.Platform).SingleLine()
+			if e.Platform != "" {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					ui.Icon(c, kit.PlatformIcon(e.Platform)).Size(kit.IconSM, kit.IconSM).TextColor(muted).Shrink(0)
+					ui.Text(c, e.Platform).SingleLine()
+				})
+			}
 		case 4:
 			ui.Text(c, e.AppVersion).SingleLine()
 		case 5:

@@ -30,7 +30,7 @@ var Page = nav.Page{
 }
 
 // Tabs of the page.
-var Tabs = []string{"折线", "柱状", "漏斗 · 留存", "小零件", "10 万行表", "堆栈"}
+var Tabs = []string{"折线", "柱状", "漏斗 · 留存", "小零件", "10 万行表", "堆栈", "图标"}
 
 // Sample is one widget in one state: a card of the page, and a
 // screenshot. Hover, when set, is where the shot puts the pointer, as
@@ -154,6 +154,8 @@ func (g *State) view(c *ui.Context, pc nav.PageContext) {
 				g.tableTab(c)
 			case 5:
 				g.stackTab(c, pc)
+			case 6:
+				g.iconsTab(c)
 			default:
 				kit.ScrollPage(c, func() {
 					for _, s := range Samples {
@@ -307,4 +309,44 @@ func groupStarts() []int {
 		}
 	}
 	return out
+}
+
+// iconsTab displays the complete Lucide v1.83.0 icon family and its
+// three primary size tiers (14 / 16 / 20).
+func (g *State) iconsTab(c *ui.Context) {
+	t := c.Theme()
+	kit.ScrollPage(c, func() {
+		kit.Card(c, func() {
+			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, fmt.Sprintf("Lucide v1.83.0 · 统一图标库（%d 个）", len(kit.AllIcons))).FontWeight(650).FontSize(14).Grow(1)
+				ui.Text(c, "24×24 viewBox · stroke-width 1.75 · ISC License").FontSize(12).TextColor(t.TextMuted)
+			})
+			ui.Row(c).Gap(24).Padding(6, 0, 2, 0).AlignItems(ui.Center).Children(func() {
+				for _, tier := range []struct {
+					label string
+					size  float32
+				}{
+					{"SM · 14px（指标 / 状态 / 平台）", kit.IconSM},
+					{"MD · 16px（导航 / 卡片标题 / 工具栏）", kit.IconMD},
+					{"LG · 20px（卡片空状态）", kit.IconLG},
+					{"XL · 24px（整页空状态）", kit.IconXL},
+				} {
+					ui.Row(c.Key(tier.label)).Gap(6).AlignItems(ui.Center).Children(func() {
+						ui.Icon(c, kit.IconShieldCheck).Size(tier.size, tier.size).TextColor(t.TextMuted)
+						ui.Text(c, tier.label).FontSize(11.5).TextColor(t.TextMuted)
+					})
+				}
+			})
+			ui.Box(c).Height(1).Background(style.Hairline(t))
+			ui.Grid(c).Columns(6).Gap(10).Children(func() {
+				for _, ic := range kit.AllIcons {
+					ui.Column(c.Key(ic.Name)).Gap(6).Padding(12, 8).Radius(8).Border(1, style.Hairline(t)).AlignItems(ui.Center).Children(func() {
+						ui.Icon(c, ic.SVG).Size(kit.IconLG, kit.IconLG).TextColor(t.Text)
+						ui.Text(c, ic.Name).FontSize(12).FontWeight(500).SingleLine()
+						ui.Text(c, ic.Lucide).FontSize(10.5).Font("monospace").TextColor(t.TextMuted).SingleLine()
+					})
+				}
+			})
+		})
+	})
 }

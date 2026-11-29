@@ -28,11 +28,12 @@ type session struct {
 	conn   *conn.Conn
 	router *ui.Router
 
-	shell    *instance
-	projects kit.Resource[[]api.Project]
-	icons    kit.ProjectIcons
-	projOpen bool // the sidebar's project switcher is open
-	server   kit.Resource[*api.ServerInfo]
+	shell     *instance
+	projects  kit.Resource[[]api.Project]
+	icons     kit.ProjectIcons
+	projOpen  bool // the sidebar's project switcher is open
+	scopeOpen bool // the top bar's source / variant filter popover is open
+	server    kit.Resource[*api.ServerInfo]
 	project  string
 	sources  map[string]api.Source // chosen in the source switcher, by page ID
 	variants map[string]string     // chosen App variant (D34), by page ID
@@ -219,57 +220,130 @@ func (s *session) variantOf(p *nav.Page) string {
 	return ""
 }
 
-// variantSwitcher is 全部 / 日文版 / 英文版 under App, for a project with
-// more than one App variant.
-func (s *session) variantSwitcher(c *ui.Context, p *nav.Page) {
-	vs := s.projectVariants()
-	if p == nil || len(vs) < 2 || s.sourceOf(p) != api.SourceApp {
-		return
-	}
-	keys := []string{""}
-	labels := []string{"全部"}
-	idx := 0
-	cur := s.variantOf(p)
-	for _, v := range vs {
-		keys = append(keys, v.Key)
-		labels = append(labels, nav.VariantLabel(v))
-		if v.Key == cur {
-			idx = len(keys) - 1
-		}
-	}
-	if ui.Segmented(c, &idx, labels...).Label("App 版本").Changed() {
-		if s.variants == nil {
-			s.variants = map[string]string{}
-		}
-		s.variants[p.ID] = keys[idx]
-	}
-}
-
-// sourceSwitcher is the top bar's 全部 / App / Web for the current page,
-// shown when the project offers it more than one choice.
-func (s *session) sourceSwitcher(c *ui.Context, p *nav.Page) {
+// scopeFilter combines source (全部来源 / App / Web) and App variant
+// (全部版本 / 日文版 / 英文版) into one uncluttered dropdown button in the
+// top bar so the time range picker has room and two "全部" controls
+// never sit side by side.
+func (s *session) scopeFilter(c *ui.Context, p *nav.Page) {
 	if p == nil {
 		return
 	}
 	choices := p.Sources.Choices(s.projectSources())
-	if len(choices) < 2 {
+	hasSrc := len(choices) >= 2
+	curSrc := s.sourceOf(p)
+	vs := s.projectVariants()
+	hasVar := len(vs) >= 2 && curSrc == api.SourceApp
+	if !hasSrc && !hasVar {
 		return
 	}
-	cur := s.sourceOf(p)
-	labels := make([]string, len(choices))
-	idx := 0
-	for i, ch := range choices {
-		labels[i] = nav.SourceLabel(ch)
-		if ch == cur {
-			idx = i
+
+	curVar := s.variantOf(p)
+	varLabel := ""
+	for _, v := range vs {
+		if v.Key == curVar {
+			varLabel = nav.VariantLabel(v)
+			break
 		}
 	}
-	if ui.Segmented(c, &idx, labels...).Label("来源").Changed() {
-		if s.sources == nil {
-			s.sources = map[string]api.Source{}
+
+	var btnIcon *ui.SVG
+	var btnText string
+	switch {
+	case hasSrc:
+		btnIcon = kit.SourceIcon(curSrc)
+		if curSrc == nav.SourceAll {
+			btnText = "全部来源"
+		} else {
+			btnText = nav.SourceLabel(curSrc)
+			if hasVar && varLabel != "" {
+				btnText += " · " + varLabel
+			}
 		}
-		s.sources[p.ID] = choices[idx]
+	default:
+		btnIcon = kit.IconSlidersHorizontal
+		if varLabel != "" {
+			btnText = varLabel
+		} else {
+			btnText = "全部版本"
+		}
 	}
+
+	t := c.Theme()
+	btn := ui.Button(c, "").Label("筛选范围：" + btnText).Tooltip("切换来源或 App 版本").Children(func() {
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Icon(c, btnIcon).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted).Shrink(0)
+			ui.Text(c, btnText).FontSize(style.SizeSmall).FontWeight(500).NoWrap()
+			ui.Icon(c, kit.IconChevron).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted).Shrink(0)
+		})
+	})
+	if btn.Clicked() {
+		s.scopeOpen = !s.scopeOpen
+	}
+
+	ui.Popover(c, btn, &s.scopeOpen, func() {
+		item := func(key string, ic *ui.SVG, label string, active bool, pick func()) {
+			row := ui.Row(c.Key(key)).Gap(8).Padding(6, 8).Radius(6).AlignItems(ui.Center).Cursor(ui.CursorPointer)
+			if active {
+				row.Background(t.SurfaceHover)
+			} else if row.Hovered() {
+				row.Background(t.SurfaceHover.Alpha(0.6))
+			}
+			row.Role(ui.RoleButton).Label(label).OnClick(func() {
+				pick()
+				s.scopeOpen = false
+			}).Children(func() {
+				if ic != nil {
+					ui.Icon(c, ic).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted).Shrink(0)
+				}
+				txt := ui.Text(c, label).FontSize(style.SizeSmall).Grow(1).SingleLine()
+				if active {
+					txt.FontWeight(600)
+				}
+				if active {
+					ui.Icon(c, kit.IconCheck).Size(kit.IconSM, kit.IconSM).TextColor(t.Accent).Shrink(0)
+				}
+			})
+		}
+		ui.Column(c).Width(200).Gap(2).Children(func() {
+			if hasSrc {
+				ui.Text(c, "来源").FontSize(style.SizeTiny).FontWeight(600).TextColor(t.TextMuted).Padding(2, 8, 4, 8)
+				for _, ch := range choices {
+					ch := ch
+					lbl := nav.SourceLabel(ch)
+					if ch == nav.SourceAll {
+						lbl = "全部来源"
+					}
+					item("src-"+string(ch), kit.SourceIcon(ch), lbl, ch == curSrc, func() {
+						if s.sources == nil {
+							s.sources = map[string]api.Source{}
+						}
+						s.sources[p.ID] = ch
+					})
+				}
+			}
+			if hasSrc && hasVar {
+				ui.Box(c).Height(1).Background(style.Hairline(t)).Margin(4, 0)
+			}
+			if hasVar {
+				ui.Text(c, "App 版本").FontSize(style.SizeTiny).FontWeight(600).TextColor(t.TextMuted).Padding(2, 8, 4, 8)
+				item("var-all", nil, "全部版本", curVar == "", func() {
+					if s.variants == nil {
+						s.variants = map[string]string{}
+					}
+					s.variants[p.ID] = ""
+				})
+				for _, v := range vs {
+					v := v
+					item("var-"+v.Key, nil, nav.VariantLabel(v), curVar == v.Key, func() {
+						if s.variants == nil {
+							s.variants = map[string]string{}
+						}
+						s.variants[p.ID] = v.Key
+					})
+				}
+			}
+		})
+	})
 }
 
 // reset drops the pages and what the shell loaded: the token went or
@@ -657,8 +731,7 @@ func (s *session) topBar(c *ui.Context) {
 			}
 		})
 		if _, loaded := s.projects.Value(); loaded {
-			s.sourceSwitcher(c, cur)
-			s.variantSwitcher(c, cur)
+			s.scopeFilter(c, cur)
 		}
 		if !global && kit.RangePicker(c, &s.rng, a.now) {
 			if it := s.item(); it != nil && s.rng.Preset != nav.Custom && string(s.rng.Preset) != it.Range {
@@ -667,7 +740,7 @@ func (s *session) topBar(c *ui.Context) {
 			}
 		}
 		ui.Row(c).Gap(style.S2).AlignItems(ui.Center).Shrink(0).Children(func() {
-			if ui.Button(c, "").Label("刷新").Tooltip("刷新 ⌘R").Children(func() { ui.Icon(c, kit.IconRefresh).Size(15, 15) }).Clicked() {
+			if ui.Button(c, "").Label("刷新").Tooltip("刷新 ⌘R").Children(func() { ui.Icon(c, kit.IconRefresh).Size(kit.IconMD, kit.IconMD) }).Clicked() {
 				a.Refresh()
 			}
 			ui.Box(c).Size(1, 20).Background(style.Hairline(t)).Margin(0, 2)

@@ -204,8 +204,11 @@ func StatCard(c *ui.Context, d StatData) ui.Element {
 
 	return ui.Column(c).Gap(6).Padding(14, 16).Radius(12).MinWidth(176).Grow(1).Basis(0).
 		Background(pal.Plot).Border(1, pal.Hairline).Label(d.Title + " " + valText).Children(func() {
-		// Header row: metric title on the left, clean semantic delta text on the right.
-		ui.Row(c).Gap(8).AlignItems(ui.Baseline).Children(func() {
+		// Header row: muted 14px Lucide icon + metric title on the left, clean semantic delta text on the right.
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			if d.Icon != nil {
+				ui.Icon(c, d.Icon).Size(14, 14).TextColor(pal.Muted).Shrink(0)
+			}
 			ui.Text(c, d.Title).SingleLine().FontSize(12).FontWeight(500).TextColor(pal.Muted).Grow(1).MinWidth(0)
 			if deltaText != "" {
 				col := pal.Muted

@@ -146,12 +146,16 @@ func noData(c *ui.Context, pal Palette, h float32) {
 	})
 }
 
-// header is a chart's title row with an optional legend on the right.
-func header(c *ui.Context, pal Palette, _ *ui.SVG, title string, legend func()) {
-	if title == "" && legend == nil {
+// header is a chart's title row with an optional 16px muted leading
+// icon and a legend on the right.
+func header(c *ui.Context, pal Palette, ic *ui.SVG, title string, legend func()) {
+	if title == "" && legend == nil && ic == nil {
 		return
 	}
-	ui.Row(c).Gap(8).AlignItems(ui.Center).MinHeight(22).Children(func() {
+	ui.Row(c).Gap(6).AlignItems(ui.Center).MinHeight(22).Children(func() {
+		if ic != nil {
+			ui.Icon(c, ic).Size(16, 16).TextColor(pal.Muted).Shrink(0)
+		}
 		if title != "" {
 			ui.Text(c, title).FontWeight(600).FontSize(13).TextColor(pal.Text).NoWrap()
 		}
