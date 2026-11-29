@@ -73,38 +73,41 @@
   - 第 1 行：`6px` 状态圆点 + 状态文案（在线态用 `TextMuted`，异常态着色）+ 右侧纯文字角色（无胶囊）。
   - 第 2 行：在线时只显示本机设备名（完整服务器名与地址放 Tooltip）；离线/连接中时显示主机地址便于排障。
 
-### 3.5 统一图标体系（Lucide Icons v1.83.0 · ISC）
+### 3.5 统一图标体系（Phosphor Icons v2.1.1 · MIT）
 
-全站所有图标统一来自 **Lucide Icons v1.83.0**（24×24 viewBox、`stroke-width="1.75"`、圆角端点与折点，`console/internal/kit/icons.go`），禁止混用手画 path 或平台品牌 logo。来源、版本与 ISC 协议记录于根目录 `THIRD_PARTY.md` 与 `NOTICE`。
+全站所有图标统一来自 **Phosphor Icons v2.1.1**（`@phosphor-icons/core`，256×256 填充路径，`fill="currentColor"`，`console/internal/kit/icons.go`），禁止混用手画 path、Lucide 或平台品牌 logo。来源、版本与 MIT 协议记录于根目录 `THIRD_PARTY.md` 与 `NOTICE`。
 
+- **字重规则（Regular + 成对 Fill，不用 Duotone）**：
+  - **Regular（默认）**：用于所有常规导航、工具栏按钮、卡片/图表标题、指标、平台、状态与空状态。
+  - **Fill（仅选中 / 开启态）**：严格只用于「当前选中侧栏导航项」（通过 `kit.ActiveIcon` 自动切换）与「已收藏星星（`IconStarOn`）」两类成对开关状态，不额外手画。
 - **统一尺寸档位**：
-  - `IconSM = 14px`：`StatCard` 标题图标、内联状态（`一切正常` / `需关注` / `新` / `回归`）、平台/来源标识（`smartphone` / `tablet` / `globe` / `laptop`）、按钮下拉箭头。
+  - `IconSM = 14px`：`StatCard` 标题图标、内联状态（`一切正常` / `需关注` / `新` / `回归`）、平台/来源标识（`device-mobile` / `device-tablet` / `globe` / `laptop`）、按钮下拉箭头。
   - `IconMD = 16px`：侧栏导航、大图与分布卡标题、工具栏按钮（刷新）。
   - `IconLG = 20px`：卡片内紧凑空状态（`CompactEmptyState`）。
   - `IconXL = 24px`：整页空状态与错误状态（`EmptyState` / `ErrorState`）。
-- **着墨规则**：所有结构/指标/导航图标一律使用 `TextMuted`（不加色块底）；仅状态图标（`circle-check` / `triangle-alert` / `bug` / `rotate-ccw` / `circle-alert`）按语义使用 `Success` / `Warning` / `Danger`。
+- **着墨规则**：所有结构/指标/导航图标一律使用 `TextMuted`（不加色块底）；仅状态图标（`check-circle` / `warning` / `bug` / `arrow-counter-clockwise` / `warning-circle`）按语义使用 `Success` / `Warning` / `Danger`。
 
 ### 3.6 `StatCard` 与 `Sparkline`
 
 - **去掉**：右上角彩色底框图标、涨跌底色胶囊。
 - **结构（3 层）**：
-  1. 顶行：`14px` 次要灰 Lucide 图标 + 指标名（左）+ 纯文字语义涨跌 `▲/▼`（右，无底框）。
+  1. 顶行：`14px` 次要灰 Phosphor Regular 图标 + 指标名（左）+ 纯文字语义涨跌 `▲/▼`（右，无底框）。
   2. 中行：`28px` 主数字，紧接**全宽 `28px` 高 `Sparkline`**（或 `Meter` 细进度条），使同排多卡的标题、主数字与走势图严格同线。
   3. 底行：可选极简副注（如 `今日 4,422`、`15,200 人 · 120 人崩溃`），缺省时自然留白在卡底。
 - **`Sparkline` 规范**：无面积填充；有效点数 ≥ 2 且存在波动时绘制 `1px` 水平虚线均值基准（`mean`）；`1.6px` 干净折线 + `4px` 终点实心圆点。默认使用中性柔和主色，仅在明确异常态时使用语义色。
 
 ### 3.7 大图与排行（`LineChart` / `BarChart` / `RankBars`）
 
-- **图表标题**：`16px` 次要灰 Lucide 图标 + 干净文字标题 + 右侧紧凑图例（无底框色块）。
+- **图表标题**：`16px` 次要灰 Phosphor Regular 图标 + 干净文字标题 + 右侧紧凑图例（无底框色块）。
 - **基线与对比**：`Y = 0` 基线用 `pal.Border` 略深于其余网格线；`LineChart` 默认不铺面积填充（避免暗色浑浊块），上一周期用清晰的 `1.5px` 中性虚线对比；主序列末端锚定实心圆点。
 - **排行条（`RankBars`）**：文字与右对齐 `tnum` 数值为主角，底部进度条收细为 `2px` 柔和线条。
 
 ### 3.8 提示条与空状态
 
-- **健康态与告警行**：健康态用 `14px` 绿色 `circle-check` + 安静文字（不铺绿底横幅）；需关注 / 异常行用 `14px` 语义色 `triangle-alert` / `bug` / `rotate-ccw` + 简洁文本，不与上方指标数字重复。
-- **空状态**：去掉图标外层大圆灰底，直接用 `20px`（卡片）/`24px`（整页）次要灰线条图标 + 居中一句话。
+- **健康态与告警行**：健康态用 `14px` 绿色 `check-circle` + 安静文字（不铺绿底横幅）；需关注 / 异常行用 `14px` 语义色 `warning` / `bug` / `arrow-counter-clockwise` + 简洁文本，不与上方指标数字重复。
+- **空状态**：去掉图标外层大圆灰底，直接用 `20px`（卡片）/`24px`（整页）次要灰 Phosphor Regular 图标 + 居中一句话。
 
 ### 3.9 总览首页（`home`）与项目概览（`overview`）布局收敛
 
-- **总览首页**：每张项目卡去套娃灰盒与彩色崩溃底格；头部「头像 + 项目名 + 星星」极简呈现（整卡头部可点击进概览）；中段「来源图标 + 今日活跃 + 对比涨跌 + 7 天人数 + 全宽带均值线 14 天趋势」；App 项目紧接细分隔线 + 3 列无底框崩溃数字（仅异常值着色）；底部健康态收敛为单行 `circle-check 一切正常`。
+- **总览首页**：每张项目卡去套娃灰盒与彩色崩溃底格；头部「头像 + 项目名 + 星星」极简呈现（整卡头部可点击进概览）；中段「来源图标 + 今日活跃 + 对比涨跌 + 7 天人数 + 全宽带均值线 14 天趋势」；App 项目紧接细分隔线 + 3 列无底框崩溃数字（仅异常值着色）；底部健康态收敛为单行 `check-circle 一切正常`。
 - **项目概览**：去掉 4 条多余的 `SectionHeader`；去掉卡片标题重复的「近 7 天」；双栏趋势图关闭浑浊面积填充；启用地理统计时将「事件 Top 10」与「国家 / 地区 · 活跃用户」并排双栏（避免国家卡横跨整页发空），下方整行展示「最近的新 issue / 回归」让异常堆栈标题完整可读；底部「摄入健康」「服务器」「这台设备」合并为一条安静的紧凑运行状态栏。

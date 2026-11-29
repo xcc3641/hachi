@@ -311,15 +311,15 @@ func groupStarts() []int {
 	return out
 }
 
-// iconsTab displays the complete Lucide v1.83.0 icon family and its
-// three primary size tiers (14 / 16 / 20).
+// iconsTab displays the complete Phosphor Icons v2.1.1 family (Regular
+// default, paired Fill for active/selected states) and its size tiers.
 func (g *State) iconsTab(c *ui.Context) {
 	t := c.Theme()
 	kit.ScrollPage(c, func() {
 		kit.Card(c, func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, fmt.Sprintf("Lucide v1.83.0 · 统一图标库（%d 个）", len(kit.AllIcons))).FontWeight(650).FontSize(14).Grow(1)
-				ui.Text(c, "24×24 viewBox · stroke-width 1.75 · ISC License").FontSize(12).TextColor(t.TextMuted)
+				ui.Text(c, fmt.Sprintf("Phosphor Icons v2.1.1 · 统一图标库（%d 个）", len(kit.AllIcons))).FontWeight(650).FontSize(14).Grow(1)
+				ui.Text(c, "256×256 fill path · Regular 默认 / Fill 选中态 · MIT License").FontSize(12).TextColor(t.TextMuted)
 			})
 			ui.Row(c).Gap(24).Padding(6, 0, 2, 0).AlignItems(ui.Center).Children(func() {
 				for _, tier := range []struct {
@@ -341,9 +341,14 @@ func (g *State) iconsTab(c *ui.Context) {
 			ui.Grid(c).Columns(6).Gap(10).Children(func() {
 				for _, ic := range kit.AllIcons {
 					ui.Column(c.Key(ic.Name)).Gap(6).Padding(12, 8).Radius(8).Border(1, style.Hairline(t)).AlignItems(ui.Center).Children(func() {
-						ui.Icon(c, ic.SVG).Size(kit.IconLG, kit.IconLG).TextColor(t.Text)
+						ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+							ui.Icon(c, ic.Regular).Size(kit.IconLG, kit.IconLG).TextColor(t.Text)
+							if ic.Fill != nil {
+								ui.Icon(c, ic.Fill).Size(kit.IconLG, kit.IconLG).TextColor(t.Text)
+							}
+						})
 						ui.Text(c, ic.Name).FontSize(12).FontWeight(500).SingleLine()
-						ui.Text(c, ic.Lucide).FontSize(10.5).Font("monospace").TextColor(t.TextMuted).SingleLine()
+						ui.Text(c, ic.Phosphor).FontSize(10.5).Font("monospace").TextColor(t.TextMuted).SingleLine()
 					})
 				}
 			})

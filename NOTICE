@@ -7,7 +7,7 @@ Third-party code copied or adapted into this repository:
 |---|---|---|---|
 | `third_party/dartsym/` | dartsym (Dart symbolizer), copied whole; its own `go.mod` dropped | MIT (`third_party/dartsym/LICENSE` kept) | 2026 crashlite authors (Hugo) |
 | `internal/ingest/web/script.js`, `/api/send` handling | Umami `src/tracker/index.ts`, `src/app/api/send/route.ts`, `src/lib/detect.ts` (v3.5.0): behaviour re-implemented as a small script (payload fields, URL / referrer normalisation, History API hooks, `data-umami-event` clicks, `window.umami.track` / `identify`); no file copied verbatim | MIT | 2022 Umami Software, Inc. |
-| `console/internal/kit/icons.go` | Lucide Icons v1.83.0 (`lucide-icons/lucide`): complete 24×24 stroke SVG icon set for console navigation, toolbars, dashboards, metrics, and status | ISC | Lucide Contributors |
+| `console/internal/kit/icons.go` | Phosphor Icons v2.1.1 (`@phosphor-icons/core`, `github.com/phosphor-icons/core`): selected 256×256 Regular and Fill SVG icon paths for console navigation, toolbars, dashboards, metrics, and status | MIT | 2020 Phosphor Icons |
 
 Files whose header says "Ported from crashlite …" (symbolication, debug
 files, attachments, sentry-cli upload, Discord alert layout, release

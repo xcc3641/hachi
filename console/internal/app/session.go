@@ -632,6 +632,12 @@ func (s *session) sidebar(c *ui.Context, st conn.Status) {
 			}
 		})
 		side := ui.Sidebar(c, &sel, func() {
+			navIcon := func(p *nav.Page) *ui.SVG {
+				if sel == p.Pattern() {
+					return kit.ActiveIcon(p.Icon)
+				}
+				return p.Icon
+			}
 			for _, g := range nav.Groups {
 				if g == nav.GroupDev && !a.opts.Dev {
 					continue
@@ -647,13 +653,13 @@ func (s *session) sidebar(c *ui.Context, st conn.Status) {
 				}
 				if g == nav.GroupHome {
 					for _, p := range items {
-						ui.SidebarItem(c, p.Pattern(), p.Icon, p.Title)
+						ui.SidebarItem(c, p.Pattern(), navIcon(p), p.Title)
 					}
 					continue
 				}
 				ui.SidebarSection(c, g.Title(), nil, func() {
 					for _, p := range items {
-						ui.SidebarItem(c, p.Pattern(), p.Icon, p.Title)
+						ui.SidebarItem(c, p.Pattern(), navIcon(p), p.Title)
 					}
 				})
 			}

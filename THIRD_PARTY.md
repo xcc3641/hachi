@@ -53,7 +53,7 @@ is listed in NOTICE.
 
 | Asset | Source | License |
 |---|---|---|
-| Console SVG icon set (navigation, toolbar, dashboards, metrics, status) | [Lucide](https://lucide.dev) v1.83.0 (`lucide-icons/lucide`) | ISC |
+| Console SVG icon set (navigation, toolbar, dashboards, metrics, status) | [Phosphor Icons](https://phosphoricons.com) v2.1.1 (`@phosphor-icons/core`, `phosphor-icons/core`) | MIT |
 
 Regenerate the Go list after changing `go.mod` (license read from each
 module's LICENSE file in the module cache).
