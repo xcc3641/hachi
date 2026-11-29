@@ -456,7 +456,7 @@ func (s *session) pairView(c *ui.Context) {
 	}
 	s.pairInst.query = q
 	ui.Column(c).Grow(1).Children(func() {
-		ui.Row(c).Padding(12, 20).Gap(10).AlignItems(ui.Center).BorderWidth(0, 0, 1, 0).BorderColor(style.Hairline(t)).Children(func() {
+		ui.Row(c).Padding(12, style.S6).Gap(10).AlignItems(ui.Center).MinHeight(60).BorderWidth(0, 0, 1, 0).BorderColor(style.Hairline(t)).Children(func() {
 			kit.Wordmark(c, 24)
 			ui.Spacer(c)
 			a.serverSwitcher(c)
@@ -512,7 +512,7 @@ func (s *session) mainView(c *ui.Context, st conn.Status) {
 	t := c.Theme()
 	ui.Row(c).Grow(1).AlignItems(ui.Stretch).Children(func() {
 		s.sidebar(c, st)
-		ui.Column(c).Grow(1).Background(style.Canvas(t)).Children(func() {
+		ui.Column(c).Grow(1).MinWidth(0).Background(style.Canvas(t)).Children(func() {
 			s.topBar(c)
 			s.banners(c, st)
 			s.router.View(c, func(r *ui.Route) {
@@ -636,9 +636,9 @@ func (s *session) topBar(c *ui.Context) {
 			}
 		}
 	}
-	ui.Row(c).Padding(12, 24).Gap(10).AlignItems(ui.Center).MinHeight(60).BorderWidth(0, 0, 1, 0).BorderColor(style.Hairline(t)).Children(func() {
+	ui.Row(c).Padding(12, style.S6).Gap(style.S2).AlignItems(ui.Center).Wrap().MinHeight(60).BorderWidth(0, 0, 1, 0).BorderColor(style.Hairline(t)).Children(func() {
 		global := cur != nil && cur.Global
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).MinWidth(72).Children(func() {
 			ui.Text(c, title).FontSize(style.SizeTitle).FontWeight(650).LetterSpacing(-0.2).SingleLine().MinWidth(0)
 			if !global && s.project != "" {
 				if _, loaded := s.projects.Value(); loaded {
@@ -659,18 +659,20 @@ func (s *session) topBar(c *ui.Context) {
 				a.saveConfig()
 			}
 		}
-		if ui.Button(c, "").Label("刷新").Tooltip("刷新 ⌘R").Children(func() { ui.Icon(c, kit.IconRefresh).Size(15, 15) }).Clicked() {
-			a.Refresh()
-		}
-		ui.Box(c).Size(1, 20).Background(style.Hairline(t)).Margin(0, 2)
-		a.serverSwitcher(c)
+		ui.Row(c).Gap(style.S2).AlignItems(ui.Center).Shrink(0).Children(func() {
+			if ui.Button(c, "").Label("刷新").Tooltip("刷新 ⌘R").Children(func() { ui.Icon(c, kit.IconRefresh).Size(15, 15) }).Clicked() {
+				a.Refresh()
+			}
+			ui.Box(c).Size(1, 20).Background(style.Hairline(t)).Margin(0, 2)
+			a.serverSwitcher(c)
+		})
 	})
 }
 
 func (s *session) banners(c *ui.Context, st conn.Status) {
 	t := c.Theme()
 	bar := func(color ui.Color, text, action string, fn func()) {
-		ui.Row(c).Gap(10).Padding(8, 16).AlignItems(ui.Center).Background(color.Alpha(0.12)).Children(func() {
+		ui.Row(c).Gap(10).Padding(8, style.S6).AlignItems(ui.Center).Background(color.Alpha(0.12)).Children(func() {
 			ui.Text(c, text).FontSize(12).TextColor(color).Grow(1).Role(ui.RoleAlert)
 			if action != "" && ui.Button(c, action).Clicked() {
 				fn()

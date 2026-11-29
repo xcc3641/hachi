@@ -20,9 +20,9 @@ type LegendItem struct {
 func Legend(c *ui.Context, items []LegendItem, clickable bool) int {
 	pal := PaletteFor(c.Theme())
 	clicked := -1
-	ui.Row(c).Gap(14).Wrap().Children(func() {
+	ui.Row(c).Gap(4).Wrap().Children(func() {
 		for i, it := range items {
-			row := ui.Row(c.Key(i)).Gap(6).Padding(2, 6).Radius(6).AlignItems(ui.Center)
+			row := ui.Row(c.Key(i)).Gap(4).Padding(2, 4).Radius(6).AlignItems(ui.Center)
 			if clickable {
 				row.Role(ui.RoleButton).Cursor(ui.CursorPointer).Label(it.Name).
 					Description("显示或隐藏这条序列").Focusable()
@@ -58,7 +58,7 @@ func Legend(c *ui.Context, items []LegendItem, clickable bool) int {
 // axisLabel is the tick label of every chart.
 func axisLabel(c *ui.Context, pal Palette) func(side chart.Side, t chart.Tick) {
 	return func(side chart.Side, t chart.Tick) {
-		ui.Text(c, t.Label).NoWrap().FontSize(tickFont).TextColor(pal.Muted)
+		ui.Text(c, t.Label).NoWrap().FontSize(tickFont).FontFeatures("tnum").TextColor(pal.Muted)
 	}
 }
 
@@ -109,7 +109,7 @@ func tooltipCard(c *ui.Context, pal Palette, w float32, title string, rows []tip
 		PassThrough().Children(func() {
 		ui.Text(c, title).SingleLine().FontSize(12).FontWeight(600).TextColor(pal.Text)
 		for _, r := range rows {
-			ui.Row(c).Gap(6).Height(16).Children(func() {
+			ui.Row(c).Gap(6).Height(16).AlignItems(ui.Center).Children(func() {
 				if r.Dashed {
 					ui.Box(c).Size(8, 8).Radius(2).Border(1.5, r.Color)
 				} else if r.Color.A > 0 {

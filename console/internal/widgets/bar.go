@@ -260,7 +260,7 @@ func RankBars(c *ui.Context, d RankData) ui.Element {
 					if it.Note != "" {
 						ui.Text(c, it.Note).NoWrap().FontSize(11).TextColor(pal.Muted)
 					}
-					ui.Text(c, d.Kind.Full(it.Value)).NoWrap().MinWidth(56).TextAlign(ui.End).FontSize(12.5).FontWeight(550).FontFeatures("tnum").TextColor(pal.Text)
+					ui.Text(c, d.Kind.Full(it.Value)).NoWrap().MinWidth(56).Shrink(0).TextAlign(ui.End).FontSize(12.5).FontWeight(550).FontFeatures("tnum").TextColor(pal.Text)
 				})
 				ui.Box(c).FillWidth().Height(3).Radius(1.5).Background(pal.Track).Children(func() {
 					ui.Box(c).WidthPercent(float32(share * 100)).FillHeight().Radius(1.5).Background(pal.Color(0).Alpha(0.85))

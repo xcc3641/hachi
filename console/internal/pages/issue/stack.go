@@ -47,7 +47,7 @@ func StackView(c *ui.Context, s *StackState, chains []Chain, inAppOnly bool) ui.
 				if open {
 					arrow = "▾"
 				}
-				hdr := ui.Row(c.Key("g"+key)).Gap(8).Padding(3, 8).Radius(4).Unselectable().Cursor(ui.CursorPointer)
+				hdr := ui.Row(c.Key("g"+key)).Gap(8).Padding(3, 8).Radius(4).AlignItems(ui.Center).Unselectable().Cursor(ui.CursorPointer)
 				if hdr.Hovered() {
 					hdr.Background(pal.Text.Alpha(0.05))
 				}
@@ -79,8 +79,8 @@ func frameRow(c *ui.Context, pal widgets.Palette, chain, i int, f api.Frame) {
 		fn = pal.Text
 	}
 	row.Children(func() {
-		ui.Text(c, fmt.Sprintf("#%-2d", i)).NoWrap().Font(mono).FontSize(12).TextColor(pal.Muted).Width(34)
-		name := ui.Text(c, FrameName(f)).Font(mono).FontSize(12).TextColor(fn).Grow(1).Shrink(1).MaxLines(1)
+		ui.Text(c, fmt.Sprintf("#%-2d", i)).NoWrap().Font(mono).FontSize(12).TextColor(pal.Muted).Width(34).Shrink(0)
+		name := ui.Text(c, FrameName(f)).Font(mono).FontSize(12).TextColor(fn).Grow(1).Shrink(1).MinWidth(0).MaxLines(1)
 		if f.InApp {
 			name.Bold()
 		}

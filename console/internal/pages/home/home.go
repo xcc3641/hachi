@@ -277,6 +277,7 @@ func (s *state) cardView(c *ui.Context, p api.Project) {
 			hairline(c)
 			crashRow(c, *v.crash)
 		}
+		ui.Spacer(c)
 		hairline(c)
 		alertList(c, v.alerts)
 	})
@@ -303,7 +304,7 @@ func cardSkeleton(c *ui.Context) {
 			ui.Box(c).WidthPercent(70).Height(10).Radius(5).Background(fill)
 			ui.Box(c).WidthPercent(100).Height(24).Radius(6).Background(fill)
 		})
-		ui.Row(c).Gap(style.S2).AlignItems(ui.Stretch).Children(func() {
+		ui.Row(c).Gap(style.S2).AlignItems(ui.Stretch).MinHeight(72).Children(func() {
 			for range 3 {
 				ui.Box(c).Height(42).Radius(8).Grow(1).Background(fill)
 			}
@@ -327,7 +328,7 @@ func sourceBlock(c *ui.Context, st SourceStat, compact bool) {
 	if compact {
 		title = sourceName(st.Source)
 	}
-	ui.Column(c).Gap(6).Padding(10, 12).Radius(10).Background(t.Surface.Alpha(0.55)).Grow(1).Basis(0).MinWidth(0).Children(func() {
+	ui.Column(c).Gap(6).Padding(10, 12).Radius(10).Background(t.Surface.Alpha(0.55)).MinHeight(140).Grow(1).Basis(0).MinWidth(0).Children(func() {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			ui.Box(c).Size(20, 20).Radius(5).Background(col.Alpha(0.13)).Center().Shrink(0).Children(func() {
 				ui.Icon(c, ic).Size(12, 12).TextColor(col)
@@ -367,6 +368,7 @@ func sourceBlock(c *ui.Context, st SourceStat, compact bool) {
 				Tooltip("App 活跃人数加上了 " + strings.Join(st.Merged, "、"))
 		}
 		if len(st.Daily) > 1 {
+			ui.Spacer(c)
 			widgets.Sparkline(c, st.Daily, col, 0, 26)
 		}
 	})
@@ -401,7 +403,7 @@ func crashCells(c *ui.Context, t *ui.Theme, cr Crash) {
 		ui.Icon(c, kit.IconShieldCheck).Size(13, 13).TextColor(t.TextMuted)
 		ui.Text(c, "崩溃 · 近 7 天").FontSize(style.SizeTiny).FontWeight(600).TextColor(t.TextMuted)
 	})
-	ui.Row(c).Gap(style.S2).AlignItems(ui.Stretch).Children(func() {
+	ui.Row(c).Gap(style.S2).AlignItems(ui.Stretch).MinHeight(72).Children(func() {
 		newCol, newTint := t.Text, ui.Color{}
 		if cr.New24 > 0 {
 			newCol, newTint = t.Accent, t.Accent
@@ -478,7 +480,7 @@ func (s *state) guide(c *ui.Context) {
 					slug := p.Slug
 					ui.Row(c.Key("guide-"+slug)).Gap(style.S3).Padding(6, 4).AlignItems(ui.Center).Children(func() {
 						kit.ProjectAvatar(c, p, pc.ProjectIcon(slug), 26)
-						ui.Text(c, displayName(p)).FontSize(style.SizeBody).Grow(1).SingleLine()
+						ui.Text(c, displayName(p)).FontSize(style.SizeBody).Grow(1).MinWidth(0).SingleLine()
 						if kit.StarButton(c, false, slug) {
 							pc.SetStarred(slug, true)
 						}

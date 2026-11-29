@@ -83,7 +83,7 @@ func (s *state) view(c *ui.Context) {
 	}
 	t := c.Theme()
 	ui.Column(c).Grow(1).Children(func() {
-		ui.Row(c).Padding(12, 20, 0, 20).Children(func() {
+		ui.Row(c).Padding(12, style.S6, 0, style.S6).Children(func() {
 			ui.Tabs(c, &s.tab, Tabs...).Label("设置分区")
 		})
 		ui.Box(c).Height(1).Background(t.Border)
@@ -160,11 +160,11 @@ func header(c *ui.Context, title string, actions func()) {
 
 // cell is a list row's text of a fixed width; muted for secondary values.
 func cell(c *ui.Context, w float32, text string, muted bool) {
-	e := ui.Text(c, text).SingleLine().FontSize(12)
+	e := ui.Text(c, text).SingleLine().FontSize(12).FontFeatures(style.Tnum)
 	if w > 0 {
-		e.Width(w)
+		e.Width(w).Shrink(0)
 	} else {
-		e.Grow(1).MinWidth(0)
+		e.Grow(1).Basis(0).MinWidth(0)
 	}
 	if muted {
 		e.TextColor(c.Theme().TextMuted)
@@ -175,22 +175,30 @@ func cell(c *ui.Context, w float32, text string, muted bool) {
 func mono(c *ui.Context, w float32, text string) {
 	e := ui.Text(c, text).SingleLine().FontSize(12).Font("monospace").Selectable()
 	if w > 0 {
-		e.Width(w)
+		e.Width(w).Shrink(0)
 	} else {
-		e.Grow(1).MinWidth(0)
+		e.Grow(1).Basis(0).MinWidth(0)
 	}
+}
+
+// listBox wraps a settings table so wide rows scroll horizontally instead of
+// clipping or spilling past the card border on narrow windows.
+func listBox(c *ui.Context, minW float32, fn func()) {
+	ui.ScrollHorizontal(c).Children(func() {
+		ui.Column(c).FillWidth().MinWidth(minW).Children(fn)
+	})
 }
 
 // headRow is the column titles above a list.
 func headRow(c *ui.Context, cols []string, widths []float32) {
 	t := c.Theme()
-	ui.Row(c).Gap(12).Padding(4, 8).Children(func() {
+	ui.Row(c).Gap(12).Padding(4, 8).AlignItems(ui.Center).Children(func() {
 		for i, h := range cols {
 			e := ui.Text(c, h).FontSize(11).FontWeight(500).TextColor(t.TextMuted).SingleLine()
 			if widths[i] > 0 {
-				e.Width(widths[i])
+				e.Width(widths[i]).Shrink(0)
 			} else {
-				e.Grow(1).MinWidth(0)
+				e.Grow(1).Basis(0).MinWidth(0)
 			}
 		}
 	})

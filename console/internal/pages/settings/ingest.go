@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/xcc3641/hachi/console/internal/kit"
+	"github.com/xcc3641/hachi/console/internal/widgets"
 	"github.com/xcc3641/hachi/pkg/api"
 	"github.com/xcc3641/hachi/pkg/api/client"
 )
@@ -66,23 +67,23 @@ func (g *ingestTab) view(c *ui.Context) {
 			ui.Row(c).Gap(16).AlignItems(ui.Stretch).Children(func() {
 				kit.Card(c, func() {
 					ui.Text(c, "分析事件").Bold()
-					kv(c, "接收", fmt.Sprint(v.BatchAccepted))
+					kv(c, "接收", widgets.FormatInt(float64(v.BatchAccepted)))
 					counts(c, "拒收（按原因）", v.BatchRejected)
 					counts(c, "整批拒绝（按错误码）", v.BatchRefused)
 					counts(c, "SDK 上报的丢弃", v.SDKDropped)
 					if ec := v.EventsConsumer; ec != nil {
-						kv(c, "写入 ClickHouse", fmt.Sprintf("%d 行（失败 %d，跳过 %d，丢弃 %d）", ec.Written, ec.Failures, ec.Skipped, ec.Dropped))
+						kv(c, "写入 ClickHouse", fmt.Sprintf("%s 行（失败 %d，跳过 %d，丢弃 %d）", widgets.FormatInt(float64(ec.Written)), ec.Failures, ec.Skipped, ec.Dropped))
 						if ec.Retrying {
 							ui.Text(c, "当前批次在重试").FontSize(12).TextColor(t.Warning)
 						}
 					}
-				}).Grow(1).Label("分析事件")
+				}).Grow(1).Basis(0).MinWidth(0).Label("分析事件")
 				kit.Card(c, func() {
 					ui.Text(c, "崩溃（Sentry）").Bold()
-					kv(c, "事件", fmt.Sprint(v.SentryEvents))
-					kv(c, "附件", fmt.Sprint(v.SentryAttachments))
+					kv(c, "事件", widgets.FormatInt(float64(v.SentryEvents)))
+					kv(c, "附件", widgets.FormatInt(float64(v.SentryAttachments)))
 					counts(c, "丢弃的 item（按类型）", v.SentryItemsDropped)
-				}).Grow(1).Label("崩溃摄入")
+				}).Grow(1).Basis(0).MinWidth(0).Label("崩溃摄入")
 			})
 		})
 	})
@@ -110,15 +111,12 @@ func (g *ingestTab) spool(c *ui.Context, sp api.SpoolStats) {
 		for _, cs := range sp.Consumers {
 			kv(c, "消费者 "+cs.Name, fmt.Sprintf("积压 %d 条 · %s", cs.Backlog, Bytes(cs.BacklogBytes)))
 		}
-	}).Grow(1).Label("队列 " + sp.Topic)
+	}).Grow(1).Basis(0).MinWidth(0).Label("队列 " + sp.Topic)
 }
 
 // kv is a label and a value, the labels wider than kit.KeyValue's.
 func kv(c *ui.Context, key, value string) {
-	ui.Row(c).Gap(12).Children(func() {
-		ui.Text(c, key).Width(150).FontSize(12).TextColor(c.Theme().TextMuted)
-		ui.Text(c, value).Selectable().Grow(1).MinWidth(0)
-	})
+	kit.KeyValueWidth(c, 150, key, value)
 }
 
 // counts is a map of counts as one line, biggest first; 无 for none.

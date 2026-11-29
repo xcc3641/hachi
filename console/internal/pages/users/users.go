@@ -17,6 +17,7 @@ import (
 	"github.com/xcc3641/hachi/console/internal/nav"
 	"github.com/xcc3641/hachi/console/internal/pages/internal/anakit"
 	"github.com/xcc3641/hachi/console/internal/pages/internal/filterbar"
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/console/internal/widgets"
 	"github.com/xcc3641/hachi/pkg/api"
 	"github.com/xcc3641/hachi/pkg/api/client"
@@ -107,7 +108,7 @@ func (s *state) view(c *ui.Context) {
 			}
 			return r.Persons, r.NextCursor, nil
 		})
-	ui.Column(c).Grow(1).Padding(20).Gap(12).Children(func() {
+	kit.Page(c, func() {
 		kit.Card(c, func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Wrap().Children(func() {
 				ui.SearchField(c, &s.search).Label("搜索用户").Placeholder("用户 id 或匿名 id 前缀").Width(240)
@@ -117,21 +118,23 @@ func (s *state) view(c *ui.Context) {
 			filterbar.Bar(c, &s.meta, &s.bar)
 			ui.Text(c, "用户属性写 person:名字，如 person:plan").FontSize(11).TextColor(t.TextMuted)
 		}).Label("用户条件")
-		s.list.View(c, pc, "这段时间没有匹配的用户", func(items []api.Person) { s.tableView(c, items) })
-		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, fmt.Sprintf("已加载 %s 人", widgets.FormatInt(float64(len(s.list.Items))))).FontSize(12).TextColor(t.TextMuted)
-			switch {
-			case s.list.LoadingMore():
-				ui.Text(c, "正在加载下一页…").FontSize(12).TextColor(t.TextMuted)
-			case s.list.Next != "":
-				if ui.Button(c, "加载更多").Clicked() {
-					s.list.More(pc)
+		kit.TableCard(c, func() {
+			s.list.View(c, pc, "这段时间没有匹配的用户", func(items []api.Person) { s.tableView(c, items) })
+			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, fmt.Sprintf("已加载 %s 人", widgets.FormatInt(float64(len(s.list.Items))))).FontSize(12).TextColor(t.TextMuted)
+				switch {
+				case s.list.LoadingMore():
+					ui.Text(c, "正在加载下一页…").FontSize(12).TextColor(t.TextMuted)
+				case s.list.Next != "":
+					if ui.Button(c, "加载更多").Clicked() {
+						s.list.More(pc)
+					}
 				}
-			}
-			ui.Spacer(c)
-			if len(s.list.Items) > 0 {
-				filterbar.Took(c, s.list.Took, s.list.Loading())
-			}
+				ui.Spacer(c)
+				if len(s.list.Items) > 0 {
+					filterbar.Took(c, s.list.Took, s.list.Loading())
+				}
+			})
 		})
 	})
 }
@@ -160,9 +163,9 @@ func (s *state) tableView(c *ui.Context, items []api.Person) {
 		case 3:
 			ui.Text(c, anakit.Relative(p.LastSeenMs, now, tz)).SingleLine().Tooltip(anakit.FormatTime(p.LastSeenMs, tz))
 		case 4:
-			ui.Text(c, widgets.FormatInt(float64(p.EventCount))).SingleLine()
+			ui.Text(c, widgets.FormatInt(float64(p.EventCount))).SingleLine().FontFeatures(style.Tnum)
 		case 5:
-			ui.Text(c, fmt.Sprint(len(p.Aliases))).SingleLine().TextColor(muted)
+			ui.Text(c, fmt.Sprint(len(p.Aliases))).SingleLine().FontFeatures(style.Tnum).TextColor(muted)
 		case 6:
 			ui.Text(c, anakit.PropSummary(p.Props, 3, 24, 100)).SingleLine().Font("monospace").FontSize(12).TextColor(muted)
 		}

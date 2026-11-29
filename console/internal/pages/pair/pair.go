@@ -170,7 +170,7 @@ func (s *state) view(c *ui.Context, pc nav.PageContext) {
 			if s.err != "" {
 				ui.Text(c, s.err).FontSize(12).TextColor(t.Danger).Role(ui.RoleAlert)
 			}
-			ui.Row(c).Gap(10).Children(func() {
+			ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 				if s.working {
 					ui.Spinner(c)
 					ui.Text(c, "正在连接…").FontSize(12).TextColor(t.TextMuted)
@@ -200,16 +200,16 @@ func notice(c *ui.Context, color ui.Color, text string) {
 // codeCells shows the code in 8 cells, split 4–4, as it fills.
 func codeCells(c *ui.Context, code string) {
 	t := c.Theme()
-	ui.Row(c).Gap(6).Children(func() {
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 		for i := range conn.CodeLen {
 			if i == 4 {
-				ui.Text(c, "–").TextColor(t.TextMuted)
+				ui.Text(c, "–").TextColor(t.TextMuted).Shrink(0)
 			}
 			ch := ""
 			if i < len(code) {
 				ch = code[i : i+1]
 			}
-			box := ui.Box(c.Key(i)).Size(36, 40).Radius(6).Center().Border(1, t.Border)
+			box := ui.Box(c.Key(i)).Height(42).Grow(1).Basis(0).Radius(6).Center().Border(1, t.Border)
 			if i == len(code) {
 				box.Border(2, t.Accent)
 			}

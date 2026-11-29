@@ -38,7 +38,7 @@ func (s *State) detailTab(c *ui.Context, ev *api.CrashEvent) {
 			sort.Strings(keys)
 			for _, k := range keys {
 				v := ev.Tags[k]
-				row := ui.Row(c.Key("tag"+k)).Gap(12).Padding(2, 0).Radius(4).Cursor(ui.CursorPointer)
+				row := ui.Row(c.Key("tag"+k)).Gap(12).Padding(2, 0).Radius(4).AlignItems(ui.Baseline).Cursor(ui.CursorPointer)
 				if row.Hovered() {
 					row.Background(t.Text.Alpha(0.05))
 				}
@@ -47,8 +47,8 @@ func (s *State) detailTab(c *ui.Context, ev *api.CrashEvent) {
 					if (strings.EqualFold(k, "country") || k == "geo.country_code") && v != "" {
 						shown = kit.CountryLabel(v)
 					}
-					ui.Text(c, k).Width(KeyWidth).FontSize(12).TextColor(t.TextMuted).MaxLines(1)
-					ui.Text(c, shown).FontSize(12).Font("monospace").Grow(1).Shrink(1).MaxLines(1)
+					ui.Text(c, k).Width(KeyWidth).Shrink(0).FontSize(12).TextColor(t.TextMuted).MaxLines(1)
+					ui.Text(c, shown).FontSize(12).Font("monospace").Grow(1).Shrink(1).MinWidth(0).MaxLines(1)
 				}).Label("复制 tag " + k).Tooltip(k + "=" + v)
 				if row.Clicked() {
 					s.pc.Copy(v)
@@ -63,9 +63,9 @@ func (s *State) detailTab(c *ui.Context, ev *api.CrashEvent) {
 				section(c.Key("ctx"+name), ContextTitle(name))
 				ui.Column(c.Key("ctxrows" + name)).Gap(2).Selectable().Children(func() {
 					for i, r := range rows {
-						ui.Row(c.Key(i)).Gap(12).Children(func() {
-							ui.Text(c, r[0]).Width(KeyWidth).FontSize(12).TextColor(t.TextMuted).MaxLines(1)
-							ui.Text(c, r[1]).FontSize(12).Grow(1).Shrink(1).MaxLines(2)
+						ui.Row(c.Key(i)).Gap(12).Padding(2, 0).AlignItems(ui.Baseline).Children(func() {
+							ui.Text(c, r[0]).Width(KeyWidth).Shrink(0).FontSize(12).TextColor(t.TextMuted).MaxLines(1)
+							ui.Text(c, r[1]).FontSize(12).Grow(1).Shrink(1).MinWidth(0).MaxLines(2)
 						})
 					}
 				})
@@ -76,9 +76,9 @@ func (s *State) detailTab(c *ui.Context, ev *api.CrashEvent) {
 
 // kv is a key / value row of the detail tab, the key in KeyWidth.
 func kv(c *ui.Context, k, v string) {
-	ui.Row(c).Gap(12).Padding(2, 0).Children(func() {
-		ui.Text(c, k).Width(KeyWidth).FontSize(12).TextColor(c.Theme().TextMuted).MaxLines(1)
-		ui.Text(c, v).FontSize(12).Font("monospace").Grow(1).Shrink(1).Selectable()
+	ui.Row(c).Gap(12).Padding(2, 0).AlignItems(ui.Baseline).Children(func() {
+		ui.Text(c, k).Width(KeyWidth).Shrink(0).FontSize(12).TextColor(c.Theme().TextMuted).MaxLines(1)
+		ui.Text(c, v).FontSize(12).Font("monospace").Grow(1).Shrink(1).MinWidth(0).Selectable()
 	})
 }
 
@@ -100,15 +100,15 @@ func Breadcrumbs(c *ui.Context, bs []api.Breadcrumb, tz *time.Location) {
 				col = t.Accent
 			}
 			ui.Row(c.Key(i)).Gap(10).AlignItems(ui.Stretch).Children(func() {
-				ui.Text(c, time.UnixMilli(b.TS).In(tz).Format("01-02 15:04:05")).Font("monospace").FontSize(11).TextColor(t.TextMuted).Width(96).Padding(3, 0)
-				ui.Column(c).Width(12).AlignItems(ui.Center).Children(func() {
+				ui.Text(c, time.UnixMilli(b.TS).In(tz).Format("01-02 15:04:05")).Font("monospace").FontSize(11).TextColor(t.TextMuted).Width(96).Shrink(0).Padding(3, 0)
+				ui.Column(c).Width(12).Shrink(0).AlignItems(ui.Center).Children(func() {
 					ui.Box(c).Size(8, 8).Radius(4).Background(col).Margin(6, 0, 0, 0)
 					if i < len(bs)-1 {
 						ui.Box(c).Width(1).Grow(1).Background(t.Border)
 					}
 				})
-				ui.Column(c).Grow(1).Shrink(1).Gap(1).Padding(2, 0, 8, 0).Children(func() {
-					ui.Row(c).Gap(8).Children(func() {
+				ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(1).Padding(2, 0, 8, 0).Children(func() {
+					ui.Row(c).Gap(8).AlignItems(ui.Baseline).Children(func() {
 						cat := b.Category
 						if cat == "" {
 							cat = b.Type
@@ -149,19 +149,19 @@ func TimelineView(c *ui.Context, items []api.TimelineItem, eventID, shortID stri
 				}
 			}
 			row.Children(func() {
-				ui.Text(c, time.UnixMilli(it.TS).In(tz).Format("01-02 15:04:05")).Font("monospace").FontSize(11).TextColor(t.TextMuted).Width(96)
+				ui.Text(c, time.UnixMilli(it.TS).In(tz).Format("01-02 15:04:05")).Font("monospace").FontSize(11).TextColor(t.TextMuted).Width(96).Shrink(0)
 				switch {
 				case it.Crash != nil:
 					issues.Pill(c, "崩溃", issues.ToneDanger)
-					ui.Text(c, it.Crash.ShortID).Font("monospace").FontSize(12).Bold()
-					ui.Text(c, it.Crash.Title).FontSize(12).MaxLines(1).Grow(1).Shrink(1)
+					ui.Text(c, it.Crash.ShortID).Font("monospace").FontSize(12).Bold().Shrink(0)
+					ui.Text(c, it.Crash.Title).FontSize(12).MaxLines(1).Grow(1).Shrink(1).MinWidth(0)
 					if anchor {
-						ui.Text(c, "← 这次").FontSize(11).Bold().TextColor(t.Danger)
+						ui.Text(c, "← 这次").FontSize(11).Bold().TextColor(t.Danger).Shrink(0)
 					}
 				case it.Event != nil:
 					issues.Pill(c, "事件", issues.ToneNeutral)
-					ui.Text(c, it.Event.Name).FontSize(12).Bold()
-					ui.Text(c, DataSummary(it.Event.Props, 120)).Font("monospace").FontSize(11).TextColor(t.TextMuted).MaxLines(1).Grow(1).Shrink(1)
+					ui.Text(c, it.Event.Name).FontSize(12).Bold().Shrink(0)
+					ui.Text(c, DataSummary(it.Event.Props, 120)).Font("monospace").FontSize(11).TextColor(t.TextMuted).MaxLines(1).Grow(1).Shrink(1).MinWidth(0)
 				}
 			})
 			if other && row.Clicked() {
@@ -182,7 +182,7 @@ func (s *State) historyTab(c *ui.Context, is *api.Issue) {
 	ui.Column(c).Gap(2).Selectable().Children(func() {
 		for i, h := range is.History {
 			ui.Row(c.Key(i)).Gap(12).Padding(4, 8).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, crashfmt.Time(h.AtMs, tz)).Font("monospace").FontSize(12).TextColor(t.TextMuted).Width(124)
+				ui.Text(c, crashfmt.Time(h.AtMs, tz)).Font("monospace").FontSize(12).TextColor(t.TextMuted).Width(124).Shrink(0)
 				tone := issues.ToneNeutral
 				switch {
 				case h.Kind == "regressed":

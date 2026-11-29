@@ -20,6 +20,7 @@ import (
 	"github.com/xcc3641/hachi/console/internal/kit"
 	"github.com/xcc3641/hachi/console/internal/nav"
 	"github.com/xcc3641/hachi/console/internal/pages/issues"
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/console/internal/widgets"
 	"github.com/xcc3641/hachi/pkg/api"
 	"github.com/xcc3641/hachi/pkg/api/client"
@@ -140,20 +141,18 @@ func (s *State) header(c *ui.Context, is *api.Issue) {
 		}
 		tz := s.pc.TZ()
 		now := c.Now()
-		ui.Row(c).Gap(28).Padding(6, 0, 0, 0).Children(func() {
+		reg := fmt.Sprint(is.RegressionCount)
+		if is.RegressedRelease != "" {
+			reg += "（最近在 " + issues.ShortRelease(is.RegressedRelease) + "）"
+		}
+		ui.Grid(c).Columns(4).Gap(style.S3).Padding(6, 0, 0, 0).Children(func() {
 			fact(c, "次数", widgets.FormatInt(float64(is.Count)))
 			fact(c, "用户", widgets.FormatInt(float64(is.UserCount)))
 			fact(c, "首次出现", issues.RelTime(now, is.FirstSeenMs, tz)+" · "+crashfmt.Time(is.FirstSeenMs, tz))
 			fact(c, "最近出现", issues.RelTime(now, is.LastSeenMs, tz)+" · "+crashfmt.Time(is.LastSeenMs, tz))
-		})
-		ui.Row(c).Gap(28).Children(func() {
 			fact(c, "首个版本", orDash(issues.ShortRelease(is.FirstRelease)))
 			fact(c, "最新版本", orDash(issues.ShortRelease(is.LastRelease)))
 			fact(c, "指纹", fmt.Sprint(is.FingerprintCount))
-			reg := fmt.Sprint(is.RegressionCount)
-			if is.RegressedRelease != "" {
-				reg += "（最近在 " + issues.ShortRelease(is.RegressedRelease) + "）"
-			}
 			fact(c, "回归次数", reg)
 		})
 	})
@@ -161,9 +160,9 @@ func (s *State) header(c *ui.Context, is *api.Issue) {
 
 func fact(c *ui.Context, k, v string) {
 	t := c.Theme()
-	ui.Column(c).Gap(2).Children(func() {
-		ui.Text(c, k).FontSize(11).TextColor(t.TextMuted)
-		ui.Text(c, v).FontSize(13).Selectable()
+	ui.Column(c).Gap(2).MinWidth(0).Children(func() {
+		ui.Text(c, k).FontSize(11).TextColor(t.TextMuted).SingleLine()
+		ui.Text(c, v).FontSize(13).FontFeatures(style.Tnum).SingleLine().Selectable().Tooltip(v)
 	})
 }
 
@@ -293,11 +292,11 @@ func (s *State) switcher(c *ui.Context, id string) {
 					parts = append(parts, d)
 				}
 			}
-			ui.Text(c, strings.Join(parts, " · ")).FontSize(12).TextColor(t.TextMuted).MaxLines(1).Grow(1).Shrink(1)
+			ui.Text(c, strings.Join(parts, " · ")).FontSize(12).FontFeatures(style.Tnum).TextColor(t.TextMuted).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 		} else {
-			ui.Text(c, id).Font("monospace").FontSize(12).TextColor(t.TextMuted).Grow(1)
+			ui.Text(c, id).Font("monospace").FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
 		}
-		ui.Text(c, id).Font("monospace").FontSize(11).TextColor(t.TextMuted).Selectable().NoWrap()
+		ui.Text(c, id).Font("monospace").FontSize(11).TextColor(t.TextMuted).Selectable().SingleLine().MaxWidth(132).Tooltip(id)
 		if ui.Button(c, "最新").Disabled(i <= 0).Clicked() {
 			s.pick(list, 0)
 		}
@@ -491,12 +490,16 @@ func (s *State) timelineTab(c *ui.Context, ev *api.CrashEvent) {
 		kit.EmptyState(c, "用户时间线暂不可用（服务端还没有这个接口）")
 		return
 	}
-	ui.Row(c).Gap(8).Children(func() {
-		ui.Text(c, "用户").FontSize(12).TextColor(t.TextMuted)
-		ui.Text(c, who).Font("monospace").FontSize(12).Selectable()
+	ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Gap(6).AlignItems(ui.Baseline).Children(func() {
+			ui.Text(c, "用户").FontSize(12).TextColor(t.TextMuted)
+			ui.Text(c, who).Font("monospace").FontSize(12).Selectable()
+		})
 		if ev.SessionID != "" {
-			ui.Text(c, "会话").FontSize(12).TextColor(t.TextMuted)
-			ui.Text(c, ev.SessionID).Font("monospace").FontSize(12).Selectable()
+			ui.Row(c).Gap(6).AlignItems(ui.Baseline).Children(func() {
+				ui.Text(c, "会话").FontSize(12).TextColor(t.TextMuted)
+				ui.Text(c, ev.SessionID).Font("monospace").FontSize(12).Selectable()
+			})
 		}
 	})
 	s.timeline.EmptyText = "崩溃前没有这个用户的事件"

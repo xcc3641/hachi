@@ -67,7 +67,7 @@ func KindLabel(k api.TokenKind) string {
 }
 
 var tokenCols = []string{"名称", "种类", "角色", "项目", "前缀", "最后使用", "过期", ""}
-var tokenWidths = []float32{0, 44, 60, 110, 120, 70, 90, 60}
+var tokenWidths = []float32{0, 52, 68, 110, 124, 76, 96, 68}
 
 func (k *tokensTab) view(c *ui.Context) {
 	s, pc := k.s, k.s.pc
@@ -92,25 +92,25 @@ func (k *tokensTab) view(c *ui.Context) {
 					revoked := tk.RevokedMs > 0
 					expired := tk.ExpiresMs > 0 && tk.ExpiresMs <= now.UnixMilli()
 					row(c, fmt.Sprint("token-", tk.ID), revoked || expired, func() {
-						cell(c, 0, tk.Name, false)
-						cell(c, 44, KindLabel(tk.Kind), false)
+						cell(c, tokenWidths[0], tk.Name, false)
+						cell(c, tokenWidths[1], KindLabel(tk.Kind), false)
 						role := "—"
 						if tk.Kind == api.TokenCLI {
 							role = RoleLabel(tk.Role)
 						}
-						cell(c, 60, role, false)
-						cell(c, 110, scope(tk.Projects), true)
-						mono(c, 120, tk.Prefix+"…")
-						cell(c, 70, ago(tk.LastUsedMs, now), true)
+						cell(c, tokenWidths[2], role, false)
+						cell(c, tokenWidths[3], scope(tk.Projects), true)
+						mono(c, tokenWidths[4], tk.Prefix+"…")
+						cell(c, tokenWidths[5], ago(tk.LastUsedMs, now), true)
 						exp := "不过期"
 						if tk.ExpiresMs > 0 {
 							exp = time.UnixMilli(tk.ExpiresMs).In(pc.TZ()).Format("2006-01-02")
 						}
-						cell(c, 90, exp, true)
-						ui.Row(c).Width(60).Justify(ui.End).Children(func() {
+						cell(c, tokenWidths[6], exp, true)
+						ui.Row(c).Width(tokenWidths[7]).Shrink(0).Justify(ui.End).AlignItems(ui.Center).Children(func() {
 							switch {
 							case revoked:
-								cell(c, 0, "已吊销", true)
+								ui.Text(c, "已吊销").SingleLine().FontSize(12).TextColor(t.TextMuted)
 							case ui.Button(c, "吊销").Label("吊销 " + tk.Name).Disabled(s.busy).Clicked():
 								k.revoking, k.revokeT = true, tk
 							}

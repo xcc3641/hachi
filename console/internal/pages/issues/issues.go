@@ -113,11 +113,10 @@ func (s *list) view(c *ui.Context) {
 			s.cursor = -1
 		}
 	}
-	t := c.Theme()
-	ui.Column(c).Grow(1).Padding(style.S5, style.S6).Gap(style.S3).Children(func() {
+	kit.Page(c, func() {
 		s.filterBar(c)
 		s.actionBar(c)
-		style.Card(t, ui.Column(c).Grow(1).Padding(style.S1, style.S2)).Children(func() {
+		kit.TableCard(c, func() {
 			s.first.View(c, func(*api.IssueListResponse) { s.tableView(c) })
 		})
 	})
@@ -137,7 +136,7 @@ func (s *list) debounce(c *ui.Context) {
 
 func (s *list) filterBar(c *ui.Context) {
 	t := c.Theme()
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 		labels := make([]string, len(Statuses))
 		for i, st := range Statuses {
 			labels[i] = st.Label
@@ -174,12 +173,12 @@ func (s *list) filterBar(c *ui.Context) {
 			ui.Text(c, s.countLabel()).FontSize(12).TextColor(t.TextMuted).NoWrap()
 		}
 	})
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-		if ui.SearchField(c, &s.search).Placeholder("搜索标题、culprit、短 ID").Label("搜索 issue").Grow(1).MinWidth(160).Changed() {
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+		if ui.SearchField(c, &s.search).Placeholder("搜索标题、culprit、短 ID").Label("搜索 issue").Grow(1).MinWidth(180).Changed() {
 			s.edited = c.Now()
 		}
-		ui.TextInput(c, &s.filter.Environment).Placeholder("环境").Label("环境").Width(140)
-		ui.TextInput(c, &s.filter.Release).Placeholder("版本（release，完整串）").Label("版本").Width(260)
+		ui.TextInput(c, &s.filter.Environment).Placeholder("环境").Label("环境").Width(132)
+		ui.TextInput(c, &s.filter.Release).Placeholder("版本（release，完整串）").Label("版本").Width(200)
 	})
 }
 
@@ -199,7 +198,7 @@ func (s *list) actionBar(c *ui.Context) {
 	if !can && cur == nil {
 		return
 	}
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 		if can {
 			n := s.pickedCount()
 			label := "勾选 issue 后可批量解决 / 忽略"
@@ -370,7 +369,12 @@ func (s *list) tableView(c *ui.Context) {
 		if row == s.cursor {
 			muted = t.AccentText
 		}
-		cell := ui.Column(c).Grow(1).Cursor(ui.CursorPointer)
+		cell := ui.Column(c).Grow(1).MinWidth(0).Cursor(ui.CursorPointer)
+		if col == 4 || col == 5 {
+			cell.AlignItems(ui.End)
+		} else {
+			cell.AlignItems(ui.Start)
+		}
 		cell.Children(func() {
 			switch col {
 			case 0:
@@ -386,9 +390,9 @@ func (s *list) tableView(c *ui.Context) {
 				label, tone := Badge(is)
 				PillOn(c, label, tone, row == s.cursor)
 			case 4:
-				ui.Text(c, widgets.FormatInt(float64(is.Count))).SingleLine().FontFeatures(style.Tnum).AlignSelf(ui.End)
+				ui.Text(c, widgets.FormatInt(float64(is.Count))).SingleLine().FontFeatures(style.Tnum)
 			case 5:
-				ui.Text(c, widgets.FormatInt(float64(is.UserCount))).SingleLine().FontFeatures(style.Tnum).AlignSelf(ui.End)
+				ui.Text(c, widgets.FormatInt(float64(is.UserCount))).SingleLine().FontFeatures(style.Tnum)
 			case 6:
 				ui.Text(c, RelTime(now, is.LastSeenMs, tz)).SingleLine().FontSize(12).TextColor(muted).Tooltip(time.UnixMilli(is.LastSeenMs).In(tz).Format("2006-01-02 15:04:05"))
 			case 7:
@@ -443,7 +447,7 @@ func PillOn(c *ui.Context, label string, tone Tone, selected bool) ui.Element {
 	if selected {
 		col = c.Theme().AccentText
 	}
-	return ui.Row(c).Gap(5).Padding(2, 7).Radius(style.RadiusChip).AlignItems(ui.Center).Background(col.Alpha(0.1)).AlignSelf(ui.Start).Children(func() {
+	return ui.Row(c).Gap(5).Padding(2, 7).Radius(style.RadiusChip).AlignItems(ui.Center).Background(col.Alpha(0.1)).Shrink(0).Children(func() {
 		ui.Box(c).Size(6, 6).Radius(3).Background(col)
 		ui.Text(c, label).NoWrap().FontSize(11).FontWeight(600).TextColor(col)
 	})

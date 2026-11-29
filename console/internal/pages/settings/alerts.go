@@ -77,7 +77,7 @@ func unsupported(err error) bool {
 }
 
 var ruleCols = []string{"启用", "名称", "触发", "格式", "Webhook", "冷却", "项目", ""}
-var ruleWidths = []float32{44, 110, 90, 56, 0, 50, 90, 110}
+var ruleWidths = []float32{44, 112, 96, 56, 0, 56, 90, 124}
 
 func (a *alertsTab) view(c *ui.Context) {
 	s, pc := a.s, a.s.pc
@@ -111,7 +111,7 @@ func (a *alertsTab) view(c *ui.Context) {
 				headRow(c, ruleCols, ruleWidths)
 				for _, r := range list {
 					row(c, fmt.Sprint("rule-", r.ID), !r.Enabled, func() {
-						ui.Row(c).Width(44).Children(func() {
+						ui.Row(c).Width(ruleWidths[0]).Shrink(0).AlignItems(ui.Center).Children(func() {
 							on := r.Enabled
 							if ui.Switch(c, &on).Label("启用 " + r.Name).Disabled(s.busy).Changed() {
 								id := r.ID
@@ -121,13 +121,13 @@ func (a *alertsTab) view(c *ui.Context) {
 								}, a.list.Refresh)
 							}
 						})
-						cell(c, 110, r.Name, false)
-						cell(c, 90, TriggerLabel(r.Trigger), false)
-						cell(c, 56, string(r.Format), true)
-						mono(c, 0, r.WebhookURL)
-						cell(c, 50, fmt.Sprintf("%d 分", r.CooldownMs/60000), true)
-						cell(c, 90, scope(r.Projects), true)
-						ui.Row(c).Width(110).Gap(6).Justify(ui.End).Children(func() {
+						cell(c, ruleWidths[1], r.Name, false)
+						cell(c, ruleWidths[2], TriggerLabel(r.Trigger), false)
+						cell(c, ruleWidths[3], string(r.Format), true)
+						mono(c, ruleWidths[4], r.WebhookURL)
+						cell(c, ruleWidths[5], fmt.Sprintf("%d 分", r.CooldownMs/60000), true)
+						cell(c, ruleWidths[6], scope(r.Projects), true)
+						ui.Row(c).Width(ruleWidths[7]).Shrink(0).Gap(6).Justify(ui.End).AlignItems(ui.Center).Children(func() {
 							if ui.Button(c, "编辑").Label("编辑 " + r.Name).Clicked() {
 								a.edit(r)
 							}

@@ -109,7 +109,7 @@ func (a *aboutTab) view(c *ui.Context, s *state) {
 }
 
 var serverCols = []string{"名称", "地址", "环境", "状态", "角色", "上次连接", "通知", ""}
-var serverWidths = []float32{120, 0, 84, 64, 56, 84, 40, 196}
+var serverWidths = []float32{104, 0, 128, 68, 56, 72, 42, 206}
 
 func (a *aboutTab) serverList(c *ui.Context, s *state) {
 	pc := s.pc
@@ -121,54 +121,58 @@ func (a *aboutTab) serverList(c *ui.Context, s *state) {
 				a.adding, a.addAddr, a.addName, a.addErr = true, conn.DefaultServer, "", ""
 			}
 		})
-		headRow(c, serverCols, serverWidths)
-		for _, v := range list {
-			id := v.ID
-			row(c, "srv-"+id, false, func() {
-				name := v.Name
-				if v.Current {
-					name = "● " + name
-				}
-				cell(c, serverWidths[0], name, false)
-				mono(c, serverWidths[1], v.Addr)
-				env := v.Env.Label()
-				if ui.Select(c.Key("env-"+id), &env, envLabels).Label(v.Name + " 环境").Width(serverWidths[2]).Changed() {
-					e := servers.Local
-					if env == servers.Production.Label() {
-						e = servers.Production
+		listBox(c, 940, func() {
+			headRow(c, serverCols, serverWidths)
+			for _, v := range list {
+				id := v.ID
+				row(c, "srv-"+id, false, func() {
+					name := v.Name
+					if v.Current {
+						name = "● " + name
 					}
-					pc.Servers().SetEnv(id, e)
-				}
-				label, color := kit.StateLabel(t, v.State)
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Width(serverWidths[3]).Children(func() {
-					kit.Dot(c, color)
-					ui.Text(c, label).FontSize(12).SingleLine()
+					cell(c, serverWidths[0], name, false)
+					mono(c, serverWidths[1], v.Addr)
+					env := v.Env.Label()
+					ui.Row(c).Width(serverWidths[2]).Shrink(0).AlignItems(ui.Center).Children(func() {
+						if ui.Select(c.Key("env-"+id), &env, envLabels).Label(v.Name + " 环境").Width(serverWidths[2]).Changed() {
+							e := servers.Local
+							if env == servers.Production.Label() {
+								e = servers.Production
+							}
+							pc.Servers().SetEnv(id, e)
+						}
+					})
+					label, color := kit.StateLabel(t, v.State)
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Width(serverWidths[3]).Shrink(0).Children(func() {
+						kit.Dot(c, color)
+						ui.Text(c, label).FontSize(12).SingleLine()
+					})
+					role := "—"
+					if v.Me != nil {
+						role = RoleLabel(v.Me.Role)
+					}
+					cell(c, serverWidths[4], role, true)
+					cell(c, serverWidths[5], ago(v.SeenMs, time.Now()), true)
+					on := v.NotifyOn()
+					ui.Row(c).Width(serverWidths[6]).Shrink(0).AlignItems(ui.Center).Children(func() {
+						if ui.Switch(c.Key("notify-"+id), &on).Label(v.Name + " 通知").Changed() {
+							pc.Servers().SetNotify(id, on)
+						}
+					})
+					ui.Row(c).Gap(6).Width(serverWidths[7]).Shrink(0).Justify(ui.End).AlignItems(ui.Center).Children(func() {
+						if ui.Button(c.Key("ren-"+id), "改名").Label("改名 " + v.Name).Clicked() {
+							a.renaming, a.renameID, a.newName, a.renErr = true, id, v.Name, ""
+						}
+						if ui.Button(c.Key("pair-"+id), "重新配对").Label("重新配对 " + v.Name).Clicked() {
+							pc.Servers().Repair(id)
+						}
+						if ui.Button(c.Key("del-"+id), "删除").Label("删除 " + v.Name).Disabled(len(list) < 2).Clicked() {
+							a.deleting, a.delSrv = true, v
+						}
+					})
 				})
-				role := "—"
-				if v.Me != nil {
-					role = RoleLabel(v.Me.Role)
-				}
-				cell(c, serverWidths[4], role, true)
-				cell(c, serverWidths[5], ago(v.SeenMs, time.Now()), true)
-				on := v.NotifyOn()
-				ui.Row(c).Width(serverWidths[6]).Children(func() {
-					if ui.Switch(c.Key("notify-"+id), &on).Label(v.Name + " 通知").Changed() {
-						pc.Servers().SetNotify(id, on)
-					}
-				})
-				ui.Row(c).Gap(6).Width(serverWidths[7]).Justify(ui.End).Children(func() {
-					if ui.Button(c.Key("ren-"+id), "改名").Label("改名 " + v.Name).Clicked() {
-						a.renaming, a.renameID, a.newName, a.renErr = true, id, v.Name, ""
-					}
-					if ui.Button(c.Key("pair-"+id), "重新配对").Label("重新配对 " + v.Name).Clicked() {
-						pc.Servers().Repair(id)
-					}
-					if ui.Button(c.Key("del-"+id), "删除").Label("删除 " + v.Name).Disabled(len(list) < 2).Clicked() {
-						a.deleting, a.delSrv = true, v
-					}
-				})
-			})
-		}
+			}
+		})
 		ui.Text(c, "每台服务器各自的设备凭据在钥匙串里，按地址分开；切换不会断开别的。环境按地址推断（本机 / 内网 = 本地），线上时窗口顶部有橙色色带。").FontSize(12).TextColor(t.TextMuted)
 	}).Label("服务器列表")
 }

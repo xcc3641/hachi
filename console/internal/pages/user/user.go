@@ -19,6 +19,7 @@ import (
 	"github.com/xcc3641/hachi/console/internal/nav"
 	"github.com/xcc3641/hachi/console/internal/pages/internal/anakit"
 	"github.com/xcc3641/hachi/console/internal/pages/internal/filterbar"
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/console/internal/widgets"
 	"github.com/xcc3641/hachi/pkg/api"
 	"github.com/xcc3641/hachi/pkg/api/client"
@@ -102,11 +103,11 @@ func (s *state) view(c *ui.Context) {
 	if len(s.tl.Items) != s.rowsN {
 		s.rows, s.rowsN = anakit.ByDay(s.tl.Items, pc.TZ()), len(s.tl.Items)
 	}
-	ui.Row(c).Grow(1).Padding(20).Gap(16).AlignItems(ui.Stretch).Children(func() {
-		ui.Scroll(c).Width(360).Children(func() {
-			ui.Column(c).Gap(12).Children(func() { s.profile(c) })
+	ui.Row(c).Grow(1).Padding(style.S6).Gap(style.S4).AlignItems(ui.Stretch).Children(func() {
+		ui.Scroll(c).Width(360).Shrink(0).Children(func() {
+			ui.Column(c).Gap(style.S4).Children(func() { s.profile(c) })
 		})
-		kit.Card(c, func() { s.timeline(c) }).Grow(1).Basis(0).Label("时间线")
+		kit.Card(c, func() { s.timeline(c) }).Grow(1).Basis(0).MinWidth(0).Label("时间线")
 	})
 }
 
@@ -260,15 +261,15 @@ func (s *state) row(c *ui.Context, r anakit.TimelineRow) {
 		cr := it.Crash
 		row := ui.Row(c).Gap(10).Padding(5, 6).Radius(6).AlignItems(ui.Center).Background(t.Danger.Alpha(0.08)).
 			Cursor(ui.CursorPointer).Children(func() {
-			ui.Text(c, clock).Font("monospace").FontSize(12).TextColor(t.TextMuted).Width(64)
-			ui.Text(c, "崩溃").FontSize(11).Bold().TextColor(t.Danger).Width(40)
-			ui.Text(c, cr.ShortID).Font("monospace").FontSize(12).Bold().TextColor(t.Danger).NoWrap()
+			ui.Text(c, clock).Font("monospace").FontSize(12).TextColor(t.TextMuted).Width(64).Shrink(0)
+			ui.Text(c, "崩溃").FontSize(11).Bold().TextColor(t.Danger).Width(40).Shrink(0)
+			ui.Text(c, cr.ShortID).Font("monospace").FontSize(12).Bold().TextColor(t.Danger).NoWrap().Shrink(0)
 			title := cr.Title
 			if title == "" {
 				title = "（没有摘要）"
 			}
-			ui.Text(c, title).SingleLine().Grow(1)
-			ui.Text(c, join(string(cr.Level), cr.Release)).FontSize(11).TextColor(t.TextMuted).NoWrap()
+			ui.Text(c, title).SingleLine().Grow(1).MinWidth(0)
+			ui.Text(c, join(string(cr.Level), cr.Release)).FontSize(11).TextColor(t.TextMuted).NoWrap().Shrink(0)
 		}).Role(ui.RoleButton).Label("打开 " + cr.ShortID)
 		if row.Clicked() && cr.ShortID != "" {
 			s.pc.OpenIssue(cr.ShortID)
@@ -280,11 +281,11 @@ func (s *state) row(c *ui.Context, r anakit.TimelineRow) {
 		return
 	}
 	ui.Row(c).Gap(10).Padding(5, 6).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, clock).Font("monospace").FontSize(12).TextColor(t.TextMuted).Width(64)
-		ui.Text(c, "事件").FontSize(11).TextColor(t.TextMuted).Width(40)
-		ui.Text(c, e.Name).SingleLine().Width(140)
-		ui.Text(c, anakit.PropSummary(e.Props, 4, 24, 110)).SingleLine().Font("monospace").FontSize(12).TextColor(t.TextMuted).Grow(1)
-		ui.Text(c, join(e.Platform, e.AppVersion)).FontSize(11).TextColor(t.TextMuted).NoWrap()
+		ui.Text(c, clock).Font("monospace").FontSize(12).TextColor(t.TextMuted).Width(64).Shrink(0)
+		ui.Text(c, "事件").FontSize(11).TextColor(t.TextMuted).Width(40).Shrink(0)
+		ui.Text(c, e.Name).SingleLine().Width(140).Shrink(0)
+		ui.Text(c, anakit.PropSummary(e.Props, 4, 24, 110)).SingleLine().Font("monospace").FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+		ui.Text(c, join(e.Platform, e.AppVersion)).FontSize(11).TextColor(t.TextMuted).NoWrap().Shrink(0)
 	})
 }
 

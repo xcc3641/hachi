@@ -24,7 +24,7 @@ func RangePicker(c *ui.Context, r *nav.TimeRange, now time.Time) bool {
 		labels[i] = p.Label()
 	}
 	changed := false
-	ui.Row(c).Gap(8).Children(func() {
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 		if r.Preset == nav.Custom {
 			if ui.DateInput(c, &r.From).Label("开始日期").Changed() {
 				changed = true

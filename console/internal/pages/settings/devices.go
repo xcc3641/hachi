@@ -52,7 +52,7 @@ func (d *devicesTab) init(s *state) {
 }
 
 var deviceCols = []string{"名称", "角色", "项目范围", "配对时间", "最后使用", ""}
-var deviceWidths = []float32{0, 70, 140, 110, 80, 130}
+var deviceWidths = []float32{0, 68, 136, 128, 80, 128}
 
 func (d *devicesTab) view(c *ui.Context) {
 	s, pc := d.s, d.s.pc
@@ -77,17 +77,17 @@ func (d *devicesTab) view(c *ui.Context) {
 						continue
 					}
 					row(c, fmt.Sprint("device-", dv.ID), false, func() {
-						ui.Row(c).Gap(6).Grow(1).MinWidth(0).AlignItems(ui.Center).Children(func() {
+						ui.Row(c).Gap(6).Grow(1).Basis(0).MinWidth(0).AlignItems(ui.Center).Children(func() {
 							ui.Text(c, dv.Name).FontSize(12).SingleLine().Shrink(1)
 							if dv.Current {
 								tag(c, "这台", t.Accent)
 							}
 						})
-						cell(c, 70, RoleLabel(dv.Role), false)
-						cell(c, 140, scope(dv.Projects), true)
-						cell(c, 110, when(dv.CreatedMs, pc.TZ()), true)
-						cell(c, 80, ago(dv.LastUsedMs, now), true)
-						ui.Row(c).Width(130).Gap(6).Justify(ui.End).Children(func() {
+						cell(c, deviceWidths[1], RoleLabel(dv.Role), false)
+						cell(c, deviceWidths[2], scope(dv.Projects), true)
+						cell(c, deviceWidths[3], when(dv.CreatedMs, pc.TZ()), true)
+						cell(c, deviceWidths[4], ago(dv.LastUsedMs, now), true)
+						ui.Row(c).Width(deviceWidths[5]).Shrink(0).Gap(6).Justify(ui.End).AlignItems(ui.Center).Children(func() {
 							if ui.Button(c, "改名").Label("改名 " + dv.Name).Clicked() {
 								d.renaming, d.renameID, d.renameText = true, dv.ID, dv.Name
 							}
@@ -227,7 +227,7 @@ func (d *devicesTab) codeView(c *ui.Context) {
 	left := time.UnixMilli(code.ExpiresMs).Sub(c.Now())
 	ui.Text(c, "配对码").FontWeight(650).FontSize(16)
 	ui.Text(c, fmt.Sprintf("角色 %s · %s · 只能用一次", RoleLabel(code.Role), scope(code.Projects))).FontSize(12).TextColor(t.TextMuted)
-	ui.Row(c).Gap(6).Justify(ui.Center).Padding(6, 0).Children(func() {
+	ui.Row(c).Gap(6).Justify(ui.Center).AlignItems(ui.Center).Padding(6, 0).Children(func() {
 		for i, r := range code.Code {
 			if i == 4 {
 				ui.Text(c, "–").FontSize(28).TextColor(t.TextMuted)

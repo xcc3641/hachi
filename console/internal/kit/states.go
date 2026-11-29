@@ -112,7 +112,7 @@ func IconBadge(c *ui.Context, ic *ui.SVG, color ui.Color, size float32) ui.Eleme
 // title, and an optional right-side slot (range hint, alert count, etc.).
 func SectionHeader(c *ui.Context, ic *ui.SVG, title string, right func()) ui.Element {
 	t := c.Theme()
-	return ui.Row(c).Gap(style.S2).AlignItems(ui.Center).Padding(2, 2, 0, 2).Children(func() {
+	return ui.Row(c).Gap(style.S2).AlignItems(ui.Center).Padding(2, 0, 0, 0).Children(func() {
 		if ic != nil {
 			ui.Icon(c, ic).Size(14, 14).TextColor(t.TextMuted)
 		}
@@ -161,6 +161,19 @@ func ScrollPage(c *ui.Context, fn func()) ui.Element {
 	})
 }
 
+// Page is a full-height flex page (tables, split views), matching
+// ScrollPage's 24 DIP outer inset and 16 DIP section gap.
+func Page(c *ui.Context, fn func()) ui.Element {
+	return ui.Column(c).Grow(1).Padding(style.S6).Gap(style.S4).Children(fn)
+}
+
+// TableCard is a full-height card frame around a virtual table and its
+// optional footer.
+func TableCard(c *ui.Context, fn func()) ui.Element {
+	t := c.Theme()
+	return style.Card(t, ui.Column(c).Grow(1).Padding(style.S2, style.S3).Gap(style.S2)).Children(fn)
+}
+
 // Placeholder is the view of a page another card builds: its title and
 // which card.
 func Placeholder(title, card string) nav.View {
@@ -175,10 +188,16 @@ func Placeholder(title, card string) nav.View {
 
 // KeyValue is a row of a muted label and a value, for detail cards.
 func KeyValue(c *ui.Context, key, value string) ui.Element {
+	return KeyValueWidth(c, 96, key, value)
+}
+
+// KeyValueWidth is KeyValue with a custom key column width, baseline-aligned
+// so muted labels and body values sit on the same typographic line.
+func KeyValueWidth(c *ui.Context, keyWidth float32, key, value string) ui.Element {
 	t := c.Theme()
-	return ui.Row(c).Gap(12).Children(func() {
-		ui.Text(c, key).Width(96).FontSize(12).TextColor(t.TextMuted)
-		ui.Text(c, value).Selectable().Grow(1)
+	return ui.Row(c).Gap(style.S3).AlignItems(ui.Baseline).Children(func() {
+		ui.Text(c, key).Width(keyWidth).Shrink(0).FontSize(style.SizeSmall).TextColor(t.TextMuted)
+		ui.Text(c, value).FontSize(style.SizeBody).FontFeatures(style.Tnum).Selectable().Grow(1).MinWidth(0)
 	})
 }
 
@@ -186,7 +205,7 @@ func KeyValue(c *ui.Context, key, value string) ui.Element {
 // It reports which was clicked.
 func Pager(c *ui.Context, label string, hasPrev, hasNext bool) (prev, next bool) {
 	t := c.Theme()
-	ui.Row(c).Gap(8).Padding(8, 0).Children(func() {
+	ui.Row(c).Gap(8).Padding(8, 0).AlignItems(ui.Center).Children(func() {
 		ui.Text(c, label).FontSize(12).TextColor(t.TextMuted).Grow(1)
 		prev = ui.Button(c, "上一页").Disabled(!hasPrev).Clicked()
 		next = ui.Button(c, "下一页").Disabled(!hasNext).Clicked()

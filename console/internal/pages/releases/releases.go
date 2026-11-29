@@ -15,6 +15,7 @@ import (
 	"github.com/xcc3641/hachi/console/internal/kit"
 	"github.com/xcc3641/hachi/console/internal/nav"
 	"github.com/xcc3641/hachi/console/internal/pages/issues"
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/console/internal/widgets"
 	"github.com/xcc3641/hachi/pkg/api"
 	"github.com/xcc3641/hachi/pkg/api/client"
@@ -88,13 +89,13 @@ func (s *state) view(c *ui.Context) {
 	s.res.EmptyText = "这个项目还没有版本"
 	s.res.Empty = func(d *data) bool { return len(d.Releases) == 0 }
 	s.res.Use(c, pc, p.Slug, pc.Range().Key())
-	ui.Column(c).Grow(1).Padding(16, 20).Gap(12).Children(func() {
+	kit.Page(c, func() {
 		s.res.View(c, func(d *data) {
 			if s.cursor >= len(d.Releases) {
 				s.cursor = -1
 			}
 			kit.Card(c, func() { widgets.RankBars(c, Ranking(d.Releases)) })
-			s.tableView(c, d)
+			kit.TableCard(c, func() { s.tableView(c, d) })
 			if s.cursor >= 0 {
 				s.detail(c, d, d.Releases[s.cursor])
 			}
@@ -132,13 +133,13 @@ func (s *state) tableView(c *ui.Context, d *data) {
 				issues.OpenWithRelease(s.pc.Go, r.Version)
 			}
 		case 1:
-			ui.Text(c, crashfmt.Time(r.FirstEventMs, tz)).SingleLine().FontSize(12)
+			ui.Text(c, crashfmt.Time(r.FirstEventMs, tz)).SingleLine().FontSize(12).FontFeatures(style.Tnum)
 		case 2:
-			ui.Text(c, crashfmt.Time(r.LastEventMs, tz)).SingleLine().FontSize(12)
+			ui.Text(c, crashfmt.Time(r.LastEventMs, tz)).SingleLine().FontSize(12).FontFeatures(style.Tnum)
 		case 3:
-			ui.Text(c, widgets.FormatInt(float64(r.IssueCount))).SingleLine().AlignSelf(ui.End)
+			ui.Text(c, widgets.FormatInt(float64(r.IssueCount))).SingleLine().FontFeatures(style.Tnum)
 		case 4:
-			ui.Text(c, widgets.FormatInt(float64(r.EventCount))).SingleLine().AlignSelf(ui.End)
+			ui.Text(c, widgets.FormatInt(float64(r.EventCount))).SingleLine().FontFeatures(style.Tnum)
 		case 5:
 			label, tone := Symbols(r)
 			issues.PillOn(c, label, tone, row == s.cursor)
@@ -171,7 +172,7 @@ func compactMeter(c *ui.Context, rate float64, selected bool) {
 		col = c.Theme().Warning
 	}
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-		ui.Text(c, widgets.Percent.Full(rate)).NoWrap().FontSize(12).Bold().TextColor(col).Width(52).TextAlign(ui.End)
+		ui.Text(c, widgets.Percent.Full(rate)).NoWrap().FontSize(12).Bold().FontFeatures(style.Tnum).TextColor(col).Width(52).Shrink(0).TextAlign(ui.End)
 		ui.Meter(c, rate, 0, 1, &ui.MeterLevels{Warning: d.Warning, Critical: d.Critical}).Label(d.Label).Width(90)
 	})
 }
@@ -200,9 +201,9 @@ func (s *state) detail(c *ui.Context, d *data, r api.Release) {
 			ui.Text(c, "缺的符号文件（上传后用 hachi admin reprocess 重新还原）").FontSize(12).TextColor(t.TextMuted)
 			ui.Column(c).Gap(4).Selectable().Children(func() {
 				for i, m := range miss {
-					ui.Row(c.Key(i)).Gap(12).Children(func() {
-						ui.Text(c, m.DebugID).Font("monospace").FontSize(12).Width(300)
-						ui.Text(c, m.KindsText()).FontSize(12).TextColor(t.Warning)
+					ui.Row(c.Key(i)).Gap(12).AlignItems(ui.Baseline).Children(func() {
+						ui.Text(c, m.DebugID).Font("monospace").FontSize(12).Width(300).Shrink(0)
+						ui.Text(c, m.KindsText()).FontSize(12).TextColor(t.Warning).Grow(1).MinWidth(0)
 					})
 				}
 			})

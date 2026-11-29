@@ -18,6 +18,7 @@ import (
 	"github.com/xcc3641/hachi/console/internal/nav"
 	"github.com/xcc3641/hachi/console/internal/pages/internal/anakit"
 	"github.com/xcc3641/hachi/console/internal/pages/internal/filterbar"
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/console/internal/widgets"
 	"github.com/xcc3641/hachi/pkg/api"
 	"github.com/xcc3641/hachi/pkg/api/client"
@@ -115,7 +116,7 @@ func (s *state) view(c *ui.Context) {
 			}
 			return r.Events, r.NextCursor, nil
 		})
-	ui.Column(c).Grow(1).Padding(20).Gap(12).Children(func() {
+	kit.Page(c, func() {
 		kit.Card(c, func() {
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Wrap().Children(func() {
 				ui.Text(c, "事件").FontSize(12).TextColor(t.TextMuted)
@@ -128,11 +129,11 @@ func (s *state) view(c *ui.Context) {
 			})
 			filterbar.Bar(c, &s.meta, &s.bar)
 		}).Label("事件流条件")
-		ui.Row(c).Grow(1).Gap(12).AlignItems(ui.Stretch).Children(func() {
-			ui.Column(c).Grow(1).Basis(0).MinWidth(0).Gap(6).Children(func() {
+		ui.Row(c).Grow(1).Gap(style.S4).AlignItems(ui.Stretch).Children(func() {
+			kit.TableCard(c, func() {
 				s.list.View(c, pc, "这段时间没有匹配的事件", func(items []api.Event) { s.tableView(c, items) })
 				s.footer(c)
-			})
+			}).Basis(0).MinWidth(0)
 			if s.selected >= 0 && s.selected < len(s.list.Items) {
 				s.detail(c, s.list.Items[s.selected])
 			}
@@ -242,9 +243,11 @@ func (s *state) detail(c *ui.Context, e api.Event) {
 				}
 			}
 		})
-		if ui.Button(c, "查看这个用户").Clicked() {
-			s.pc.Go("/users/" + url.PathEscape(e.DistinctID))
-		}
+		ui.Row(c).Children(func() {
+			if ui.Button(c, "查看这个用户").Clicked() {
+				s.pc.Go("/users/" + url.PathEscape(e.DistinctID))
+			}
+		})
 		ui.Divider(c)
 		js := anakit.PrettyJSON(e.Props)
 		if len(e.Props) == 0 {
@@ -267,9 +270,9 @@ func (s *state) detail(c *ui.Context, e api.Event) {
 // all of it in the tooltip and the copy.
 func kv(c *ui.Context, key, value string) {
 	t := c.Theme()
-	ui.Row(c).Gap(12).Children(func() {
-		ui.Text(c, key).Width(72).FontSize(12).TextColor(t.TextMuted)
-		ui.Text(c, value).SingleLine().Grow(1).Basis(0).Tooltip(value)
+	ui.Row(c).Gap(12).AlignItems(ui.Baseline).Children(func() {
+		ui.Text(c, key).Width(72).Shrink(0).FontSize(style.SizeSmall).TextColor(t.TextMuted)
+		ui.Text(c, value).SingleLine().FontSize(style.SizeBody).FontFeatures(style.Tnum).Grow(1).Basis(0).MinWidth(0).Tooltip(value)
 	})
 }
 

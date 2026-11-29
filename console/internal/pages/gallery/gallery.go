@@ -13,6 +13,7 @@ import (
 
 	"github.com/xcc3641/hachi/console/internal/kit"
 	"github.com/xcc3641/hachi/console/internal/nav"
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/console/internal/widgets"
 )
 
@@ -144,7 +145,7 @@ func NewState() *State {
 
 func (g *State) view(c *ui.Context, pc nav.PageContext) {
 	ui.Column(c).Grow(1).Children(func() {
-		ui.Row(c).Padding(12, 20, 0, 20).Children(func() {
+		ui.Row(c).Padding(12, style.S6, 0, style.S6).Children(func() {
 			ui.Segmented(c, &g.tab, Tabs...).Label("样例")
 		})
 		ui.Column(c.Key(g.tab)).Grow(1).Children(func() {
@@ -224,7 +225,7 @@ var tableColumns = []ui.TableColumn{
 // rows made on demand, the selected row's muted text in AccentText.
 func (g *State) tableTab(c *ui.Context) {
 	t := c.Theme()
-	ui.Column(c).Grow(1).Padding(16, 20).Gap(10).Children(func() {
+	ui.Column(c).Grow(1).Padding(style.S5, style.S6).Gap(10).Children(func() {
 		ui.Row(c).Gap(8).Children(func() {
 			ui.Text(c, fmt.Sprintf("%s 行", widgets.FormatInt(eventRows))).TextColor(t.TextMuted)
 			if g.tableRow >= 0 {
@@ -268,7 +269,7 @@ func (g *State) tableTab(c *ui.Context) {
 // only the rows built), selectable, and 复制为 Markdown.
 func (g *State) stackTab(c *ui.Context, pc nav.PageContext) {
 	t := c.Theme()
-	ui.Column(c).Grow(1).Padding(16, 20).Gap(12).Children(func() {
+	ui.Column(c).Grow(1).Padding(style.S5, style.S6).Gap(12).Children(func() {
 		ui.Row(c).Gap(10).Children(func() {
 			ui.Column(c).Gap(4).Grow(1).Selectable().Children(func() {
 				ui.Text(c, crashTitle).Bold().FontSize(16).TextColor(t.Danger)

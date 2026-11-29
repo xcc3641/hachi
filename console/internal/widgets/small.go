@@ -188,7 +188,7 @@ func StatCard(c *ui.Context, d StatData) ui.Element {
 		deltaTip = "对比上一周期"
 	}
 
-	return ui.Column(c).Gap(8).Padding(14, 16).Radius(12).MinWidth(172).Grow(1).Basis(0).
+	return ui.Column(c).Gap(8).Padding(14, 16).Radius(12).MinWidth(176).Grow(1).Basis(0).
 		Background(pal.Plot).Border(1, pal.Hairline).Label(d.Title + " " + valText).Children(func() {
 		// Header row: metric title + semantic icon badge.
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -224,7 +224,7 @@ func StatCard(c *ui.Context, d StatData) ui.Element {
 		}
 
 		// Comparison pill + sparkline row.
-		ui.Row(c).Gap(8).AlignItems(ui.Center).MinHeight(26).Children(func() {
+		ui.Row(c).Gap(6).AlignItems(ui.Center).MinHeight(26).Children(func() {
 			if deltaText != "" {
 				col := pal.Muted
 				good := deltaSign > 0
@@ -244,7 +244,7 @@ func StatCard(c *ui.Context, d StatData) ui.Element {
 			}
 			ui.Spacer(c)
 			if len(d.Spark) > 0 {
-				Sparkline(c, d.Spark, accent, 64, 26)
+				Sparkline(c, d.Spark, accent, 54, 24).Shrink(0)
 			}
 		})
 		if d.Note != "" {

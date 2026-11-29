@@ -328,7 +328,7 @@ func statShell(c *ui.Context, title string, ic *ui.SVG, col ui.Color, fn func())
 	if col.A == 0 {
 		col = pal.Color(0)
 	}
-	return ui.Column(c).Gap(8).Padding(14, 16).Radius(style.RadiusCard).MinWidth(172).Grow(1).Basis(0).
+	return ui.Column(c).Gap(8).Padding(14, 16).Radius(style.RadiusCard).MinWidth(176).Grow(1).Basis(0).
 		Background(pal.Plot).Border(1, pal.Hairline).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, title).SingleLine().FontSize(12).FontWeight(500).TextColor(pal.Muted).Grow(1).MinWidth(0)
@@ -530,7 +530,7 @@ func sumAll(vs []float64) float64 {
 // --- the charts ---
 
 func half(c *ui.Context, label string, fn func()) {
-	kit.Card(c, fn).Grow(1).Basis(0).Label(label)
+	kit.Card(c, fn).Grow(1).Basis(0).MinWidth(0).Label(label)
 }
 
 func (s *state) usersChart(c *ui.Context) {
@@ -646,18 +646,18 @@ func (s *state) recentIssues(c *ui.Context) {
 
 func (s *state) issueRow(c *ui.Context, r recent) {
 	t := c.Theme()
-	row := ui.Row(c).Gap(12).Padding(8, 10).Radius(8).AlignItems(ui.Center).Cursor(ui.CursorPointer).Children(func() {
+	row := ui.Row(c).Gap(10).Padding(6, 6).Radius(8).AlignItems(ui.Center).Cursor(ui.CursorPointer).Children(func() {
 		tag, col := "新", t.Accent
 		if r.regressed {
 			tag, col = "回归", t.Danger
 		}
-		ui.Row(c).Width(40).Children(func() { kit.Chip(c, tag, col) })
+		ui.Row(c).Width(44).Shrink(0).Children(func() { kit.Chip(c, tag, col) })
 		ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
 			ui.Text(c, r.Title).SingleLine().FontSize(13)
 			ui.Text(c, r.ShortID).FontSize(11).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap()
 		})
-		ui.Text(c, fmt.Sprintf("%d 次 · %d 人", r.Count, r.UserCount)).FontSize(11).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap()
-		ui.Text(c, anakit.Relative(r.when, time.Now(), s.pc.TZ())).FontSize(11).TextColor(t.TextMuted).NoWrap()
+		ui.Text(c, fmt.Sprintf("%d 次 · %d 人", r.Count, r.UserCount)).MinWidth(84).Shrink(0).TextAlign(ui.End).FontSize(11).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap()
+		ui.Text(c, anakit.Relative(r.when, time.Now(), s.pc.TZ())).Width(60).Shrink(0).TextAlign(ui.End).FontSize(11).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap()
 	}).Role(ui.RoleButton).Label("打开 " + r.ShortID)
 	if row.Hovered() {
 		row.Background(t.SurfaceHover)
@@ -696,7 +696,7 @@ func (s *state) ingestLine(c *ui.Context) {
 	if len(parts) == 0 {
 		return
 	}
-	style.Card(t, ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(10, 14)).Children(func() {
+	style.Card(t, ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(12, style.S5)).Children(func() {
 		ui.Icon(c, kit.IconHeartPulse).Size(15, 15).TextColor(worst)
 		kit.Dot(c, worst)
 		ui.Text(c, "摄入健康").FontSize(12).FontWeight(600)

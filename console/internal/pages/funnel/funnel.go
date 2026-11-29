@@ -18,6 +18,7 @@ import (
 	"github.com/xcc3641/hachi/console/internal/nav"
 	"github.com/xcc3641/hachi/console/internal/pages/internal/anakit"
 	"github.com/xcc3641/hachi/console/internal/pages/internal/filterbar"
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/console/internal/widgets"
 	"github.com/xcc3641/hachi/pkg/api"
 	"github.com/xcc3641/hachi/pkg/api/client"
@@ -245,13 +246,13 @@ func (s *state) result(c *ui.Context, r *api.FunnelResponse) {
 	ui.Divider(c)
 	rows := anakit.FunnelRows(r.Overall.Steps)
 	ui.Column(c).Gap(2).Selectable().Children(func() {
-		ui.Row(c).Gap(12).Padding(4, 6).Children(func() {
+		ui.Row(c).Gap(12).Padding(4, 6).AlignItems(ui.Center).Children(func() {
 			for _, col := range tableCols {
 				cell(c, col.title, col.w, t.TextMuted, true)
 			}
 		})
 		for i, rw := range rows {
-			ui.Row(c.Key(i)).Gap(12).Padding(4, 6).Children(func() {
+			ui.Row(c.Key(i)).Gap(12).Padding(4, 6).AlignItems(ui.Center).Children(func() {
 				cell(c, fmt.Sprintf("%d. %s", i+1, rw.Name), 0, t.Text, false)
 				cell(c, widgets.FormatInt(float64(rw.Users)), 80, t.Text, false)
 				cell(c, rw.FromPrev, 90, t.Text, false)
@@ -261,7 +262,7 @@ func (s *state) result(c *ui.Context, r *api.FunnelResponse) {
 			})
 		}
 	})
-	ui.Text(c, "总转化 "+widgets.Percent.Full(anakit.Overall(r.Overall.Steps))).FontSize(12).TextColor(t.TextMuted)
+	ui.Text(c, "总转化 "+widgets.Percent.Full(anakit.Overall(r.Overall.Steps))).FontSize(12).FontFeatures(style.Tnum).TextColor(t.TextMuted).Padding(2, 6)
 	if len(r.Breakdowns) > 0 {
 		s.breakdowns(c, r)
 	}
@@ -270,9 +271,9 @@ func (s *state) result(c *ui.Context, r *api.FunnelResponse) {
 func cell(c *ui.Context, text string, w float32, col ui.Color, head bool) {
 	e := ui.Text(c, text).SingleLine().FontSize(12).TextColor(col)
 	if w > 0 {
-		e.Width(w).TextAlign(ui.End)
+		e.Width(w).Shrink(0).TextAlign(ui.End).FontFeatures(style.Tnum)
 	} else {
-		e.Grow(1).Basis(0)
+		e.Grow(1).Basis(0).MinWidth(0)
 	}
 	if head {
 		e.Bold()
@@ -286,7 +287,7 @@ func (s *state) breakdowns(c *ui.Context, r *api.FunnelResponse) {
 	n := len(r.Overall.Steps)
 	ui.Text(c, "按 "+filterbar.PropText(filterbar.ParseProp(s.breakdown))+" 拆分").FontWeight(600).FontSize(13).Margin(8, 0, 0, 0)
 	ui.Column(c).Gap(2).Selectable().Children(func() {
-		ui.Row(c).Gap(12).Padding(4, 6).Children(func() {
+		ui.Row(c).Gap(12).Padding(4, 6).AlignItems(ui.Center).Children(func() {
 			cell(c, "值", 0, t.TextMuted, true)
 			for k := range n {
 				cell(c, fmt.Sprintf("第 %d 步", k+1), 72, t.TextMuted, true)
@@ -299,7 +300,7 @@ func (s *state) breakdowns(c *ui.Context, r *api.FunnelResponse) {
 			if isCountry {
 				name = kit.CountryBreakdownLabel(name)
 			}
-			ui.Row(c.Key(i)).Gap(12).Padding(4, 6).Children(func() {
+			ui.Row(c.Key(i)).Gap(12).Padding(4, 6).AlignItems(ui.Center).Children(func() {
 				cell(c, name, 0, t.Text, false)
 				for k := range n {
 					v := "—"

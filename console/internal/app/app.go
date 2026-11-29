@@ -577,7 +577,7 @@ func (a *App) unknownBar(c *ui.Context) {
 	}
 	t := c.Theme()
 	_, addrErr := conn.NormalizeServer(a.unknown)
-	ui.Row(c).Gap(10).Padding(8, 16).AlignItems(ui.Center).Background(t.Warning.Alpha(0.12)).Children(func() {
+	ui.Row(c).Gap(10).Padding(8, style.S6).AlignItems(ui.Center).Background(t.Warning.Alpha(0.12)).Children(func() {
 		ui.Text(c, "链接要打开的服务器 "+a.unknown+" 不在列表里").FontSize(12).TextColor(t.Warning).Grow(1).Role(ui.RoleAlert)
 		if addrErr == nil && ui.Button(c, "添加这台服务器").Clicked() {
 			if err := (serversAPI{a}).Add(a.unknown, ""); err != nil {

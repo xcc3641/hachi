@@ -93,7 +93,7 @@ func (p *projectsTab) selected(list []api.Project) *api.Project {
 }
 
 var projectCols = []string{"", "项目", "来源", "短 ID 前缀", "创建时间", ""}
-var projectWidths = []float32{24, 0, 90, 130, 130, 64}
+var projectWidths = []float32{28, 0, 90, 120, 130, 68}
 
 func (p *projectsTab) view(c *ui.Context) {
 	s, pc := p.s, p.s.pc
@@ -122,13 +122,13 @@ func (p *projectsTab) view(c *ui.Context) {
 						continue
 					}
 					row(c, "project-"+pr.Slug, pr.Disabled, func() {
-						ui.Row(c).Width(24).Children(func() {
+						ui.Row(c).Width(projectWidths[0]).Shrink(0).AlignItems(ui.Center).Children(func() {
 							on := slices.Contains(pc.Starred(), pr.Slug)
 							if kit.StarButton(c, on, pr.Slug) {
 								pc.SetStarred(pr.Slug, !on)
 							}
 						})
-						ui.Row(c).Gap(12).AlignItems(ui.Center).Grow(1).MinWidth(0).Children(func() {
+						ui.Row(c).Gap(12).AlignItems(ui.Center).Grow(1).Basis(0).MinWidth(0).Children(func() {
 							kit.ProjectAvatar(c, pr, pc.ProjectIcon(pr.Slug), 30)
 							ui.Column(c).Gap(2).MinWidth(0).Children(func() {
 								name := pr.Name
@@ -139,10 +139,10 @@ func (p *projectsTab) view(c *ui.Context) {
 								ui.Text(c, pr.Slug).FontSize(11).TextColor(c.Theme().TextMuted).SingleLine().Selectable()
 							})
 						})
-						cell(c, 90, sourcesText(pr), true)
-						mono(c, 130, pr.ShortPrefix+"-")
-						cell(c, 130, when(pr.CreatedMs, pc.TZ()), true)
-						ui.Row(c).Width(64).Justify(ui.End).Children(func() {
+						cell(c, projectWidths[2], sourcesText(pr), true)
+						mono(c, projectWidths[3], pr.ShortPrefix+"-")
+						cell(c, projectWidths[4], when(pr.CreatedMs, pc.TZ()), true)
+						ui.Row(c).Width(projectWidths[5]).Shrink(0).Justify(ui.End).AlignItems(ui.Center).Children(func() {
 							if sel != nil && pr.Slug == sel.Slug {
 								tag(c, "查看中", c.Theme().Accent)
 							} else if ui.Button(c, "查看").Label("查看 " + pr.Slug).Clicked() {
@@ -255,7 +255,7 @@ func (p *projectsTab) detail(c *ui.Context, pr api.Project, admin bool) {
 }
 
 var keyCols = []string{"名称", "类型", "key", "状态", "创建", "最后使用", ""}
-var keyWidths = []float32{120, 70, 0, 50, 110, 80, 150}
+var keyWidths = []float32{128, 84, 0, 48, 128, 80, 132}
 
 // kindLabel is a key kind in the table.
 func kindLabel(kind string) string {
@@ -321,25 +321,25 @@ func (p *projectsTab) sourceCards(c *ui.Context, pr api.Project, admin bool) {
 
 func (p *projectsTab) keyTable(c *ui.Context, keys []api.IngestKey) {
 	s, pc := p.s, p.s.pc
-	headRow(c, keyCols, keyWidths)
 	now := c.Now()
+	headRow(c, keyCols, keyWidths)
 	for _, k := range keys {
 		row(c, fmt.Sprint("key-", k.ID), k.Disabled, func() {
-			cell(c, 120, k.Name, false)
+			cell(c, keyWidths[0], k.Name, false)
 			kind := kindLabel(k.Kind)
 			if k.Variant != "" {
 				kind += " · " + k.Variant
 			}
-			cell(c, 70, kind, true)
-			mono(c, 0, k.Key)
+			cell(c, keyWidths[1], kind, true)
+			mono(c, keyWidths[2], k.Key)
 			if k.Disabled {
-				cell(c, 50, "停用", true)
+				cell(c, keyWidths[3], "停用", true)
 			} else {
-				cell(c, 50, "启用", false)
+				cell(c, keyWidths[3], "启用", false)
 			}
-			cell(c, 110, when(k.CreatedMs, pc.TZ()), true)
-			cell(c, 80, ago(k.LastUsedMs, now), true)
-			ui.Row(c).Width(150).Gap(6).Justify(ui.End).Children(func() {
+			cell(c, keyWidths[4], when(k.CreatedMs, pc.TZ()), true)
+			cell(c, keyWidths[5], ago(k.LastUsedMs, now), true)
+			ui.Row(c).Width(keyWidths[6]).Shrink(0).Gap(6).Justify(ui.End).AlignItems(ui.Center).Children(func() {
 				copyButton(c, pc, "复制", k.Key, " key")
 				label := "停用"
 				if k.Disabled {

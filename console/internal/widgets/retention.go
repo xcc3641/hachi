@@ -37,20 +37,20 @@ func RetentionGrid(c *ui.Context, d RetentionData) ui.Element {
 			noData(c, pal, 120)
 			return
 		}
-		ui.Row(c).Gap(retGap).Margin(4, 0, 2, 0).Children(func() {
-			ui.Text(c, "群组").FontSize(11).TextColor(pal.Muted).Width(retLabel)
-			ui.Text(c, "人数").FontSize(11).TextColor(pal.Muted).Width(retUsers).TextAlign(ui.End).Margin(0, 8, 0, 0)
+		ui.Row(c).Gap(retGap).Margin(4, 0, 2, 0).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "群组").FontSize(11).TextColor(pal.Muted).Width(retLabel).Shrink(0)
+			ui.Text(c, "人数").FontSize(11).TextColor(pal.Muted).Width(retUsers).Shrink(0).TextAlign(ui.End).Margin(0, 8, 0, 0)
 			for k := range d.Periods {
-				ui.Text(c, fmt.Sprintf("第 %d %s", k, unit)).NoWrap().FontSize(11).TextColor(pal.Muted).Width(retCell).TextAlign(ui.Center)
+				ui.Text(c, fmt.Sprintf("第 %d %s", k, unit)).NoWrap().FontSize(11).TextColor(pal.Muted).Width(retCell).Shrink(0).TextAlign(ui.Center)
 			}
 		})
 		var total int64
 		for _, r := range d.Rows {
 			total += r.Users
 		}
-		ui.Row(c).Gap(retGap).Margin(0, 0, 4, 0).Children(func() {
-			ui.Text(c, "加权平均").Bold().NoWrap().FontSize(12).TextColor(pal.Text).Width(retLabel)
-			ui.Text(c, FormatInt(float64(total))).NoWrap().FontSize(12).TextColor(pal.Muted).Width(retUsers).TextAlign(ui.End).Margin(0, 8, 0, 0)
+		ui.Row(c).Gap(retGap).Margin(0, 0, 4, 0).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, "加权平均").Bold().NoWrap().FontSize(12).TextColor(pal.Text).Width(retLabel).Shrink(0)
+			ui.Text(c, FormatInt(float64(total))).NoWrap().FontSize(12).FontFeatures("tnum").TextColor(pal.Muted).Width(retUsers).Shrink(0).TextAlign(ui.End).Margin(0, 8, 0, 0)
 			for k := range d.Periods {
 				v := math.NaN()
 				if k < len(d.Average) {
@@ -61,9 +61,9 @@ func RetentionGrid(c *ui.Context, d RetentionData) ui.Element {
 		})
 		rows := func() {
 			for i, r := range d.Rows {
-				ui.Row(c.Key(i)).Gap(retGap).Children(func() {
-					ui.Text(c, r.Label).SingleLine().FontSize(12).TextColor(pal.Text).Width(retLabel)
-					ui.Text(c, FormatInt(float64(r.Users))).NoWrap().FontSize(12).TextColor(pal.Muted).Width(retUsers).TextAlign(ui.End).Margin(0, 8, 0, 0)
+				ui.Row(c.Key(i)).Gap(retGap).AlignItems(ui.Center).Children(func() {
+					ui.Text(c, r.Label).SingleLine().FontSize(12).FontFeatures("tnum").TextColor(pal.Text).Width(retLabel).Shrink(0)
+					ui.Text(c, FormatInt(float64(r.Users))).NoWrap().FontSize(12).FontFeatures("tnum").TextColor(pal.Muted).Width(retUsers).Shrink(0).TextAlign(ui.End).Margin(0, 8, 0, 0)
 					for k := range d.Periods {
 						v, due := r.Rate(k)
 						tip := ""
@@ -101,7 +101,7 @@ func retCellView(c *ui.Context, pal Palette, v float64, due bool, top float64, t
 		box.Border(1.5, pal.Text)
 	}
 	box.Children(func() {
-		t := ui.Text(c, RetentionPercent(v)).NoWrap().FontSize(11).TextColor(fg)
+		t := ui.Text(c, RetentionPercent(v)).NoWrap().FontSize(11).FontFeatures("tnum").TextColor(fg)
 		if strong {
 			t.Bold()
 		}

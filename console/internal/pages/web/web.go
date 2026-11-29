@@ -303,10 +303,10 @@ func (s *state) block(c *ui.Context, ic *ui.SVG, title string, kind api.WebRanki
 			return
 		}
 		a, b := Columns(kind)
-		ui.Row(c).Gap(8).Padding(0, 6).Children(func() {
-			ui.Text(c, Title(kind)).FontSize(11).TextColor(t.TextMuted).Grow(1)
-			ui.Text(c, a).FontSize(11).TextColor(t.TextMuted).Width(60).TextAlign(ui.End)
-			ui.Text(c, b).FontSize(11).TextColor(t.TextMuted).Width(60).TextAlign(ui.End)
+		ui.Row(c).Gap(8).Padding(0, 6).AlignItems(ui.Center).Children(func() {
+			ui.Text(c, Title(kind)).FontSize(11).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+			ui.Text(c, a).FontSize(11).TextColor(t.TextMuted).Width(60).Shrink(0).TextAlign(ui.End)
+			ui.Text(c, b).FontSize(11).TextColor(t.TextMuted).Width(60).Shrink(0).TextAlign(ui.End)
 		})
 		n := min(len(rows), shown)
 		if s.expanded[kind] {
@@ -337,8 +337,8 @@ func (s *state) rankRow(c *ui.Context, kind api.WebRanking, row api.WebRow, shar
 	el := ui.Column(c).Gap(4).Padding(5, 6).Radius(6).Cursor(ui.CursorPointer).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, label).SingleLine().Grow(1).Shrink(1).MinWidth(0).FontSize(12.5).TextColor(pal.Text)
-			ui.Text(c, widgets.FormatInt(float64(First(kind, row)))).NoWrap().Width(60).TextAlign(ui.End).FontSize(12).FontWeight(550).FontFeatures(style.Tnum).TextColor(pal.Text)
-			ui.Text(c, widgets.FormatInt(float64(row.Visitors))).NoWrap().Width(60).TextAlign(ui.End).FontSize(12).FontFeatures(style.Tnum).TextColor(pal.Muted)
+			ui.Text(c, widgets.FormatInt(float64(First(kind, row)))).NoWrap().Width(60).Shrink(0).TextAlign(ui.End).FontSize(12).FontWeight(550).FontFeatures(style.Tnum).TextColor(pal.Text)
+			ui.Text(c, widgets.FormatInt(float64(row.Visitors))).NoWrap().Width(60).Shrink(0).TextAlign(ui.End).FontSize(12).FontFeatures(style.Tnum).TextColor(pal.Muted)
 		})
 		ui.Box(c).Height(3).Radius(1.5).Background(pal.Track).Children(func() {
 			ui.Box(c).WidthPercent(float32(share * 100)).FillHeight().Radius(1.5).Background(pal.Color(0).Alpha(0.85))
