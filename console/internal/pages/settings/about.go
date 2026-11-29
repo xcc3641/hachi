@@ -63,7 +63,7 @@ func (a *aboutTab) view(c *ui.Context, s *state) {
 				kit.KeyValue(c, "项目范围", scope(me.Projects))
 			}
 			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "外观").Width(96).FontSize(12).TextColor(t.TextMuted)
+				ui.Text(c, "外观").Width(96).Shrink(0).FontSize(12).TextColor(t.TextMuted)
 				ui.Segmented(c, pc.Appearance(), nav.AppearanceLabels...).Label("外观")
 			})
 		}).Label("这台设备")

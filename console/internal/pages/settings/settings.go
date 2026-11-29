@@ -207,7 +207,7 @@ func headRow(c *ui.Context, cols []string, widths []float32) {
 // row is one line of a list.
 func row(c *ui.Context, key any, dim bool, fn func()) {
 	t := c.Theme()
-	e := ui.Row(c.Key(key)).Gap(12).Padding(8, 8).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(style.Hairline(t)).Children(fn)
+	e := ui.Row(c.Key(key)).Gap(12).Padding(8, 8).MinHeight(46).AlignItems(ui.Center).BorderWidth(1, 0, 0, 0).BorderColor(style.Hairline(t)).Children(fn)
 	if dim {
 		e.Opacity(0.55)
 	}

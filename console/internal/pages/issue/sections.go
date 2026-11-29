@@ -19,66 +19,80 @@ func (s *State) detailTab(c *ui.Context, ev *api.CrashEvent) {
 	t := c.Theme()
 	tz := s.pc.TZ()
 	ui.Row(c).Gap(16).AlignItems(ui.Start).Children(func() {
-		ui.Column(c).Grow(3).Shrink(1).Basis(0).Gap(8).Children(func() {
+		ui.Column(c).Grow(3).Shrink(1).Basis(0).Gap(6).Children(func() {
 			section(c, fmt.Sprintf("面包屑（%d）", len(ev.Breadcrumbs)))
 			if len(ev.Breadcrumbs) == 0 {
 				ui.Text(c, "没有面包屑").FontSize(12).TextColor(t.TextMuted)
 			}
 			Breadcrumbs(c, ev.Breadcrumbs, tz)
 		})
-		ui.Column(c).Grow(2).Shrink(1).Basis(0).Gap(8).Children(func() {
-			section(c, "用户")
-			kv(c, "distinct_id", orDash(ev.DistinctID))
-			kv(c, "session_id", orDash(ev.SessionID))
-			section(c, fmt.Sprintf("Tags（%d）· 点击复制", len(ev.Tags)))
-			keys := make([]string, 0, len(ev.Tags))
-			for k := range ev.Tags {
-				keys = append(keys, k)
-			}
-			sort.Strings(keys)
-			for _, k := range keys {
-				v := ev.Tags[k]
-				row := ui.Row(c.Key("tag"+k)).Gap(12).Padding(2, 0).Radius(4).AlignItems(ui.Baseline).Cursor(ui.CursorPointer)
-				if row.Hovered() {
-					row.Background(t.Text.Alpha(0.05))
+		ui.Column(c).Grow(2).Shrink(1).Basis(0).Gap(12).Children(func() {
+			ui.Column(c).Gap(4).Children(func() {
+				section(c, "用户")
+				ui.Column(c).Gap(2).Selectable().Children(func() {
+					kv(c, "distinct_id", orDash(ev.DistinctID))
+					kv(c, "session_id", orDash(ev.SessionID))
+				})
+			})
+			ui.Column(c).Gap(4).Children(func() {
+				section(c, fmt.Sprintf("Tags（%d）· 点击复制", len(ev.Tags)))
+				keys := make([]string, 0, len(ev.Tags))
+				for k := range ev.Tags {
+					keys = append(keys, k)
 				}
-				row.Children(func() {
-					shown := v
-					if (strings.EqualFold(k, "country") || k == "geo.country_code") && v != "" {
-						shown = kit.CountryLabel(v)
+				sort.Strings(keys)
+				ui.Column(c).Gap(2).Children(func() {
+					for _, k := range keys {
+						v := ev.Tags[k]
+						row := ui.Row(c.Key("tag"+k)).Gap(12).Padding(2, 0).Radius(4).AlignItems(ui.Baseline).Cursor(ui.CursorPointer)
+						if row.Hovered() {
+							row.Background(t.Text.Alpha(0.05))
+						}
+						row.Children(func() {
+							shown := v
+							if (strings.EqualFold(k, "country") || k == "geo.country_code") && v != "" {
+								shown = kit.CountryLabel(v)
+							}
+							kvKey(c, k)
+							ui.Text(c, shown).FontSize(12).Font("monospace").Grow(1).Shrink(1).MinWidth(0).MaxLines(1)
+						}).Label("复制 tag " + k).Tooltip(k + "=" + v)
+						if row.Clicked() {
+							s.pc.Copy(v)
+							s.pc.Toast("已复制 " + k + " = " + crashfmt.Truncate(v, 40))
+						}
 					}
-					ui.Text(c, k).Width(KeyWidth).Shrink(0).FontSize(12).TextColor(t.TextMuted).MaxLines(1)
-					ui.Text(c, shown).FontSize(12).Font("monospace").Grow(1).Shrink(1).MinWidth(0).MaxLines(1)
-				}).Label("复制 tag " + k).Tooltip(k + "=" + v)
-				if row.Clicked() {
-					s.pc.Copy(v)
-					s.pc.Toast("已复制 " + k + " = " + crashfmt.Truncate(v, 40))
-				}
-			}
+				})
+			})
 			for _, name := range ContextOrder(ev.Contexts) {
 				rows := ContextRows(ev.Contexts[name])
 				if len(rows) == 0 {
 					continue
 				}
-				section(c.Key("ctx"+name), ContextTitle(name))
-				ui.Column(c.Key("ctxrows" + name)).Gap(2).Selectable().Children(func() {
-					for i, r := range rows {
-						ui.Row(c.Key(i)).Gap(12).Padding(2, 0).AlignItems(ui.Baseline).Children(func() {
-							ui.Text(c, r[0]).Width(KeyWidth).Shrink(0).FontSize(12).TextColor(t.TextMuted).MaxLines(1)
-							ui.Text(c, r[1]).FontSize(12).Grow(1).Shrink(1).MinWidth(0).MaxLines(2)
-						})
-					}
+				ui.Column(c.Key("ctx" + name)).Gap(4).Children(func() {
+					section(c, ContextTitle(name))
+					ui.Column(c.Key("ctxrows" + name)).Gap(2).Selectable().Children(func() {
+						for i, r := range rows {
+							ui.Row(c.Key(i)).Gap(12).Padding(2, 0).AlignItems(ui.Baseline).Children(func() {
+								kvKey(c, r[0])
+								ui.Text(c, r[1]).FontSize(12).Font("monospace").Grow(1).Shrink(1).MinWidth(0).MaxLines(2)
+							})
+						}
+					})
 				})
 			}
 		})
 	})
 }
 
+func kvKey(c *ui.Context, k string) {
+	ui.Text(c, k).Width(KeyWidth).Shrink(0).FontSize(12).TextColor(c.Theme().TextMuted).MaxLines(1)
+}
+
 // kv is a key / value row of the detail tab, the key in KeyWidth.
 func kv(c *ui.Context, k, v string) {
 	ui.Row(c).Gap(12).Padding(2, 0).AlignItems(ui.Baseline).Children(func() {
-		ui.Text(c, k).Width(KeyWidth).Shrink(0).FontSize(12).TextColor(c.Theme().TextMuted).MaxLines(1)
-		ui.Text(c, v).FontSize(12).Font("monospace").Grow(1).Shrink(1).MinWidth(0).Selectable()
+		kvKey(c, k)
+		ui.Text(c, v).FontSize(12).Font("monospace").Grow(1).Shrink(1).MinWidth(0).MaxLines(1)
 	})
 }
 
@@ -86,7 +100,7 @@ func kv(c *ui.Context, k, v string) {
 const KeyWidth = 132
 
 func section(c *ui.Context, title string) {
-	ui.Text(c, title).FontWeight(600).FontSize(13).Padding(6, 0, 2, 0)
+	ui.Text(c, title).FontWeight(600).FontSize(13)
 }
 
 // Breadcrumbs is a time line of breadcrumbs, the latest last, as the SDK
