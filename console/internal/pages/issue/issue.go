@@ -318,7 +318,6 @@ func (s *State) pick(list []api.CrashEventSummary, i int) {
 
 // stackTab is the exception chain and its frames.
 func (s *State) stackTab(c *ui.Context, ev *api.CrashEvent) {
-	t := c.Theme()
 	mode := crashfmt.FramesInApp
 	if s.AllFrames {
 		mode = crashfmt.FramesAll
@@ -345,7 +344,6 @@ func (s *State) stackTab(c *ui.Context, ev *api.CrashEvent) {
 		}
 	})
 	StackView(c, &s.Stack, Chains(*ev, mode), !s.AllFrames)
-	ui.Text(c, "拖动可选中文字，⌘C 复制").FontSize(11).TextColor(t.TextMuted)
 }
 
 func (s *State) copiedLabel(id, label string) string {

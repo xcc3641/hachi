@@ -28,9 +28,13 @@ func StackView(c *ui.Context, s *StackState, chains []Chain, inAppOnly bool) ui.
 	}
 	pal := widgets.PaletteFor(c.Theme())
 	t := c.Theme()
-	return ui.Column(c).Selectable().Gap(1).Padding(8).Radius(8).Border(1, t.Border).Children(func() {
+	return ui.Column(c).Selectable().Gap(2).Padding(8).Radius(8).Border(1, t.Border).Children(func() {
 		for ci, ch := range chains {
-			ui.Text(c.Key(fmt.Sprint("h", ci)), ch.Header).FontWeight(600).FontSize(14).TextColor(t.Danger).Padding(6, 8, 4, 8)
+			if ci > 0 {
+				ui.Box(c).FillWidth().Height(1).Margin(4, 8).Background(style.Hairline(t)).Unselectable()
+			}
+			ui.Text(c.Key(fmt.Sprint("h", ci)), ch.Header).FontWeight(600).FontSize(14).TextColor(t.Text).Padding(6, 8, 6, 8)
+			ui.Box(c).FillWidth().Height(1).Margin(0, 8, 4, 8).Background(style.Hairline(t)).Unselectable()
 			if len(ch.Frames) == 0 {
 				ui.Text(c.Key(fmt.Sprint("n", ci)), "（没有帧）").FontSize(12).TextColor(t.TextMuted).Padding(2, 8)
 				continue
@@ -76,10 +80,9 @@ func StackView(c *ui.Context, s *StackState, chains []Chain, inAppOnly bool) ui.
 func frameRow(c *ui.Context, pal widgets.Palette, chain, i int, f api.Frame) {
 	t := c.Theme()
 	mono := "monospace"
-	row := ui.Row(c.Key(fmt.Sprintf("f%d:%d", chain, i))).Gap(10).Padding(3, 8).Radius(4).AlignItems(ui.Center)
+	row := ui.Row(c.Key(fmt.Sprintf("f%d:%d", chain, i))).Gap(10).Padding(4, 8).Radius(4).AlignItems(ui.Center)
 	fn := pal.Muted
 	if f.InApp {
-		row.Background(pal.Accent.Alpha(0.08)).BorderWidth(0, 0, 0, 3).BorderColor(pal.Accent)
 		fn = pal.Text
 	}
 	row.Children(func() {

@@ -75,9 +75,10 @@ func ErrorState(c *ui.Context, err error, retry func()) ui.Element {
 // value.
 func ErrorLine(c *ui.Context, err error, retry func()) ui.Element {
 	t := c.Theme()
-	return ui.Row(c.Key("err-line")).Gap(10).Padding(8, 12).Radius(style.RadiusControl).AlignItems(ui.Center).
-		Background(t.Danger.Alpha(0.08)).Border(1, t.Danger.Alpha(0.18)).Transition(style.TransitionCollapse()).Children(func() {
-		ui.Text(c, "刷新失败："+conn.Message(err)).FontSize(12).TextColor(t.Danger).Grow(1).Role(ui.RoleAlert)
+	return ui.Row(c.Key("err-line")).Gap(8).Padding(8, 12).Radius(style.RadiusControl).AlignItems(ui.Center).
+		Background(t.Background).Border(1, style.Hairline(t)).Transition(style.TransitionCollapse()).Children(func() {
+		ui.Icon(c, IconAlert).Size(IconSM, IconSM).TextColor(t.Danger).Shrink(0)
+		ui.Text(c, "刷新失败："+conn.Message(err)).FontSize(12).TextColor(t.Text).Grow(1).Role(ui.RoleAlert)
 		if retry != nil && ui.Button(c, "重试").Clicked() {
 			retry()
 		}
@@ -94,17 +95,6 @@ func Card(c *ui.Context, fn func()) ui.Element {
 // CardTitle is a card's heading: semibold, the body size.
 func CardTitle(c *ui.Context, text string) ui.Element {
 	return ui.Text(c, text).FontSize(style.SizeCard).FontWeight(600).SingleLine()
-}
-
-// IconBadge is a small semantic icon on a soft tinted rounded tile.
-func IconBadge(c *ui.Context, ic *ui.SVG, color ui.Color, size float32) ui.Element {
-	if color.A == 0 {
-		color = c.Theme().TextMuted
-	}
-	box := size + 10
-	return ui.Box(c).Size(box, box).Radius(style.RadiusChip).Background(color.Alpha(0.11)).Center().Shrink(0).Children(func() {
-		ui.Icon(c, ic).Size(size, size).TextColor(color)
-	})
 }
 
 // SectionHeader is a dashboard group heading: a compact muted title and

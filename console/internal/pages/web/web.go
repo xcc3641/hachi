@@ -92,9 +92,7 @@ func (s *state) view(c *ui.Context) {
 			s.stats(c, a.V)
 			kit.SectionHeader(c, kit.IconTrendingUp, "流量趋势", nil)
 			s.trend(c, a.V)
-			kit.SectionHeader(c, kit.IconLayers, "多维分布", func() {
-				ui.Text(c, "点排行里的一行按它过滤").FontSize(style.SizeTiny).TextColor(c.Theme().TextMuted)
-			})
+			kit.SectionHeader(c, kit.IconLayers, "多维分布", nil)
 			s.rankings(c, a.V)
 		})
 	})
@@ -162,9 +160,7 @@ func (s *state) onboarding(c *ui.Context) {
 	snippet := `<script defer src="` + server + `/script.js" data-website-id="…"></script>`
 	kit.Card(c, func() {
 		ui.Column(c).Gap(10).Padding(24).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Size(44, 44).Radius(22).Background(t.Accent.Alpha(0.12)).Center().Children(func() {
-				ui.Icon(c, kit.IconGlobe).Size(22, 22).TextColor(t.Accent)
-			})
+			ui.Icon(c, kit.IconGlobe).Size(kit.IconXL, kit.IconXL).TextColor(t.TextMuted.Alpha(0.65))
 			ui.Text(c, "这个项目还没有网站数据").FontWeight(650).FontSize(16)
 			ui.Text(c, "在网站的 <head> 里加这一行（website id 用 hachi admin key create --kind umami 登记）：").
 				FontSize(12).TextColor(t.TextMuted)
@@ -359,9 +355,7 @@ func (s *state) rankRow(c *ui.Context, kind api.WebRanking, row Row, share float
 			}
 		})
 	}).Role(ui.RoleButton).Label("过滤 " + Title(kind) + " " + label).Tooltip(RowTip(kind, row))
-	if active {
-		el.Background(t.Accent.Alpha(0.1))
-	} else if el.Hovered() {
+	if active || el.Hovered() {
 		el.Background(t.SurfaceHover)
 	}
 	if el.Clicked() && !active {

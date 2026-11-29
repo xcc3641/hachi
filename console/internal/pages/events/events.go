@@ -216,10 +216,10 @@ func (s *state) detail(c *ui.Context, e api.Event) {
 	tz := s.pc.TZ()
 	kit.Card(c, func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			title := ui.Text(c, e.Name).FontWeight(650).FontSize(16).Grow(1).Selectable()
 			if e.Name == exception {
-				title.TextColor(t.Danger)
+				ui.Icon(c, kit.IconAlert).Size(kit.IconSM, kit.IconSM).TextColor(t.Danger).Shrink(0)
 			}
+			ui.Text(c, e.Name).FontWeight(650).FontSize(16).Grow(1).Selectable()
 			if ui.Button(c, "关闭").Label("关闭详情").Clicked() {
 				s.selected = -1
 			}

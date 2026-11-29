@@ -36,7 +36,7 @@ func (s *State) detailTab(c *ui.Context, ev *api.CrashEvent) {
 				})
 			})
 			ui.Column(c).Gap(4).Children(func() {
-				section(c, fmt.Sprintf("Tags（%d）· 点击复制", len(ev.Tags)))
+				section(c, fmt.Sprintf("Tags（%d）", len(ev.Tags)))
 				keys := make([]string, 0, len(ev.Tags))
 				for k := range ev.Tags {
 					keys = append(keys, k)
@@ -150,15 +150,12 @@ func Breadcrumbs(c *ui.Context, bs []api.Breadcrumb, tz *time.Location) {
 // shows highlighted; a click on a crash of another issue opens it.
 func TimelineView(c *ui.Context, items []api.TimelineItem, eventID, shortID string, tz *time.Location, open func(ref string)) {
 	t := c.Theme()
-	ui.Column(c).Gap(1).Children(func() {
+	ui.Column(c).Gap(2).Children(func() {
 		for i, it := range items {
 			anchor := IsAnchor(it, eventID)
 			other := it.Crash != nil && !anchor && it.Crash.ShortID != shortID
-			row := ui.Row(c.Key(i)).Gap(10).Padding(4, 8).Radius(4).AlignItems(ui.Center)
-			switch {
-			case anchor:
-				row.Background(t.Danger.Alpha(0.12)).BorderWidth(0, 0, 0, 3).BorderColor(t.Danger)
-			case other:
+			row := ui.Row(c.Key(i)).Gap(10).Padding(5, 8).Radius(4).AlignItems(ui.Center)
+			if other {
 				row.Cursor(ui.CursorPointer).Tooltip("打开 " + it.Crash.ShortID).Transition(style.TransitionHover())
 				if row.Hovered() {
 					row.Background(t.Text.Alpha(0.05))
@@ -170,8 +167,9 @@ func TimelineView(c *ui.Context, items []api.TimelineItem, eventID, shortID stri
 				case it.Crash != nil:
 					issues.Pill(c, "崩溃", issues.ToneDanger)
 					ui.Text(c, it.Crash.ShortID).Font("monospace").FontSize(12).Bold().Shrink(0)
-					ui.Text(c, it.Crash.Title).FontSize(12).MaxLines(1).Grow(1).Shrink(1).MinWidth(0)
+					title := ui.Text(c, it.Crash.Title).FontSize(12).MaxLines(1).Grow(1).Shrink(1).MinWidth(0)
 					if anchor {
+						title.FontWeight(600)
 						ui.Text(c, "← 这次").FontSize(11).Bold().TextColor(t.Danger).Shrink(0)
 					}
 				case it.Event != nil:

@@ -226,8 +226,10 @@ func (s *state) timeline(c *ui.Context) {
 		}
 	})
 	if s.partial {
-		ui.Text(c, "ClickHouse 不可用，只显示崩溃").FontSize(12).TextColor(t.Warning).Padding(6, 10).Radius(6).
-			Background(t.Warning.Alpha(0.12)).Role(ui.RoleAlert)
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+			ui.Icon(c, kit.IconIssues).Size(kit.IconSM, kit.IconSM).TextColor(t.Warning).Shrink(0)
+			ui.Text(c, "ClickHouse 不可用，只显示崩溃").FontSize(12).TextColor(t.Warning).Role(ui.RoleAlert)
+		})
 	}
 	s.tl.View(c, s.pc, "最近没有事件", func([]api.TimelineItem) {
 		ui.List(c, &s.list, len(s.rows), func(i int) { s.row(c, s.rows[i]) }).Grow(1).Label("时间线列表")
@@ -259,16 +261,20 @@ func (s *state) row(c *ui.Context, r anakit.TimelineRow) {
 	clock := time.UnixMilli(it.TS).In(s.pc.TZ()).Format("15:04:05")
 	if it.Crash != nil {
 		cr := it.Crash
-		row := ui.Row(c).Gap(10).Padding(5, 6).Radius(6).AlignItems(ui.Center).Background(t.Danger.Alpha(0.08)).
-			Cursor(ui.CursorPointer).Children(func() {
+		row := ui.Row(c).Gap(10).Padding(5, 6).Radius(6).AlignItems(ui.Center).
+			Cursor(ui.CursorPointer).Transition(style.TransitionHover())
+		if row.Hovered() {
+			row.Background(t.SurfaceHover)
+		}
+		row.Children(func() {
 			ui.Text(c, clock).Font("monospace").FontSize(12).TextColor(t.TextMuted).Width(64).Shrink(0)
 			ui.Text(c, "崩溃").FontSize(11).Bold().TextColor(t.Danger).Width(40).Shrink(0)
-			ui.Text(c, cr.ShortID).Font("monospace").FontSize(12).Bold().TextColor(t.Danger).NoWrap().Shrink(0)
+			ui.Text(c, cr.ShortID).Font("monospace").FontSize(12).FontWeight(600).NoWrap().Shrink(0)
 			title := cr.Title
 			if title == "" {
 				title = "（没有摘要）"
 			}
-			ui.Text(c, title).SingleLine().Grow(1).MinWidth(0)
+			ui.Text(c, title).SingleLine().FontWeight(550).Grow(1).MinWidth(0)
 			ui.Text(c, join(string(cr.Level), cr.Release)).FontSize(11).TextColor(t.TextMuted).NoWrap().Shrink(0)
 		}).Role(ui.RoleButton).Label("打开 " + cr.ShortID)
 		if row.Clicked() && cr.ShortID != "" {

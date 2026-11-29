@@ -16,6 +16,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/xcc3641/hachi/console/internal/conn"
+	"github.com/xcc3641/hachi/console/internal/kit"
 	"github.com/xcc3641/hachi/console/internal/nav"
 	"github.com/xcc3641/hachi/console/internal/notify"
 	"github.com/xcc3641/hachi/console/internal/pages/pair"
@@ -577,9 +578,11 @@ func (a *App) unknownBar(c *ui.Context) {
 	}
 	t := c.Theme()
 	_, addrErr := conn.NormalizeServer(a.unknown)
-	ui.Row(c.Key("banner-unknown")).Gap(10).Padding(8, style.S6).AlignItems(ui.Center).Background(t.Warning.Alpha(0.12)).
+	ui.Row(c.Key("banner-unknown")).Gap(8).Padding(8, style.S6).AlignItems(ui.Center).Background(t.Background).
+		BorderWidth(0, 0, 1, 0).BorderColor(style.Hairline(t)).
 		Transition(style.TransitionCollapse()).Children(func() {
-		ui.Text(c, "链接要打开的服务器 "+a.unknown+" 不在列表里").FontSize(12).TextColor(t.Warning).Grow(1).Role(ui.RoleAlert)
+		ui.Icon(c, kit.IconIssues).Size(kit.IconSM, kit.IconSM).TextColor(t.Warning).Shrink(0)
+		ui.Text(c, "链接要打开的服务器 "+a.unknown+" 不在列表里").FontSize(12).TextColor(t.Text).Grow(1).Role(ui.RoleAlert)
 		if addrErr == nil && ui.Button(c, "添加这台服务器").Clicked() {
 			if err := (serversAPI{a}).Add(a.unknown, ""); err != nil {
 				a.toast(err.Error())

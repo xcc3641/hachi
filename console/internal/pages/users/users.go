@@ -116,7 +116,6 @@ func (s *state) view(c *ui.Context) {
 				filterbar.EventPicker(c, &s.meta, &s.event, "做过的事件", "任意事件")
 			})
 			filterbar.Bar(c, &s.meta, &s.bar)
-			ui.Text(c, "用户属性写 person:名字，如 person:plan").FontSize(11).TextColor(t.TextMuted)
 		}).Label("用户条件")
 		kit.TableCard(c, func() {
 			s.list.View(c, pc, "这段时间没有匹配的用户", func(items []api.Person) { s.tableView(c, items) })

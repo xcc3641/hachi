@@ -194,7 +194,11 @@ func (s *state) view(c *ui.Context, pc nav.PageContext) {
 }
 
 func notice(c *ui.Context, color ui.Color, text string) {
-	ui.Text(c, text).FontSize(12).TextColor(color).Padding(8, 10).Radius(6).Background(color.Alpha(0.12)).Role(ui.RoleAlert)
+	t := c.Theme()
+	ui.Row(c).Gap(8).Padding(8, 10).Radius(6).AlignItems(ui.Center).Border(1, style.Hairline(t)).Children(func() {
+		ui.Icon(c, kit.IconAlert).Size(kit.IconSM, kit.IconSM).TextColor(color).Shrink(0)
+		ui.Text(c, text).FontSize(12).TextColor(t.Text).Grow(1).Role(ui.RoleAlert)
+	})
 }
 
 // codeCells shows the code in 8 cells, split 4–4, as it fills.

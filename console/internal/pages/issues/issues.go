@@ -201,11 +201,9 @@ func (s *list) actionBar(c *ui.Context) {
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 		if can {
 			n := s.pickedCount()
-			label := "勾选 issue 后可批量解决 / 忽略"
 			if n > 0 {
-				label = fmt.Sprintf("已选 %d 个", n)
+				ui.Text(c, fmt.Sprintf("已选 %d 个", n)).FontSize(12).TextColor(t.TextMuted)
 			}
-			ui.Text(c, label).FontSize(12).TextColor(t.TextMuted)
 			if ui.Button(c, "解决").Disabled(n == 0 || s.busy).Clicked() {
 				s.bulk(Resolve)
 			}
