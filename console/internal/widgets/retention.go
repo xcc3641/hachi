@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/pkg/api"
 
 	"github.com/egoist/mygo/ui"
@@ -97,7 +98,7 @@ func retCellView(c *ui.Context, pal Palette, v float64, due bool, top float64, t
 		f = v / top
 	}
 	bg, fg := pal.SeqAt(f)
-	box.Background(bg).Tooltip(tip).Label(tip)
+	box.Background(bg).Border(1.5, ui.Transparent).Tooltip(tip).Label(tip).Transition(style.TransitionHover())
 	if box.Hovered() {
 		box.Border(1.5, pal.Text)
 	}

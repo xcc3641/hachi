@@ -5,6 +5,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/chart"
+
+	"github.com/xcc3641/hachi/console/internal/style"
 )
 
 // LegendItem is one entry of a legend.
@@ -22,7 +24,8 @@ func Legend(c *ui.Context, items []LegendItem, clickable bool) int {
 	clicked := -1
 	ui.Row(c).Gap(4).Wrap().Children(func() {
 		for i, it := range items {
-			row := ui.Row(c.Key(i)).Gap(4).Padding(2, 4).Radius(6).AlignItems(ui.Center)
+			row := ui.Row(c.Key(i)).Gap(4).Padding(2, 4).Radius(6).AlignItems(ui.Center).
+				Transition(style.TransitionHover())
 			if clickable {
 				row.Role(ui.RoleButton).Cursor(ui.CursorPointer).Label(it.Name).
 					Description("显示或隐藏这条序列").Focusable()
@@ -33,9 +36,11 @@ func Legend(c *ui.Context, items []LegendItem, clickable bool) int {
 					clicked = i
 				}
 			}
+			op := float32(1)
 			if it.Hidden {
-				row.Opacity(0.4)
+				op = 0.4
 			}
+			row.Opacity(row.AnimateTo("vis", op, style.AnimMicroFade()))
 			row.Children(func() {
 				sw := ui.Box(c).Size(12, 10)
 				if it.Dashed {
@@ -107,9 +112,10 @@ func tooltipCard(c *ui.Context, pal Palette, w float32, title string, rows []tip
 	if pal.Dark {
 		bg = pal.Surface
 	}
-	ui.Column(c).Gap(5).Padding(9, 11).Radius(10).Width(w).
+	ui.Column(c.Key("chart-tip")).Gap(5).Padding(9, 11).Radius(10).Width(w).
 		Background(bg).Border(1, pal.Border).
 		Shadow(0, 10, 28, -4, ui.RGBA(0, 0, 0, 0.18)).
+		Transition(style.TransitionTooltip()).
 		PassThrough().Children(func() {
 		ui.Text(c, title).SingleLine().FontSize(11.5).FontWeight(600).TextColor(pal.Text)
 		for i, r := range rows {
@@ -134,16 +140,39 @@ func tooltipCard(c *ui.Context, pal Palette, w float32, title string, rows []tip
 }
 
 // showTip anchors a tooltip in a plot of size (w, h), next to the
-// pointer at (px, py), kept inside the plot.
-func showTip(c *ui.Context, pal Palette, w, h, px, py float32, title string, rows []tipRow) {
+// pointer at (px, py), kept inside the plot. Moving between buckets glides
+// smoothly; entering hover snaps directly to the pointer.
+func showTip(c *ui.Context, area ui.Element, wasHover bool, pal Palette, w, h, px, py float32, title string, rows []tipRow) {
 	if w <= 0 || h <= 0 {
 		return
 	}
 	tw, th := tipSize(title, rows)
 	x, y := TipPos(px, py, w, h, tw, th)
-	chart.Anchor(c, x/w, 1-y/h, ui.Start, ui.Start, func() {
+	tx, ty := x/w, 1-y/h
+	if !wasHover {
+		tx = area.Jump("tip-x", tx)
+		ty = area.Jump("tip-y", ty)
+	} else {
+		tx = area.AnimateTo("tip-x", tx, style.AnimMicro())
+		ty = area.AnimateTo("tip-y", ty, style.AnimMicro())
+	}
+	chart.Anchor(c, tx, ty, ui.Start, ui.Start, func() {
 		tooltipCard(c, pal, tw, title, rows)
 	})
+}
+
+// animPct animates a bar/meter percentage width in [0, 100]: grows gently
+// from 0 on first mount (unless ReduceMotion or DisableAnimations is active)
+// and interpolates smoothly on subsequent updates.
+func animPct(c *ui.Context, el ui.Element, target float32) float32 {
+	seen := ui.Local(el, "pct-seen", func() bool { return false })
+	if seen != nil && !*seen {
+		*seen = true
+		if !c.Instant() && !c.Preferences().ReduceMotion && target > 0 {
+			el.Jump("pct", 0)
+		}
+	}
+	return el.AnimateTo("pct", target, style.AnimChart())
 }
 
 // noData is the line in an empty plot.

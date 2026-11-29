@@ -10,6 +10,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/egoist/mygo/ui"
 
@@ -90,6 +91,7 @@ func TestShots(t *testing.T) {
 			tt := ui.NewTesterWith(func(c *ui.Context) { shotFrame(c, s, st) }, w, s.Height, ui.TesterOptions{Dark: dark})
 			tt.Frame()
 			tt.Frame()
+			tt.Advance(500 * time.Millisecond)
 			if s.HoverLabel != "" {
 				r, ok := tt.Find(s.HoverLabel)
 				if !ok {
@@ -97,6 +99,7 @@ func TestShots(t *testing.T) {
 				}
 				tt.Move(r.X+r.W*s.HoverX, r.Y+r.H*s.HoverY)
 				tt.Frame()
+				tt.Advance(250 * time.Millisecond)
 			}
 			tt.SetScale(2)
 			name := s.ID + "-light.png"

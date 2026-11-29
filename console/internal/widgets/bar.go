@@ -1,10 +1,13 @@
 package widgets
 
 import (
+	"fmt"
 	"math"
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/chart"
+
+	"github.com/xcc3641/hachi/console/internal/style"
 )
 
 // BarState keeps the band under the pointer (-1 for none), the series
@@ -13,8 +16,10 @@ type BarState struct {
 	Hover  int
 	Hidden map[string]bool
 
-	inited bool
-	w, h   float32
+	inited   bool
+	wasHover bool
+	w, h     float32
+	morph    seriesMorph
 }
 
 func (s *BarState) init() {
@@ -145,12 +150,55 @@ func barBody(c *ui.Context, s *BarState, d BarData, pal Palette, height float32,
 		barBottomAlpha = 0.78
 	}
 
+	// Normalized bar heights [0..1] per series, morphed smoothly on range,
+	// filter, or legend changes (and gently grown from 0 on first appear).
+	targets := make(map[string][]float32, len(d.Series))
+	for k, se := range d.Series {
+		hs := make([]float32, n)
+		for i := range n {
+			if values[k][i] > 0 {
+				hs[i] = y.At(values[k][i])
+			}
+		}
+		targets[se.Name] = hs
+	}
+	instant := c.Instant() || c.Preferences().ReduceMotion
+	if s.morph.update(c.Now(), targets, style.DurationChart, instant) {
+		c.AnimationFrame()
+	}
+	heights := make([][]float32, len(d.Series))
+	for k, se := range d.Series {
+		if mv := s.morph.values(se.Name); len(mv) == n {
+			heights[k] = mv
+		} else {
+			heights[k] = targets[se.Name]
+		}
+	}
+
 	chart.Plot(c, axes, func(area ui.Element) {
+		lb := area.LayoutBounds()
+		if lb.W > 0 && (lb.W != s.w || lb.H != s.h) {
+			s.w, s.h = lb.W, lb.H
+			c.Invalidate()
+		}
+		area.Label(d.Title + " 绘图区")
+		chart.Select(c, area, &s.Hover, mids, describe)
+		wasHover := s.wasHover
+		hiIdx := s.Hover
+		s.wasHover = hiIdx >= 0 && hiIdx < n
+		hoverLo := float32(-1)
+		if s.wasHover {
+			if !wasHover {
+				hoverLo = area.Jump("hover-lo", bands.Lo(hiIdx))
+			} else {
+				hoverLo = area.AnimateTo("hover-lo", bands.Lo(hiIdx), style.AnimMicro())
+			}
+		}
 		area.Draw(func(p *ui.Painter, r ui.Rect) {
-			if i := s.Hover; i >= 0 && i < n {
-				lo, wd := bands.Lo(i), bands.Width()
+			if hoverLo >= 0 {
+				wd := bands.Width()
 				pad := wd * 0.22
-				x0, x1 := chart.X(r, lo-pad), chart.X(r, lo+wd+pad)
+				x0, x1 := chart.X(r, hoverLo-pad), chart.X(r, hoverLo+wd+pad)
 				p.Fill(ui.Rect{X: x0, Y: r.Y, W: x1 - x0, H: r.H}, pal.Text.Alpha(0.045), 6)
 			}
 			for _, t := range axes.Left {
@@ -162,32 +210,28 @@ func barBody(c *ui.Context, s *BarState, d BarData, pal Palette, height float32,
 				}
 			}
 		})
-		lb := area.LayoutBounds()
-		if lb.W > 0 && (lb.W != s.w || lb.H != s.h) {
-			s.w, s.h = lb.W, lb.H
-			c.Invalidate()
-		}
-		area.Label(d.Title + " 绘图区")
-		chart.Select(c, area, &s.Hover, mids, describe)
-		dimOthers := s.Hover >= 0 && s.Hover < n
+		dimOthers := s.wasHover
 		for i := range n {
 			lo, wd := bands.Lo(i), bands.Width()
-			dimmed := dimOthers && i != s.Hover
+			dimOp := float32(1)
+			if dimOthers && i != hiIdx {
+				dimOp = 0.45
+			}
 			if d.Stacked {
-				base := 0.0
+				base := float32(0)
 				top := -1
-				for k := range values {
-					if values[k][i] > 0 {
+				for k := range heights {
+					if heights[k][i] > 1e-4 {
 						top = k
 					}
 				}
-				for k := range values {
-					v := values[k][i]
-					if v <= 0 {
+				for k := range heights {
+					v := heights[k][i]
+					if v <= 1e-4 {
 						continue
 					}
 					col := pal.ColorFor(k, d.Series[k].Name)
-					bar := chart.Rect(c, chart.Span{Lo: lo, Hi: lo + wd}, chart.Span{Lo: y.At(base), Hi: y.At(base + v)}).
+					bar := chart.Rect(c.Key(fmt.Sprintf("sb-%d-%d", i, k)), chart.Span{Lo: lo, Hi: lo + wd}, chart.Span{Lo: base, Hi: min(base+v, 1)}).
 						Gradient(col, col.Alpha(barBottomAlpha), 180).PassThrough()
 					if k == top {
 						bar.Radius(radius, radius, 0, 0)
@@ -196,9 +240,7 @@ func barBody(c *ui.Context, s *BarState, d BarData, pal Palette, height float32,
 						// 2px of the card background cleanly separates stacked slices.
 						bar.BorderWidth(0, 0, 2, 0).BorderColor(pal.Plot)
 					}
-					if dimmed {
-						bar.Opacity(0.45)
-					}
+					bar.Opacity(bar.AnimateTo("dim", dimOp, style.AnimMicroFade()))
 					base += v
 				}
 				continue
@@ -212,22 +254,20 @@ func barBody(c *ui.Context, s *BarState, d BarData, pal Palette, height float32,
 				innerGap = min(sub*0.16, 2.5/w)
 			}
 			for j, k := range shown {
-				v := values[k][i]
-				if v <= 0 {
+				v := heights[k][i]
+				if v <= 1e-4 {
 					continue
 				}
 				col := pal.ColorFor(k, d.Series[k].Name)
 				x0 := lo + float32(j)*sub + innerGap/2
 				x1 := lo + float32(j+1)*sub - innerGap/2
 				r := min(radius, w*(x1-x0)/2)
-				bar := chart.Rect(c, chart.Span{Lo: x0, Hi: x1}, chart.Span{Lo: 0, Hi: y.At(v)}).
+				bar := chart.Rect(c.Key(fmt.Sprintf("gb-%d-%d", i, k)), chart.Span{Lo: x0, Hi: x1}, chart.Span{Lo: 0, Hi: min(v, 1)}).
 					Gradient(col, col.Alpha(barBottomAlpha), 180).Radius(r, r, 0, 0).PassThrough()
-				if dimmed {
-					bar.Opacity(0.45)
-				}
+				bar.Opacity(bar.AnimateTo("dim", dimOp, style.AnimMicroFade()))
 			}
 		}
-		i := s.Hover
+		i := hiIdx
 		if i < 0 || i >= n {
 			return
 		}
@@ -250,7 +290,7 @@ func barBody(c *ui.Context, s *BarState, d BarData, pal Palette, height float32,
 		if !over {
 			px, py = mids[i]*s.w, 0
 		}
-		showTip(c, pal, s.w, s.h, px, py, d.X.Title(i), rows)
+		showTip(c, area, wasHover, pal, s.w, s.h, px, py, d.X.Title(i), rows)
 	}).Height(height).Gap(6).Label(d.Title)
 }
 
@@ -274,7 +314,7 @@ func RankBars(c *ui.Context, d RankData) ui.Element {
 			if hi > 0 && it.Value > 0 {
 				share = it.Value / hi
 			}
-			row := ui.Column(c.Key(i)).Gap(6).Padding(6, 6).Radius(6)
+			row := ui.Column(c.Key(i)).Gap(6).Padding(6, 6).Radius(6).Transition(style.TransitionHover())
 			if row.Hovered() {
 				row.Background(pal.Text.Alpha(0.04))
 			}
@@ -295,9 +335,12 @@ func RankBars(c *ui.Context, d RankData) ui.Element {
 					loA, hiA = 0.76, 1.0
 				}
 				ui.Box(c).FillWidth().Height(5).Radius(2.5).Background(pal.Track).Children(func() {
-					if share > 0 {
-						ui.Box(c).WidthPercent(float32(share * 100)).FillHeight().Radius(2.5).
-							Gradient(pal.Color(0).Alpha(loA), pal.Color(0).Alpha(hiA), 90)
+					bar := ui.Box(c.Key("bar")).FillHeight().Radius(2.5).
+						Gradient(pal.Color(0).Alpha(loA), pal.Color(0).Alpha(hiA), 90)
+					if pct := animPct(c, bar, float32(share*100)); pct > 0 {
+						bar.WidthPercent(pct)
+					} else {
+						bar.Width(0)
 					}
 				})
 			})

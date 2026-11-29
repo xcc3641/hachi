@@ -113,3 +113,18 @@
 
 - **总览首页**：每张项目卡去套娃灰盒与彩色崩溃底格；头部「头像 + 项目名 + 星星」极简呈现（整卡头部可点击进概览）；中段「来源图标 + 今日活跃 + 对比涨跌 + 7 天人数 + 全宽带均值线 14 天趋势」；App 项目紧接细分隔线 + 3 列无底框崩溃数字（仅异常值着色）；底部健康态收敛为单行 `check-circle 一切正常`。
 - **项目概览**：去掉 4 条多余的 `SectionHeader`；去掉卡片标题重复的「近 7 天」；双栏主折线启用柔和垂直渐隐面积填充与平滑单调曲线；启用地理统计时将「事件 Top 10」与「国家 / 地区 · 活跃用户」并排双栏（避免国家卡横跨整页发空），下方整行展示「最近的新 issue / 回归」让异常堆栈标题完整可读；底部「摄入健康」「服务器」「这台设备」合并为一条安静的紧凑运行状态栏。
+
+### 3.10 过渡与动效规范（Motion）
+
+所有过渡统一收敛在 `console/internal/style/motion.go`，全程基于 `mygo/ui` 原生动画与过渡原语（`Router.Transition`、`ElementTransition`、`AnimateTo`、`AnimateColor`、`ContentTransition`、`Keyframes`），禁止手写逐帧定时器；所有动画均可随时打断且绝不阻塞输入。
+
+| 类别 | Token | 时长（进 / 出） | 曲线（进 / 出） | 适用范围 |
+|---|---|---|---|---|
+| **微交互** | `DurationMicro` / `TransitionHover` | `130ms` | `EaseOut` | 侧栏导航项、下拉列表行、卡片头部、排行/漏斗行、堆栈折叠头、热力格悬停与选中态底色/边框/阴影，图例显隐透明度，收藏星标切换，下拉箭头旋转 |
+| **Tooltip** | `DurationTooltip` / `DurationTipExit` / `TransitionTooltip` | `140ms` / `100ms` | `EaseOut` / `EaseIn` | 折线图与柱状图悬停 Tooltip（`4px` 轻移 + `0.98→1` 淡入，同图跨桶平滑跟随） |
+| **弹层 / 内容揭示 / 折叠** | `DurationPopover` / `DurationPopExit` / `TransitionPopover` / `TransitionReveal` / `TransitionCollapse` | `180ms` / `130ms` | `EaseOut` / `EaseIn` | 下拉弹层（项目切换、服务器切换、来源/版本筛选，`Scale 0.97` + `Y -4px` 随锚点自适应翻转）、加载占位→真实数据淡入、Tab 切换、横幅提示与折叠展开 |
+| **页面切换 / 对话框** | `DurationPage` / `DurationModExit` / `AnimPage` / `TransitionModal` | `200ms` / `140ms` | `EaseOut` / `EaseIn` | 路由切页（`ui.TransitionAuto`：同级侧栏淡入淡出，深层详情平滑推入/返回）、模态对话框遮罩与面板缩放淡入 |
+| **图表数据过渡** | `DurationChart` / `AnimChart` | `300ms` | `EaseOut` | 折线图、柱状图、Sparkline、排行条、漏斗条、进度条在时间范围/筛选/图例切换时从当前渲染态插值到新值（支持不同桶数重采样、随时打断）；首次出现从基线轻柔生长 |
+| **加载占位呼吸** | `DurationPulse` / `SkeletonPulse` | `1400ms` 循环 | `EaseInOut` | `LoadingState`、`StatCard` 骨架与首页项目卡骨架（`1.0 ↔ 0.48` 低对比柔和呼吸） |
+
+- **减少动态效果（`c.Preferences().ReduceMotion`）**：开启系统「减少动态效果」时，自动关闭位移、缩放、折叠推挤、图表生长/插值与骨架闪烁，仅保留原地淡入淡出与颜色/透明度平滑过渡（路由自动退化为纯淡入）。

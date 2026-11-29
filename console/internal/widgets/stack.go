@@ -5,6 +5,8 @@ import (
 	"strings"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/xcc3641/hachi/console/internal/style"
 )
 
 // Frame is one frame of a stack trace, innermost first.
@@ -82,7 +84,8 @@ func StackTrace(c *ui.Context, s *StackState, frames []Frame) ui.Element {
 			if open {
 				arrow = "▾"
 			}
-			hdr := ui.Row(c.Key(fmt.Sprint("g", g.start))).Gap(8).Padding(3, 8).Radius(4).Unselectable().Cursor(ui.CursorPointer)
+			hdr := ui.Row(c.Key(fmt.Sprint("g", g.start))).Gap(8).Padding(3, 8).Radius(4).Unselectable().Cursor(ui.CursorPointer).
+				Transition(style.TransitionHover())
 			if hdr.Hovered() {
 				hdr.Background(pal.Text.Alpha(0.05))
 			}
@@ -95,9 +98,11 @@ func StackTrace(c *ui.Context, s *StackState, frames []Frame) ui.Element {
 				s.Open[g.start] = !open
 			}
 			if open {
-				for i := g.start; i < g.end; i++ {
-					frameRow(c, pal, mono, i, frames[i], false)
-				}
+				ui.Column(c.Key(fmt.Sprint("gf", g.start))).Gap(1).Transition(style.TransitionCollapse()).Children(func() {
+					for i := g.start; i < g.end; i++ {
+						frameRow(c, pal, mono, i, frames[i], false)
+					}
+				})
 			}
 		}
 	})

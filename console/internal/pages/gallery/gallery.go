@@ -115,7 +115,7 @@ var Samples = []Sample{
 	{ID: "retention-weekly", Tab: 2, Height: 380, Build: func(c *ui.Context, s *State) { widgets.RetentionGrid(c, dRetWeek) }},
 	{ID: "retention-scroll", Tab: 2, Height: 460, Build: func(c *ui.Context, s *State) { widgets.RetentionGrid(c, dRetLong) }},
 	{ID: "retention-empty", Tab: 2, Height: 200, Build: func(c *ui.Context, s *State) { widgets.RetentionGrid(c, dEmptyRetention) }},
-	{ID: "statcards", Tab: 3, Width: 1060, Height: 160, Build: statRow},
+	{ID: "statcards", Tab: 3, Width: 1060, Height: 176, Build: statRow},
 	{ID: "meters", Tab: 3, Height: 560, Build: meters},
 	{ID: "sparklines-legend", Tab: 3, Height: 200, Build: sparks},
 }
@@ -148,7 +148,7 @@ func (g *State) view(c *ui.Context, pc nav.PageContext) {
 		ui.Row(c).Padding(12, style.S6, 0, style.S6).Children(func() {
 			ui.Segmented(c, &g.tab, Tabs...).Label("样例")
 		})
-		ui.Column(c.Key(g.tab)).Grow(1).Children(func() {
+		ui.Column(c.Key(g.tab)).Grow(1).Transition(style.TransitionReveal()).Children(func() {
 			switch g.tab {
 			case 4:
 				g.tableTab(c)
@@ -170,7 +170,7 @@ func (g *State) view(c *ui.Context, pc nav.PageContext) {
 }
 
 func statRow(c *ui.Context, _ *State) {
-	ui.Row(c).Gap(12).Children(func() {
+	ui.Row(c).Gap(12).AlignItems(ui.Stretch).Children(func() {
 		for i, d := range dStats {
 			widgets.StatCard(c.Key(i), d)
 		}

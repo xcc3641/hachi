@@ -5,6 +5,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/chart"
+
+	"github.com/xcc3641/hachi/console/internal/style"
 )
 
 // Sparkline is a small line of values, w×h DIPs (w <= 0 fills width),
@@ -47,6 +49,15 @@ func Sparkline(c *ui.Context, values []float64, color ui.Color, w, h float32) ui
 	meanFrac := float32(0.5)
 	if hasMean {
 		meanFrac = float32((mean - lo) / (hi - lo))
+	}
+	if morph := ui.Local(box, "spark-morph", func() seriesMorph { return seriesMorph{} }); morph != nil {
+		instant := c.Instant() || c.Preferences().ReduceMotion
+		if morph.update(c.Now(), map[string][]float32{"v": ys}, style.DurationChart, instant) {
+			c.AnimationFrame()
+		}
+		if mv := morph.values("v"); len(mv) == n {
+			ys = mv
+		}
 	}
 	return box.Draw(func(p *ui.Painter, r ui.Rect) {
 		r = ui.Rect{X: r.X + 3, Y: r.Y + 4, W: r.W - 7, H: r.H - 8} // room for stroke + halo end dot
@@ -238,13 +249,14 @@ func StatCard(c *ui.Context, d StatData) ui.Element {
 					}
 				}
 				ui.Text(c, deltaText).NoWrap().FontSize(11.5).FontWeight(600).FontFeatures("tnum").
-					TextColor(col).Tooltip(deltaTip).Shrink(0)
+					TextColor(col).Tooltip(deltaTip).ContentTransition(ui.ContentTransition{}).Shrink(0)
 			} else if d.EmptyDelta != "" {
 				ui.Text(c, d.EmptyDelta).NoWrap().FontSize(11).FontFeatures("tnum").TextColor(pal.Muted).Shrink(0)
 			}
 		})
 		// Hero number.
-		ui.Text(c, valText).NoWrap().FontSize(28).FontWeight(700).LetterSpacing(-0.6).FontFeatures("tnum").TextColor(pal.Text)
+		ui.Text(c, valText).NoWrap().FontSize(28).FontWeight(700).LetterSpacing(-0.6).FontFeatures("tnum").
+			TextColor(pal.Text).ContentTransition(ui.ContentTransition{Numeric: true})
 
 		if d.Meter != nil {
 			v := *d.Meter
@@ -257,7 +269,13 @@ func StatCard(c *ui.Context, d StatData) ui.Element {
 				mcol = accent
 			}
 			ui.Box(c).FillWidth().Height(4).Radius(2).Margin(4, 0, 0, 0).Background(pal.Track).Role(ui.RoleMeter).Label(d.Title).Children(func() {
-				ui.Box(c).WidthPercent(float32(v * 100)).FillHeight().Radius(2).Background(mcol)
+				fill := ui.Box(c.Key("meter")).FillHeight().Radius(2)
+				fill.Background(fill.AnimateColor("mcol", mcol, style.AnimMicro()))
+				if pct := animPct(c, fill, float32(v*100)); pct > 0 {
+					fill.WidthPercent(pct)
+				} else {
+					fill.Width(0)
+				}
 			})
 		} else if len(d.Spark) > 0 {
 			Sparkline(c, d.Spark, accent, 0, 28)
@@ -308,7 +326,13 @@ func Meter(c *ui.Context, d MeterData) ui.Element {
 			ui.Text(c, Percent.Full(d.Value)).NoWrap().FontSize(15).FontWeight(650).FontFeatures("tnum").TextColor(pal.Text)
 		})
 		ui.Box(c).FillWidth().Height(6).Radius(3).Background(pal.Track).Label(d.Label).Role(ui.RoleMeter).Children(func() {
-			ui.Box(c).WidthPercent(float32(v * 100)).FillHeight().Radius(3).Background(col)
+			fill := ui.Box(c.Key("meter")).FillHeight().Radius(3)
+			fill.Background(fill.AnimateColor("mcol", col, style.AnimMicro()))
+			if pct := animPct(c, fill, float32(v*100)); pct > 0 {
+				fill.WidthPercent(pct)
+			} else {
+				fill.Width(0)
+			}
 		})
 		if d.Detail != "" {
 			ui.Text(c, d.Detail).SingleLine().FontSize(11).TextColor(pal.Muted)

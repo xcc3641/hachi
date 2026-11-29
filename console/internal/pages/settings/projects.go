@@ -359,7 +359,7 @@ func (p *projectsTab) keyTable(c *ui.Context, keys []api.IngestKey) {
 
 func (p *projectsTab) createDialog(c *ui.Context) {
 	s, pc := p.s, p.s.pc
-	ui.Modal(c, &p.creating, func() {
+	kit.Modal(c, &p.creating, func() {
 		ui.Column(c).Width(420).Gap(12).Children(func() {
 			ui.Text(c, "新建项目").FontWeight(650).FontSize(16)
 			short := strings.ToUpper(strings.TrimSpace(p.newShort))
@@ -396,7 +396,7 @@ func (p *projectsTab) createDialog(c *ui.Context) {
 
 func (p *projectsTab) keyDialog(c *ui.Context) {
 	s, pc := p.s, p.s.pc
-	ui.Modal(c, &p.keying, func() {
+	kit.Modal(c, &p.keying, func() {
 		ui.Column(c).Width(380).Gap(12).Children(func() {
 			ui.Text(c, "新建 ingest key · "+p.sel).FontWeight(650).FontSize(16)
 			ui.Field(c, "名称", func() { ui.TextInput(c, &p.keyName).Placeholder("ios-prod").AutoFocus() })

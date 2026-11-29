@@ -141,7 +141,7 @@ func (k *tokensTab) revokeDialog(c *ui.Context) {
 }
 
 func (k *tokensTab) createDialog(c *ui.Context) {
-	if ui.Modal(c, &k.creating, func() {
+	if kit.Modal(c, &k.creating, func() {
 		ui.Column(c).Width(480).Gap(14).Children(func() {
 			if k.secret == "" {
 				k.form(c)

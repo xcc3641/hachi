@@ -242,7 +242,8 @@ func (s *state) cardView(c *ui.Context, p api.Project) {
 	box.Label(p.Name + " 特别关注卡片").Children(func() {
 		ui.Row(c).Gap(style.S2).AlignItems(ui.Center).Children(func() {
 			head := ui.ButtonBase(c).Label("打开 " + p.Slug + " 的概览").Tooltip("打开概览").
-				Padding(2, 4).Gap(style.S3).AlignItems(ui.Center).Radius(style.RadiusControl).Grow(1).MinWidth(0)
+				Padding(2, 4).Gap(style.S3).AlignItems(ui.Center).Radius(style.RadiusControl).Grow(1).MinWidth(0).
+				Transition(style.TransitionHover())
 			if head.Hovered() {
 				head.Background(t.SurfaceHover)
 			}
@@ -252,9 +253,12 @@ func (s *state) cardView(c *ui.Context, p api.Project) {
 					ui.Text(c, displayName(p)).FontSize(14).FontWeight(650).SingleLine()
 					ui.Text(c, p.Slug).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine()
 				})
+				arr := ui.Icon(c, kit.IconArrow).Size(14, 14).TextColor(t.TextMuted).Shrink(0)
+				arrOp := float32(0)
 				if head.Hovered() {
-					ui.Icon(c, kit.IconArrow).Size(14, 14).TextColor(t.TextMuted).Shrink(0)
+					arrOp = 1
 				}
+				arr.Opacity(arr.AnimateTo("hover-arrow", arrOp, style.AnimMicroFade()))
 			})
 			if head.Clicked() {
 				open()
@@ -266,37 +270,39 @@ func (s *state) cardView(c *ui.Context, p api.Project) {
 		v, ok := cd.res.Value()
 		switch {
 		case !ok && cd.res.Err() != nil && !cd.res.Loading():
-			kit.ErrorLine(c, cd.res.Err(), cd.res.Refresh)
+			kit.ErrorLine(c.Key("card-err"), cd.res.Err(), cd.res.Refresh)
 			return
 		case !ok:
-			cardSkeleton(c)
+			cardSkeleton(c.Key("card-skel"))
 			return
 		}
-		if err := cd.res.Err(); err != nil && !cd.res.Loading() {
-			kit.ErrorLine(c, err, cd.res.Refresh)
-		}
-		ui.Row(c).Gap(style.S4).AlignItems(ui.Stretch).Children(func() {
-			compact := len(v.sources) > 1
-			for i, st := range v.sources {
-				if i > 0 {
-					ui.Box(c).Width(1).Background(style.Hairline(t))
+		ui.Column(c.Key("card-body")).Gap(style.S4).Transition(style.TransitionReveal()).Children(func() {
+			if err := cd.res.Err(); err != nil && !cd.res.Loading() {
+				kit.ErrorLine(c, err, cd.res.Refresh)
+			}
+			ui.Row(c).Gap(style.S4).AlignItems(ui.Stretch).Children(func() {
+				compact := len(v.sources) > 1
+				for i, st := range v.sources {
+					if i > 0 {
+						ui.Box(c).Width(1).Background(style.Hairline(t))
+					}
+					sourceBlock(c, st, compact)
 				}
-				sourceBlock(c, st, compact)
+			})
+			if v.crash != nil {
+				hairline(c)
+				crashRow(c, *v.crash)
+			}
+			extra := extraAlerts(v.alerts, v.crash != nil)
+			switch {
+			case len(v.alerts) == 0:
+				hairline(c)
+				alertList(c, nil)
+			case len(extra) > 0:
+				hairline(c)
+				alertList(c, extra)
 			}
 		})
-		if v.crash != nil {
-			hairline(c)
-			crashRow(c, *v.crash)
-		}
-		extra := extraAlerts(v.alerts, v.crash != nil)
-		switch {
-		case len(v.alerts) == 0:
-			hairline(c)
-			alertList(c, nil)
-		case len(extra) > 0:
-			hairline(c)
-			alertList(c, extra)
-		}
 	})
 }
 
@@ -314,7 +320,7 @@ func hairline(c *ui.Context) {
 func cardSkeleton(c *ui.Context) {
 	t := c.Theme()
 	fill := style.Skeleton(t)
-	ui.Column(c).Gap(style.S3).Label("正在加载").Children(func() {
+	style.SkeletonPulse(ui.Column(c).Gap(style.S3).Label("正在加载")).Children(func() {
 		ui.Column(c).Gap(8).Padding(12).Radius(10).Background(t.Surface.Alpha(0.5)).Children(func() {
 			ui.Box(c).Width(84).Height(12).Radius(6).Background(fill)
 			ui.Box(c).Width(116).Height(26).Radius(6).Background(fill)

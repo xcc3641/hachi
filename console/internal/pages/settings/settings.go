@@ -87,20 +87,22 @@ func (s *state) view(c *ui.Context) {
 			ui.Tabs(c, &s.tab, Tabs...).Label("设置分区")
 		})
 		ui.Box(c).Height(1).Background(t.Border)
-		switch s.tab {
-		case 0:
-			s.projects.view(c)
-		case 1:
-			s.devices.view(c)
-		case 2:
-			s.tokens.view(c)
-		case 3:
-			s.alerts.view(c)
-		case 4:
-			s.ingest.view(c)
-		default:
-			s.about.view(c, s)
-		}
+		ui.Column(c.Key(fmt.Sprint("tab-", s.tab))).Grow(1).Transition(style.TransitionReveal()).Children(func() {
+			switch s.tab {
+			case 0:
+				s.projects.view(c)
+			case 1:
+				s.devices.view(c)
+			case 2:
+				s.tokens.view(c)
+			case 3:
+				s.alerts.view(c)
+			case 4:
+				s.ingest.view(c)
+			default:
+				s.about.view(c, s)
+			}
+		})
 	})
 }
 

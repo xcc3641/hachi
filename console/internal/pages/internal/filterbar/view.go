@@ -9,6 +9,7 @@ import (
 
 	"github.com/xcc3641/hachi/console/internal/kit"
 	"github.com/xcc3641/hachi/console/internal/nav"
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/pkg/api"
 	"github.com/xcc3641/hachi/pkg/api/client"
 )
@@ -148,7 +149,7 @@ func RowsView(c *ui.Context, m *Meta, rows *[]Row, prefix string) {
 	for i := range *rows {
 		r := &(*rows)[i]
 		n := i + 1
-		ui.Row(c.Key(i)).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Row(c.Key(i)).Gap(8).AlignItems(ui.Center).Transition(style.TransitionCollapse()).Children(func() {
 			if ui.Autocomplete(c, &r.Prop, m.PropNames()).Label(fmt.Sprintf("%s过滤属性 %d", prefix, n)).
 				Placeholder("属性，如 platform、person:plan").Width(220).Changed() {
 				r.Types = m.Types(r.Prop)

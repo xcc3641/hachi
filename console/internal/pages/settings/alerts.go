@@ -175,7 +175,7 @@ func (a *alertsTab) edit(r api.AlertRule) {
 func (a *alertsTab) editDialog(c *ui.Context) {
 	s, pc := a.s, a.s.pc
 	t := c.Theme()
-	ui.Modal(c, &a.editing, func() {
+	kit.Modal(c, &a.editing, func() {
 		f := &a.f
 		ui.Column(c).Width(520).Gap(14).Children(func() {
 			title := "新建告警规则"

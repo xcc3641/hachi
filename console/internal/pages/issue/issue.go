@@ -248,7 +248,7 @@ func (s *State) eventPart(c *ui.Context, is *api.Issue) {
 		s.switcher(c, id)
 		s.event.View(c, func(ev *api.CrashEvent) {
 			ui.Tabs(c, &s.Tab, Tabs...).Label("事件详情")
-			ui.Column(c.Key(s.Tab)).Gap(10).Children(func() {
+			ui.Column(c.Key(s.Tab)).Gap(10).Transition(style.TransitionReveal()).Children(func() {
 				switch s.Tab {
 				case 0:
 					s.stackTab(c, ev)

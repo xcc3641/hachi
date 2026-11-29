@@ -201,7 +201,7 @@ func (s *state) editor(c *ui.Context) {
 					}
 				})
 				if st.showing {
-					ui.Column(c).Gap(6).Margin(0, 0, 0, 56).Children(func() {
+					ui.Column(c.Key("conds")).Gap(6).Margin(0, 0, 0, 56).Transition(style.TransitionCollapse()).Children(func() {
 						prefix := fmt.Sprintf("第 %d 步", n)
 						filterbar.RowsView(c, &s.meta, &st.Rows, prefix)
 						filterbar.AddButton(c, &st.Rows, prefix)

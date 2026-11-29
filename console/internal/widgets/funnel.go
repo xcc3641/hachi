@@ -5,6 +5,8 @@ import (
 	"time"
 
 	"github.com/egoist/mygo/ui"
+
+	"github.com/xcc3641/hachi/console/internal/style"
 )
 
 // FunnelBars draws d's steps (2–8) as rows: the step's name, a bar as
@@ -40,7 +42,8 @@ func FunnelBars(c *ui.Context, d FunnelData) ui.Element {
 			if i > 0 {
 				prevShare = stats[i-1].FromFirst
 			}
-			row := ui.Row(c.Key(i)).Gap(12).Height(34).Padding(0, 6).Radius(8).AlignItems(ui.Center)
+			row := ui.Row(c.Key(i)).Gap(12).Height(34).Padding(0, 6).Radius(8).AlignItems(ui.Center).
+				Transition(style.TransitionHover())
 			if row.Hovered() {
 				row.Background(pal.Text.Alpha(0.04))
 			}
@@ -48,9 +51,19 @@ func FunnelBars(c *ui.Context, d FunnelData) ui.Element {
 				ui.Text(c, fmt.Sprintf("%d. %s", i+1, st.Name)).SingleLine().Width(funnelName).Shrink(0).FontSize(12.5).TextColor(pal.Text)
 				ui.Box(c).Grow(1).MinWidth(40).Height(22).Radius(6).Background(pal.Track).Children(func() {
 					// The drop from the step before, faded, under the bar.
-					ui.Box(c).WidthPercent(float32(clamp01(prevShare) * 100)).FillHeight().Radius(6).Background(bar.Alpha(0.14)).Children(func() {
-						ui.Box(c).WidthPercent(float32(safeDiv(clamp01(s.FromFirst), clamp01(prevShare)) * 100)).FillHeight().Radius(6).
-							Gradient(bar.Alpha(0.84), bar, 90)
+					drop := ui.Box(c.Key("drop")).FillHeight().Radius(6).Background(bar.Alpha(0.14))
+					if pct := animPct(c, drop, float32(clamp01(prevShare)*100)); pct > 0 {
+						drop.WidthPercent(pct)
+					} else {
+						drop.Width(0)
+					}
+					drop.Children(func() {
+						fill := ui.Box(c.Key("fill")).FillHeight().Radius(6).Gradient(bar.Alpha(0.84), bar, 90)
+						if pct := animPct(c, fill, float32(safeDiv(clamp01(s.FromFirst), clamp01(prevShare))*100)); pct > 0 {
+							fill.WidthPercent(pct)
+						} else {
+							fill.Width(0)
+						}
 					})
 				})
 				ui.Text(c, FormatInt(float64(s.Users))).NoWrap().Width(72).Shrink(0).TextAlign(ui.End).FontSize(12).FontWeight(550).FontFeatures("tnum").TextColor(pal.Text)

@@ -6,6 +6,7 @@ import (
 	"github.com/xcc3641/hachi/console/internal/conn"
 	"github.com/xcc3641/hachi/console/internal/kit"
 	"github.com/xcc3641/hachi/console/internal/pages/settings"
+	"github.com/xcc3641/hachi/console/internal/style"
 )
 
 // switcherState is the server switcher's drop-down and its 添加服务器
@@ -35,13 +36,13 @@ func (a *App) serverSwitcher(c *ui.Context) {
 			kit.Dot(c, dot)
 			ui.Text(c, it.Name).FontSize(13).FontWeight(500).SingleLine().MaxWidth(140)
 			kit.EnvBadgeFor(c, it.Name, it.Env)
-			ui.Icon(c, kit.IconChevron).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted)
+			kit.Chevron(c, a.switcher.open)
 		})
 	})
 	if btn.Clicked() {
 		a.switcher.open = !a.switcher.open
 	}
-	ui.Popover(c, btn, &a.switcher.open, func() {
+	kit.Popover(c, btn, &a.switcher.open, func() {
 		ui.Column(c).Width(320).Gap(2).Children(func() {
 			for _, srv := range a.cfg.Servers {
 				s := a.sess[srv.ID]
@@ -50,9 +51,12 @@ func (a *App) serverSwitcher(c *ui.Context) {
 				}
 				label, color := kit.StateLabel(t, s.conn.Status().State)
 				id := srv.ID
-				row := ui.Row(c.Key("srv-"+id)).Gap(10).Padding(7, 8).Radius(6).AlignItems(ui.Center)
+				row := ui.Row(c.Key("srv-"+id)).Gap(10).Padding(7, 8).Radius(6).AlignItems(ui.Center).Cursor(ui.CursorPointer).
+					Transition(style.TransitionHover())
 				if s == a.cur {
 					row.Background(t.SurfaceHover)
+				} else if row.Hovered() {
+					row.Background(t.SurfaceHover.Alpha(0.6))
 				}
 				row.Label(srv.Name + " " + srv.Host()).Role(ui.RoleButton).OnClick(func() { a.Switch(id) }).Children(func() {
 					kit.Dot(c, color)
@@ -105,7 +109,7 @@ func (a *App) addDialog(c *ui.Context) {
 		}
 		sw.adding = false
 	}
-	ui.Modal(c, &sw.adding, func() {
+	kit.Modal(c, &sw.adding, func() {
 		ui.Column(c).Width(440).Gap(14).Children(func() {
 			ui.Text(c, "添加服务器").Bold().FontSize(15)
 			ui.Text(c, "加进列表后到它的配对页填配对码；别的服务器保持连接。").FontSize(12).TextColor(t.TextMuted)

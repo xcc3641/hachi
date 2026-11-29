@@ -26,13 +26,15 @@ func RangePicker(c *ui.Context, r *nav.TimeRange, now time.Time) bool {
 	changed := false
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 		if r.Preset == nav.Custom {
-			if ui.DateInput(c, &r.From).Label("开始日期").Changed() {
-				changed = true
-			}
-			ui.Text(c, "–").TextColor(c.Theme().TextMuted)
-			if ui.DateInput(c, &r.To).Label("结束日期").Changed() {
-				changed = true
-			}
+			ui.Row(c.Key("custom-range")).Gap(8).AlignItems(ui.Center).Transition(style.TransitionReveal()).Children(func() {
+				if ui.DateInput(c, &r.From).Label("开始日期").Changed() {
+					changed = true
+				}
+				ui.Text(c, "–").TextColor(c.Theme().TextMuted)
+				if ui.DateInput(c, &r.To).Label("结束日期").Changed() {
+					changed = true
+				}
+			})
 		}
 		if ui.Segmented(c, &idx, labels...).Label("时间范围").Changed() {
 			p := nav.Presets[idx]
@@ -88,7 +90,8 @@ func ProjectSwitcher(c *ui.Context, projects []api.Project, slug *string, open *
 		}
 	}
 	btn := ui.ButtonBase(c).Label("项目").Padding(6, 8).Gap(10).AlignItems(ui.Center).Radius(style.RadiusControl).
-		Background(t.Background).Border(1, style.Hairline(t)).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.04))
+		Background(t.Background).Border(1, style.Hairline(t)).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.04)).
+		Transition(style.TransitionHover())
 	if btn.Hovered() || *open {
 		btn.Background(t.SurfaceHover)
 	}
@@ -104,13 +107,14 @@ func ProjectSwitcher(c *ui.Context, projects []api.Project, slug *string, open *
 		*open = !*open
 	}
 	changed := false
-	ui.Popover(c, btn, open, func() {
+	Popover(c, btn, open, func() {
 		ui.Column(c).Width(300).Gap(2).Children(func() {
 			ui.Text(c, "项目").FontSize(style.SizeTiny).FontWeight(600).TextColor(t.TextMuted).Padding(2, 8, 6, 8)
 			for _, p := range projects {
 				slugP := p.Slug
 				ui.Row(c.Key("proj-" + slugP)).Gap(2).AlignItems(ui.Center).Children(func() {
-					row := ui.ButtonBase(c).Label(ProjectLabel(p)).Padding(6, 8).Gap(10).AlignItems(ui.Center).Radius(style.RadiusChip).Grow(1).MinWidth(0)
+					row := ui.ButtonBase(c).Label(ProjectLabel(p)).Padding(6, 8).Gap(10).AlignItems(ui.Center).Radius(style.RadiusChip).
+						Grow(1).MinWidth(0).Transition(style.TransitionHover())
 					if row.Hovered() {
 						row.Background(t.SurfaceHover)
 					}

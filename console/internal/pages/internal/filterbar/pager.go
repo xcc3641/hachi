@@ -9,6 +9,7 @@ import (
 
 	"github.com/xcc3641/hachi/console/internal/kit"
 	"github.com/xcc3641/hachi/console/internal/nav"
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/pkg/api/client"
 )
 
@@ -158,15 +159,17 @@ func (p *Pager[T]) Err() error { return p.err }
 func (p *Pager[T]) View(c *ui.Context, pc nav.PageContext, empty string, fn func(items []T)) {
 	switch {
 	case len(p.Items) == 0 && p.err != nil && !p.loading:
-		kit.ErrorState(c, p.err, func() { p.Refresh(pc) })
+		kit.ErrorState(c.Key("pager-err"), p.err, func() { p.Refresh(pc) }).Transition(style.TransitionReveal())
 	case len(p.Items) == 0 && p.loading:
-		kit.LoadingState(c, "正在加载…")
+		kit.LoadingState(c.Key("pager-loading"), "正在加载…")
 	case len(p.Items) == 0:
-		kit.EmptyState(c, empty)
+		kit.EmptyState(c.Key("pager-empty"), empty).Transition(style.TransitionReveal())
 	default:
-		if p.err != nil && !p.loading {
-			kit.ErrorLine(c, p.err, func() { p.Refresh(pc) })
-		}
-		fn(p.Items)
+		ui.Column(c.Key("pager-ready")).Grow(1).Gap(style.S2).Transition(style.TransitionReveal()).Children(func() {
+			if p.err != nil && !p.loading {
+				kit.ErrorLine(c, p.err, func() { p.Refresh(pc) })
+			}
+			fn(p.Items)
+		})
 	}
 }

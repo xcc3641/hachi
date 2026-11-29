@@ -35,11 +35,11 @@ func StarButton(c *ui.Context, on bool, slug string) bool {
 	if on {
 		label, tip, ic, col = "取消特别关注 "+slug, "取消特别关注", IconStarOn, style.Brand
 	}
-	b := ui.ButtonBase(c).Label(label).Tooltip(tip).Padding(4).Radius(style.RadiusChip).Center()
+	b := ui.ButtonBase(c).Label(label).Tooltip(tip).Padding(4).Radius(style.RadiusChip).Center().Transition(style.TransitionHover())
 	if b.Hovered() {
 		b.Background(t.SurfaceHover)
 	}
-	b.Children(func() { ui.Icon(c, ic).Size(16, 16).TextColor(col) })
+	b.Children(func() { ui.Icon(c, ic).Size(16, 16).TextColor(col).ContentTransition(ui.ContentTransition{}) })
 	return b.Clicked()
 }
 

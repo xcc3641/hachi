@@ -334,7 +334,7 @@ func statShell(c *ui.Context, title string, ic *ui.SVG, fn func()) ui.Element {
 // skeleton is a stat card's value while it loads: two soft bars.
 func skeleton(c *ui.Context) {
 	fill := style.Skeleton(c.Theme())
-	ui.Column(c).Gap(8).Label("正在加载").Children(func() {
+	style.SkeletonPulse(ui.Column(c).Gap(8).Label("正在加载")).Children(func() {
 		ui.Box(c).Width(96).Height(28).Radius(6).Background(fill)
 		ui.Box(c).FillWidth().Height(24).Radius(5).Background(fill)
 	})
@@ -637,7 +637,8 @@ func (s *state) recentIssuesBody(c *ui.Context) {
 
 func (s *state) issueRow(c *ui.Context, r recent) {
 	t := c.Theme()
-	row := ui.Row(c).Gap(10).Padding(6, 6).Radius(8).AlignItems(ui.Center).Cursor(ui.CursorPointer).Children(func() {
+	row := ui.Row(c).Gap(10).Padding(6, 6).Radius(8).AlignItems(ui.Center).Cursor(ui.CursorPointer).
+		Transition(style.TransitionHover()).Children(func() {
 		tag, ic, col := "新", kit.IconBug, t.Warning
 		if r.regressed {
 			tag, ic, col = "回归", kit.IconRotateCcw, t.Danger

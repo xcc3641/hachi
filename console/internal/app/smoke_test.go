@@ -335,6 +335,7 @@ func shot(t *testing.T, h *harness, name string) {
 	if dir == "" {
 		return
 	}
+	h.tt.Advance(500 * time.Millisecond)
 	h.tt.SetScale(2)
 	h.tt.Frame()
 	f, err := os.Create(filepath.Join(dir, name))

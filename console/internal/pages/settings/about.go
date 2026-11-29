@@ -189,7 +189,7 @@ func (a *aboutTab) renameDialog(c *ui.Context, s *state) {
 		}
 		a.renaming = false
 	}
-	ui.Modal(c, &a.renaming, func() {
+	kit.Modal(c, &a.renaming, func() {
 		ui.Column(c).Width(400).Gap(14).Children(func() {
 			ui.Text(c, "改名").FontWeight(650).FontSize(16)
 			ui.Field(c, "名称", func() {
@@ -240,7 +240,7 @@ func (a *aboutTab) addDialog(c *ui.Context, s *state) {
 		}
 		a.adding = false
 	}
-	ui.Modal(c, &a.adding, func() {
+	kit.Modal(c, &a.adding, func() {
 		ui.Column(c).Width(440).Gap(14).Children(func() {
 			ui.Text(c, "添加服务器").FontWeight(650).FontSize(16)
 			ui.Form(c, func() {

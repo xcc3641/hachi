@@ -65,7 +65,9 @@ func (a *App) newSession(srv servers.Server) *session {
 		home = srv.Path
 	}
 	s.router = ui.NewRouter(home)
-	s.router.Transition = ui.TransitionNone
+	s.router.Transition = ui.TransitionAuto
+	pageAnim := style.AnimPage()
+	s.router.Animation = &pageAnim
 	s.setTZ(DefaultTZ)
 	s.conn = conn.New(conn.Options{
 		Secrets:   a.opts.Secrets,
@@ -273,16 +275,17 @@ func (s *session) scopeFilter(c *ui.Context, p *nav.Page) {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, btnIcon).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted).Shrink(0)
 			ui.Text(c, btnText).FontSize(style.SizeSmall).FontWeight(500).NoWrap()
-			ui.Icon(c, kit.IconChevron).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted).Shrink(0)
+			kit.Chevron(c, s.scopeOpen)
 		})
 	})
 	if btn.Clicked() {
 		s.scopeOpen = !s.scopeOpen
 	}
 
-	ui.Popover(c, btn, &s.scopeOpen, func() {
+	kit.Popover(c, btn, &s.scopeOpen, func() {
 		item := func(key string, ic *ui.SVG, label string, active bool, pick func()) {
-			row := ui.Row(c.Key(key)).Gap(8).Padding(6, 8).Radius(6).AlignItems(ui.Center).Cursor(ui.CursorPointer)
+			row := ui.Row(c.Key(key)).Gap(8).Padding(6, 8).Radius(6).AlignItems(ui.Center).Cursor(ui.CursorPointer).
+				Transition(style.TransitionHover())
 			if active {
 				row.Background(t.SurfaceHover)
 			} else if row.Hovered() {
@@ -623,12 +626,14 @@ func (s *session) sidebar(c *ui.Context, st conn.Status) {
 		ui.Row(c).Padding(18, 18, 14, 18).Children(func() { kit.Wordmark(c, 26) })
 		ui.Column(c).Padding(0, 12, 6, 12).Children(func() {
 			if _, loaded := s.projects.Value(); loaded {
-				slug := s.project
-				if kit.ProjectSwitcher(c, s.switchable(), &slug, &s.projOpen, s.icons.Get, s.isStarred, s.setStarred) {
-					s.SetProject(slug)
-				}
+				ui.Column(c.Key("proj-ready")).Transition(style.TransitionReveal()).Children(func() {
+					slug := s.project
+					if kit.ProjectSwitcher(c, s.switchable(), &slug, &s.projOpen, s.icons.Get, s.isStarred, s.setStarred) {
+						s.SetProject(slug)
+					}
+				})
 			} else {
-				ui.Box(c).Height(46).Radius(style.RadiusControl).Background(style.Skeleton(t))
+				style.SkeletonPulse(ui.Box(c.Key("proj-skel")).Height(46).Radius(style.RadiusControl).Background(style.Skeleton(t)))
 			}
 		})
 		side := ui.Sidebar(c, &sel, func() {
@@ -653,13 +658,13 @@ func (s *session) sidebar(c *ui.Context, st conn.Status) {
 				}
 				if g == nav.GroupHome {
 					for _, p := range items {
-						ui.SidebarItem(c, p.Pattern(), navIcon(p), p.Title)
+						ui.SidebarItem(c, p.Pattern(), navIcon(p), p.Title).Transition(style.TransitionHover())
 					}
 					continue
 				}
 				ui.SidebarSection(c, g.Title(), nil, func() {
 					for _, p := range items {
-						ui.SidebarItem(c, p.Pattern(), navIcon(p), p.Title)
+						ui.SidebarItem(c, p.Pattern(), navIcon(p), p.Title).Transition(style.TransitionHover())
 					}
 				})
 			}
@@ -726,7 +731,8 @@ func (s *session) topBar(c *ui.Context) {
 	ui.Row(c).Padding(10, style.S6).Gap(style.S2).AlignItems(ui.Center).Wrap().MinHeight(56).BorderWidth(0, 0, 1, 0).BorderColor(style.Hairline(t)).Children(func() {
 		global := cur != nil && cur.Global
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).MinWidth(72).Children(func() {
-			ui.Text(c, title).FontSize(style.SizeTitle).FontWeight(650).LetterSpacing(-0.2).SingleLine().MinWidth(0)
+			ui.Text(c, title).FontSize(style.SizeTitle).FontWeight(650).LetterSpacing(-0.2).SingleLine().MinWidth(0).
+				ContentTransition(ui.ContentTransition{})
 			if !global && s.project != "" {
 				if _, loaded := s.projects.Value(); loaded {
 					on := s.isStarred(s.project)
@@ -757,8 +763,9 @@ func (s *session) topBar(c *ui.Context) {
 
 func (s *session) banners(c *ui.Context, st conn.Status) {
 	t := c.Theme()
-	bar := func(color ui.Color, text, action string, fn func()) {
-		ui.Row(c).Gap(10).Padding(8, style.S6).AlignItems(ui.Center).Background(color.Alpha(0.12)).Children(func() {
+	bar := func(key string, color ui.Color, text, action string, fn func()) {
+		ui.Row(c.Key(key)).Gap(10).Padding(8, style.S6).AlignItems(ui.Center).Background(color.Alpha(0.12)).
+			Transition(style.TransitionCollapse()).Children(func() {
 			ui.Text(c, text).FontSize(12).TextColor(color).Grow(1).Role(ui.RoleAlert)
 			if action != "" && ui.Button(c, action).Clicked() {
 				fn()
@@ -770,10 +777,10 @@ func (s *session) banners(c *ui.Context, st conn.Status) {
 		if st.Err != nil {
 			msg = "离线：" + conn.Message(st.Err)
 		}
-		bar(t.Danger, msg, "重试", s.a.Refresh)
+		bar("banner-offline", t.Danger, msg, "重试", s.a.Refresh)
 	}
 	if s.errBar != nil {
-		bar(t.Danger, conn.Message(s.errBar), "关闭", func() { s.errBar = nil })
+		bar("banner-err", t.Danger, conn.Message(s.errBar), "关闭", func() { s.errBar = nil })
 	}
 	s.a.unknownBar(c)
 }

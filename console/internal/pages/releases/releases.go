@@ -181,7 +181,7 @@ func compactMeter(c *ui.Context, rate float64, selected bool) {
 // its issues.
 func (s *state) detail(c *ui.Context, d *data, r api.Release) {
 	t := c.Theme()
-	kit.Card(c, func() {
+	kit.Card(c.Key("rel-detail"), func() {
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, Label(r)).FontWeight(650).FontSize(16)
 			ui.Text(c, r.Version).Font("monospace").FontSize(12).TextColor(t.TextMuted).Selectable()
@@ -212,5 +212,5 @@ func (s *state) detail(c *ui.Context, d *data, r api.Release) {
 		default:
 			ui.Text(c, "还没有事件，没法判断符号齐不齐").FontSize(12).TextColor(t.TextMuted)
 		}
-	})
+	}).Transition(style.TransitionReveal())
 }

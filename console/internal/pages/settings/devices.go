@@ -108,7 +108,7 @@ func (d *devicesTab) view(c *ui.Context) {
 
 func (d *devicesTab) renameDialog(c *ui.Context) {
 	s := d.s
-	ui.Modal(c, &d.renaming, func() {
+	kit.Modal(c, &d.renaming, func() {
 		ui.Column(c).Width(360).Gap(12).Children(func() {
 			ui.Text(c, "设备改名").FontWeight(650).FontSize(16)
 			name := strings.TrimSpace(d.renameText)
@@ -183,7 +183,7 @@ func FormatCode(code string) string {
 func (d *devicesTab) addDialog(c *ui.Context) {
 	s, pc := d.s, d.s.pc
 	t := c.Theme()
-	if ui.Modal(c, &d.adding, func() {
+	if kit.Modal(c, &d.adding, func() {
 		ui.Column(c).Width(480).Gap(14).Children(func() {
 			if d.code == nil {
 				ui.Text(c, "新增设备").FontWeight(650).FontSize(16)

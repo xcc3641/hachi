@@ -6,6 +6,8 @@ import (
 
 	"github.com/egoist/mygo/ui"
 	"github.com/egoist/mygo/ui/chart"
+
+	"github.com/xcc3641/hachi/console/internal/style"
 )
 
 // LineState is what a line chart keeps between frames. Hover is the
@@ -18,11 +20,14 @@ type LineState struct {
 	Hover  int
 	Hidden map[string]bool
 
-	inited bool
-	w, h   float32 // the plot's size in the last frame
-	ys     [][]float32
-	pts    [][2]float32
-	bx, by []float32
+	inited   bool
+	wasHover bool
+	w, h     float32 // the plot's size in the last frame
+	ys       [][]float32
+	cmpYs    [][]float32
+	morph    seriesMorph
+	pts      [][2]float32
+	bx, by   []float32
 }
 
 // CompareKey is the key of the comparison lines in LineState.Hidden.
@@ -114,12 +119,51 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 		Bottom: xTicks(d.X.ticks(slot), func(i int) float32 { return xs[i] }),
 		Label:  axisLabel(c, pal),
 	}
-	// Fractions of every series, made once a frame for Draw and the marks.
+	// Target fractions of every visible series, morphed smoothly from the
+	// previous rendered geometry (or gently grown from 0 on first appear).
+	targets := make(map[string][]float32, len(d.Series)+len(d.Compare))
 	s.ys = slices.Grow(s.ys[:0], len(d.Series))[:len(d.Series)]
 	for k, se := range d.Series {
 		s.ys[k] = slices.Grow(s.ys[k][:0], n)[:n]
 		for i := range n {
 			s.ys[k][i] = y.At(se.at(i))
+		}
+		if visible(k) {
+			targets[se.Name] = s.ys[k]
+		}
+	}
+	s.cmpYs = slices.Grow(s.cmpYs[:0], len(d.Compare))[:len(d.Compare)]
+	if showCmp {
+		for k, se := range d.Compare {
+			if k >= len(d.Series) || !visible(k) {
+				continue
+			}
+			s.cmpYs[k] = slices.Grow(s.cmpYs[k][:0], n)[:n]
+			for i := range n {
+				s.cmpYs[k][i] = y.At(se.at(i))
+			}
+			targets["\x00cmp:"+d.Series[k].Name] = s.cmpYs[k]
+		}
+	}
+	instant := c.Instant() || c.Preferences().ReduceMotion
+	if s.morph.update(c.Now(), targets, style.DurationChart, instant) {
+		c.AnimationFrame()
+	}
+	for k, se := range d.Series {
+		if visible(k) {
+			if mv := s.morph.values(se.Name); len(mv) == n {
+				copy(s.ys[k], mv)
+			}
+		}
+	}
+	if showCmp {
+		for k := range d.Compare {
+			if k >= len(d.Series) || !visible(k) {
+				continue
+			}
+			if mv := s.morph.values("\x00cmp:" + d.Series[k].Name); len(mv) == n {
+				copy(s.cmpYs[k], mv)
+			}
 		}
 	}
 	describe := func(i int) string {
@@ -145,6 +189,24 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 	}
 
 	chart.Plot(c, axes, func(area ui.Element) {
+		lb := area.LayoutBounds()
+		if lb.W > 0 && (lb.W != s.w || lb.H != s.h) {
+			s.w, s.h = lb.W, lb.H
+			c.Invalidate() // the x labels depend on the width
+		}
+		area.Label(d.Title + " 绘图区")
+		chart.Select(c, area, &s.Hover, xs, describe)
+		wasHover := s.wasHover
+		i := s.Hover
+		s.wasHover = i >= 0 && i < n
+		hoverX := float32(-1)
+		if s.wasHover {
+			if !wasHover {
+				hoverX = area.Jump("hover-x", xs[i])
+			} else {
+				hoverX = area.AnimateTo("hover-x", xs[i], style.AnimMicro())
+			}
+		}
 		area.Draw(func(p *ui.Painter, r ui.Rect) {
 			for _, t := range axes.Left {
 				yy := chart.Y(r, t.At)
@@ -154,24 +216,20 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 					p.StrokePath((&ui.Path{}).MoveTo(r.X, yy).LineTo(r.X+r.W, yy).Cap(ui.ButtCap).Dash(0, 3, 3), 1, pal.Grid)
 				}
 			}
-			if i := s.Hover; i >= 0 && i < n {
-				hx := chart.X(r, xs[i])
+			if hoverX >= 0 {
+				hx := chart.X(r, hoverX)
 				p.StrokePath((&ui.Path{}).MoveTo(hx, r.Y).LineTo(hx, r.Y+r.H).Cap(ui.ButtCap).Dash(0, 3, 3), 1, pal.Muted.Alpha(0.5))
 			}
 			if showCmp {
-				for k, se := range d.Compare {
-					if k >= len(d.Series) || !visible(k) {
+				for k := range d.Compare {
+					if k >= len(d.Series) || !visible(k) || len(s.cmpYs[k]) != n {
 						continue
-					}
-					cy := make([]float32, n)
-					for i := range n {
-						cy[i] = y.At(se.at(i))
 					}
 					cmpCol := pal.Muted.Alpha(0.68)
 					if len(d.Series) > 1 {
 						cmpCol = pal.ColorFor(k, d.Series[k].Name).Alpha(0.5)
 					}
-					p.StrokePath(chart.Line(r, xs, cy, curve).Cap(ui.RoundCap).Join(ui.RoundJoin).Dash(0, 4, 4), 1.5, cmpCol)
+					p.StrokePath(chart.Line(r, xs, s.cmpYs[k], curve).Cap(ui.RoundCap).Join(ui.RoundJoin).Dash(0, 4, 4), 1.5, cmpCol)
 				}
 			}
 			for k := range d.Series {
@@ -189,14 +247,6 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 				s.strokeSeries(p, r, xs, s.ys[k], col, pal.Plot, smooth, s.Hover < 0 && visCount <= 3)
 			}
 		})
-		lb := area.LayoutBounds()
-		if lb.W > 0 && (lb.W != s.w || lb.H != s.h) {
-			s.w, s.h = lb.W, lb.H
-			c.Invalidate() // the x labels depend on the width
-		}
-		area.Label(d.Title + " 绘图区")
-		chart.Select(c, area, &s.Hover, xs, describe)
-		i := s.Hover
 		if i < 0 || i >= n {
 			return
 		}
@@ -214,8 +264,8 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 				continue
 			}
 			col := pal.ColorFor(k, d.Series[k].Name)
-			chart.Point(c, xs[i], s.ys[k][i], 16, 16).Radius(8).Background(col.Alpha(0.2)).PassThrough()
-			chart.Point(c, xs[i], s.ys[k][i], 9, 9).Radius(4.5).Background(col).
+			chart.Point(c, hoverX, s.ys[k][i], 16, 16).Radius(8).Background(col.Alpha(0.2)).PassThrough()
+			chart.Point(c, hoverX, s.ys[k][i], 9, 9).Radius(4.5).Background(col).
 				Border(2, pal.Plot).PassThrough()
 			vals = append(vals, val{k, v})
 		}
@@ -241,7 +291,7 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 		if !over {
 			px, py = xs[i]*s.w, 0
 		}
-		showTip(c, pal, s.w, s.h, px, py, d.X.Title(i), rows)
+		showTip(c, area, wasHover, pal, s.w, s.h, px, py, d.X.Title(i), rows)
 	}).Height(height).Gap(6).Label(d.Title).Description(lineSummary(d))
 }
 

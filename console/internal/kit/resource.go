@@ -11,6 +11,7 @@ import (
 
 	"github.com/xcc3641/hachi/console/internal/conn"
 	"github.com/xcc3641/hachi/console/internal/nav"
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/pkg/api/client"
 )
 
@@ -146,19 +147,21 @@ func (r *Resource[T]) Loading() bool { return r.phase == Loading }
 func (r *Resource[T]) View(c *ui.Context, fn func(v T)) {
 	switch {
 	case !r.has && r.err != nil && r.phase != Loading:
-		ErrorState(c, r.err, r.Refresh)
+		ErrorState(c.Key("res-err"), r.err, r.Refresh).Transition(style.TransitionReveal())
 	case !r.has:
-		LoadingState(c, "正在加载…")
+		LoadingState(c.Key("res-loading"), "正在加载…")
 	case r.Empty != nil && r.Empty(r.val):
 		text := r.EmptyText
 		if text == "" {
 			text = "没有数据"
 		}
-		EmptyState(c, text)
+		EmptyState(c.Key("res-empty"), text).Transition(style.TransitionReveal())
 	default:
-		if r.err != nil && r.phase != Loading {
-			ErrorLine(c, r.err, r.Refresh)
-		}
-		fn(r.val)
+		ui.Column(c.Key("res-ready")).Grow(1).Gap(style.S3).Transition(style.TransitionReveal()).Children(func() {
+			if r.err != nil && r.phase != Loading {
+				ErrorLine(c, r.err, r.Refresh)
+			}
+			fn(r.val)
+		})
 	}
 }

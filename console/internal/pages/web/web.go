@@ -130,8 +130,8 @@ func (s *state) header(c *ui.Context, rangeLabel string) {
 		ui.Text(c, "核心指标 · "+rangeLabel).FontSize(style.SizeSmall).FontWeight(600).TextColor(t.TextMuted)
 		remove := -1
 		for i, ch := range s.chips {
-			ui.Row(c.Key(i)).Gap(4).Padding(3, 4, 3, 10).Radius(12).AlignItems(ui.Center).
-				Background(t.Accent.Alpha(0.12)).Children(func() {
+			ui.Row(c.Key("chip-" + ch.Text())).Gap(4).Padding(3, 4, 3, 10).Radius(12).AlignItems(ui.Center).
+				Background(t.Accent.Alpha(0.12)).Transition(style.TransitionChip()).Children(func() {
 				ui.Text(c, ch.Text()).SingleLine().MaxWidth(320).FontSize(12).TextColor(t.Text)
 				if ui.Button(c, "✕").Label("移除过滤 " + ch.Text()).Clicked() {
 					remove = i
@@ -334,7 +334,7 @@ func (s *state) rankRow(c *ui.Context, kind api.WebRanking, row api.WebRow, shar
 	chip := Chip{Kind: kind, Value: row.Value}
 	label := Label(kind, row.Value)
 	active := s.chips.Has(chip)
-	el := ui.Column(c).Gap(6).Padding(6, 6).Radius(6).Cursor(ui.CursorPointer).Children(func() {
+	el := ui.Column(c).Gap(6).Padding(6, 6).Radius(6).Cursor(ui.CursorPointer).Transition(style.TransitionHover()).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, label).SingleLine().Grow(1).Shrink(1).MinWidth(0).FontSize(12.5).TextColor(pal.Text)
 			ui.Text(c, widgets.FormatInt(float64(First(kind, row)))).NoWrap().Width(60).Shrink(0).TextAlign(ui.End).FontSize(12).FontWeight(550).FontFeatures(style.Tnum).TextColor(pal.Text)
@@ -345,9 +345,13 @@ func (s *state) rankRow(c *ui.Context, kind api.WebRanking, row api.WebRow, shar
 			loA, hiA = 0.76, 1.0
 		}
 		ui.Box(c).FillWidth().Height(5).Radius(2.5).Background(pal.Track).Children(func() {
-			if share > 0 {
-				ui.Box(c).WidthPercent(float32(share * 100)).FillHeight().Radius(2.5).
-					Gradient(pal.Color(0).Alpha(loA), pal.Color(0).Alpha(hiA), 90)
+			bar := ui.Box(c.Key("bar")).FillHeight().Radius(2.5).
+				Gradient(pal.Color(0).Alpha(loA), pal.Color(0).Alpha(hiA), 90)
+			pct := bar.AnimateTo("pct", float32(share*100), style.AnimChart())
+			if pct > 0 {
+				bar.WidthPercent(pct)
+			} else {
+				bar.Width(0)
 			}
 		})
 	}).Role(ui.RoleButton).Label("过滤 " + Title(kind) + " " + label).Tooltip(label + "：点击按它过滤")

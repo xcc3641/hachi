@@ -22,10 +22,12 @@ func LoadingState(c *ui.Context, text string) ui.Element {
 		ui.Box(c).WidthPercent(pct).Height(h).Radius(min(h/2, style.RadiusControl)).Background(fill)
 	}
 	return ui.Column(c).Grow(1).Gap(style.S3).Padding(style.S2, 0).Label(text).Children(func() {
-		block(32, 12)
-		block(100, 120)
-		block(86, 10)
-		block(64, 10)
+		style.SkeletonPulse(ui.Column(c.Key("skel-blocks")).Gap(style.S3)).Children(func() {
+			block(32, 12)
+			block(100, 120)
+			block(86, 10)
+			block(64, 10)
+		})
 		ui.Text(c, text).FontSize(style.SizeTiny).TextColor(t.TextMuted)
 	})
 }
@@ -73,7 +75,8 @@ func ErrorState(c *ui.Context, err error, retry func()) ui.Element {
 // value.
 func ErrorLine(c *ui.Context, err error, retry func()) ui.Element {
 	t := c.Theme()
-	return ui.Row(c).Gap(10).Padding(8, 12).Radius(style.RadiusControl).AlignItems(ui.Center).Background(t.Danger.Alpha(0.08)).Border(1, t.Danger.Alpha(0.18)).Children(func() {
+	return ui.Row(c.Key("err-line")).Gap(10).Padding(8, 12).Radius(style.RadiusControl).AlignItems(ui.Center).
+		Background(t.Danger.Alpha(0.08)).Border(1, t.Danger.Alpha(0.18)).Transition(style.TransitionCollapse()).Children(func() {
 		ui.Text(c, "刷新失败："+conn.Message(err)).FontSize(12).TextColor(t.Danger).Grow(1).Role(ui.RoleAlert)
 		if retry != nil && ui.Button(c, "重试").Clicked() {
 			retry()
@@ -206,7 +209,8 @@ func Pager(c *ui.Context, label string, hasPrev, hasNext bool) (prev, next bool)
 
 // Dot is a clean 6px status indicator with no glow.
 func Dot(c *ui.Context, color ui.Color) ui.Element {
-	return ui.Box(c).Size(6, 6).Radius(3).Background(color).Shrink(0)
+	d := ui.Box(c).Size(6, 6).Radius(3).Shrink(0)
+	return d.Background(d.AnimateColor("dot", color, style.AnimMicro()))
 }
 
 // Chip is a small semantic label on a quiet tinted fill.

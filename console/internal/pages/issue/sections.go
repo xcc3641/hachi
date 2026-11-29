@@ -10,6 +10,7 @@ import (
 
 	"github.com/xcc3641/hachi/console/internal/kit"
 	"github.com/xcc3641/hachi/console/internal/pages/issues"
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/pkg/api"
 	"github.com/xcc3641/hachi/pkg/crashfmt"
 )
@@ -44,7 +45,8 @@ func (s *State) detailTab(c *ui.Context, ev *api.CrashEvent) {
 				ui.Column(c).Gap(2).Children(func() {
 					for _, k := range keys {
 						v := ev.Tags[k]
-						row := ui.Row(c.Key("tag"+k)).Gap(12).Padding(2, 0).Radius(4).AlignItems(ui.Baseline).Cursor(ui.CursorPointer)
+						row := ui.Row(c.Key("tag"+k)).Gap(12).Padding(2, 0).Radius(4).AlignItems(ui.Baseline).Cursor(ui.CursorPointer).
+							Transition(style.TransitionHover())
 						if row.Hovered() {
 							row.Background(t.Text.Alpha(0.05))
 						}
@@ -157,7 +159,7 @@ func TimelineView(c *ui.Context, items []api.TimelineItem, eventID, shortID stri
 			case anchor:
 				row.Background(t.Danger.Alpha(0.12)).BorderWidth(0, 0, 0, 3).BorderColor(t.Danger)
 			case other:
-				row.Cursor(ui.CursorPointer).Tooltip("打开 " + it.Crash.ShortID)
+				row.Cursor(ui.CursorPointer).Tooltip("打开 " + it.Crash.ShortID).Transition(style.TransitionHover())
 				if row.Hovered() {
 					row.Background(t.Text.Alpha(0.05))
 				}
