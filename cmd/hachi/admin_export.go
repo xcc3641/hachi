@@ -28,8 +28,8 @@ func init() {
 	registerAdmin("jobs", "background jobs: list, run <name>", func(args []string) int {
 		return subcommands("jobs", args, map[string]func([]string) int{"list": runJobsList, "run": runJobsRun})
 	})
-	registerAdmin("export", "Parquet export backfill: events --day D [--days N]", func(args []string) int {
-		return subcommands("export", args, map[string]func([]string) int{"events": runExportEvents})
+	registerAdmin("export", "Parquet export backfill: events --day D [--days N] | bundle --project slug --out F", func(args []string) int {
+		return subcommands("export", args, map[string]func([]string) int{"events": runExportEvents, "bundle": runExportBundle})
 	})
 }
 

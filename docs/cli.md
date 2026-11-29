@@ -9,6 +9,8 @@
 
 本文只写客户端。服务端的 `hachi admin`
 
+在实例之间搬一个项目的数据（`hachi admin export bundle` / `hachi admin import bundle`）见 [bundle.md](bundle.md)。
+
 ## 配置
 
 优先级（高 → 低）：

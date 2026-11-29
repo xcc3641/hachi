@@ -55,6 +55,7 @@ content part of the guard.
 | Schema and migrations (never edit an applied one; add a file) | | `internal/store/pg/migrations/`, `internal/store/ch/migrations/` |
 | Disk queue, background jobs, export, retention | | `internal/spool/`, `internal/jobs/` |
 | Importers (Mixpanel, Umami, crashlite) | | `internal/importer/` |
+| Move a project's events between instances (`admin export bundle` / `admin import bundle`) | `docs/bundle.md` | `internal/bundle/` |
 | Wiring modules into `hachi serve` | | `internal/app/` |
 | macOS console | | `console/` (own `go.mod`, `make -C console …`) |
 | Module design notes (one per package: spool, query, grouping, …) | `../hachi-private/docs/notes/<module>.md` | |
