@@ -94,7 +94,7 @@ func TestWebLive(t *testing.T) {
 	h.until("utm campaign", h.has("launch", "bf2026"))
 	h.settle(300 * time.Millisecond)
 	t.Logf("utm campaign CSV:\n%s", h.clipboardAfter("复制 UTM CSV"))
-	t.Logf("countries CSV:\n%s", h.clipboardAfter("复制 国家 CSV"))
+	t.Logf("countries CSV:\n%s", h.clipboardAfter("复制 国家/地区 CSV"))
 	t.Logf("devices CSV:\n%s", h.clipboardAfter("复制 设备 CSV"))
 	h.shot("web-utm-campaign-light.png")
 	h.a.SetAppearance(2)

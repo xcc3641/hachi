@@ -587,13 +587,13 @@ func (s *state) countryDistribution(c *ui.Context) ui.Element {
 			}
 			slices.SortStableFunc(items, func(a, b widgets.RankItem) int { return cmp.Compare(b.Value, a.Value) })
 			if len(items) == 0 {
-				kit.CardHeader(c, kit.IconGlobe, "国家 / 地区 · 活跃用户", nil)
-				kit.CompactEmptyState(c, kit.IconGlobe, "这段时间没有国家 / 地区数据")
+				kit.CardHeader(c, kit.IconGlobe, "国家/地区 · 活跃用户", nil)
+				kit.CompactEmptyState(c, kit.IconGlobe, "这段时间没有国家/地区数据")
 				return
 			}
-			widgets.RankBars(c, widgets.RankData{Title: "国家 / 地区 · 活跃用户", Icon: kit.IconGlobe, Items: items, Kind: widgets.Count})
+			widgets.RankBars(c, widgets.RankData{Title: "国家/地区 · 活跃用户", Icon: kit.IconGlobe, Items: items, Kind: widgets.Count})
 		})
-	}).Label("国家 / 地区分布")
+	}).Label("国家/地区分布")
 }
 
 // recent is an issue new or regressed in the range, at when.

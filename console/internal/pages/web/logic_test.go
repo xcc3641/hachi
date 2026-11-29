@@ -239,7 +239,7 @@ func TestCSV(t *testing.T) {
 	if got != "自定义事件,次数,访客\nstore-click,35,31\n" {
 		t.Errorf("events CSV %q", got)
 	}
-	if got := CSV(api.WebCountries, nil); got != "国家,浏览量,访客\n" {
+	if got := CSV(api.WebCountries, nil); got != "国家/地区,浏览量,访客\n" {
 		t.Errorf("empty CSV %q", got)
 	}
 }

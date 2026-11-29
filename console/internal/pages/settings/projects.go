@@ -222,7 +222,7 @@ func (p *projectsTab) detail(c *ui.Context, pr api.Project, admin bool) {
 		ui.Box(c).Height(1).Background(style.Hairline(t))
 		ui.Text(c, "设置").FontWeight(600)
 		ui.Form(c, func() {
-			ui.Field(c, "记录国家（geo）", func() { ui.Switch(c, &p.geo).Disabled(!admin) })
+			ui.Field(c, "记录国家/地区（geo）", func() { ui.Switch(c, &p.geo).Disabled(!admin) })
 			ui.Field(c, "分析事件保留（天）", func() {
 				ui.NumberInput(c, &p.evDays, 1, 3650, 1).Width(140).Disabled(!admin)
 			})

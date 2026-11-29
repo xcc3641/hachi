@@ -151,7 +151,7 @@ func Title(kind api.WebRanking) string {
 	case api.WebUTMCampaign:
 		return "UTM 活动"
 	case api.WebCountries:
-		return "国家"
+		return "国家/地区"
 	case api.WebBrowsers:
 		return "浏览器"
 	case api.WebOS:

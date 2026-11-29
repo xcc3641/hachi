@@ -241,7 +241,7 @@ func (s *state) detail(c *ui.Context, e api.Event) {
 			for _, f := range [][2]string{
 				{"会话", e.SessionID}, {"平台", e.Platform}, {"系统", join(e.OS, e.OSVersion)},
 				{"版本", join(e.AppVersion, paren(e.Build))}, {"设备", e.DeviceModel}, {"语言", e.Locale},
-				{"环境", e.Environment}, {"国家", countryDisplay(e.Country)}, {"SDK", e.SDK}, {"事件 id", e.ID},
+				{"环境", e.Environment}, {"国家/地区", countryDisplay(e.Country)}, {"SDK", e.SDK}, {"事件 id", e.ID},
 			} {
 				if f[1] != "" {
 					kv(c, f[0], f[1])

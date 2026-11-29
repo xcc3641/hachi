@@ -272,7 +272,7 @@ func (s *state) rankings(c *ui.Context, r *api.WebResponse) {
 		s.block(c.Key("utm"), kit.IconTag, "UTM", utm, r, func() {
 			ui.Segmented(c, &s.utm, "来源", "媒介", "活动").Label("UTM 维度")
 		})
-		s.block(c.Key("countries"), kit.IconGlobe, "国家", api.WebCountries, r, nil)
+		s.block(c.Key("countries"), kit.IconGlobe, "国家/地区", api.WebCountries, r, nil)
 		s.block(c.Key("browsers"), kit.IconCompass, "浏览器", api.WebBrowsers, r, nil)
 		s.block(c.Key("os"), kit.IconMonitor, "系统", api.WebOS, r, nil)
 		s.block(c.Key("devices"), kit.IconLaptop, "设备", api.WebDevices, r, nil)
@@ -297,7 +297,7 @@ func (s *state) block(c *ui.Context, ic *ui.SVG, title string, kind api.WebRanki
 		})
 		switch {
 		case kind == api.WebCountries && NoCountry(raw):
-			kit.CompactEmptyState(c, kit.IconGlobe, "没有国家数据：请求没有经过 Cloudflare")
+			kit.CompactEmptyState(c, kit.IconGlobe, "没有国家/地区数据：请求没有经过 Cloudflare")
 			return
 		case len(rows) == 0:
 			kit.CompactEmptyState(c, ic, "这段时间没有"+title+"数据")
