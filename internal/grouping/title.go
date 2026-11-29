@@ -41,6 +41,10 @@ func describe(in Input) (title, culprit string, md Metadata) {
 		if title == "" {
 			title = strings.TrimSpace(in.Message.Template)
 		}
+		// The event keeps the full text; the issue is named by the reason.
+		if _, t, ok := diagnosticMessage(title); ok {
+			title = t
+		}
 	}
 	if title == "" {
 		title = strings.TrimSpace(in.Transaction)

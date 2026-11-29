@@ -192,12 +192,17 @@ func groupingThread(ts []Thread) *Thread {
 }
 
 // messageKey prefers the parameterized template over the rendered text, so
-// "user 1 failed" and "user 2 failed" logged as "user %s failed" group.
+// "user 1 failed" and "user 2 failed" logged as "user %s failed" group. An
+// OS diagnostic (diagnosticMessage) groups on its stable part only.
 func messageKey(m Message) string {
-	if t := strings.TrimSpace(m.Template); t != "" {
-		return t
+	k := strings.TrimSpace(m.Template)
+	if k == "" {
+		k = strings.TrimSpace(m.Formatted)
 	}
-	return strings.TrimSpace(m.Formatted)
+	if d, _, ok := diagnosticMessage(k); ok {
+		return d
+	}
+	return k
 }
 
 // customFingerprint returns the SDK fingerprint when it is set; an empty
