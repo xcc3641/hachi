@@ -173,7 +173,6 @@ func (a *aboutTab) serverList(c *ui.Context, s *state) {
 				})
 			}
 		})
-		ui.Text(c, "每台服务器各自的设备凭据在钥匙串里，按地址分开；切换不会断开别的。环境按地址推断（本机 / 内网 = 本地），线上时窗口顶部有橙色色带。").FontSize(12).TextColor(t.TextMuted)
 	}).Label("服务器列表")
 }
 

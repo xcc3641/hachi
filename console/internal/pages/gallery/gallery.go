@@ -274,7 +274,10 @@ func (g *State) stackTab(c *ui.Context, pc nav.PageContext) {
 	ui.Column(c).Grow(1).Padding(style.S5, style.S6).Gap(12).Children(func() {
 		ui.Row(c).Gap(10).Children(func() {
 			ui.Column(c).Gap(4).Grow(1).Selectable().Children(func() {
-				ui.Text(c, crashTitle).Bold().FontSize(16).TextColor(t.Danger)
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					ui.Icon(c, kit.IconAlert).Size(kit.IconSM, kit.IconSM).TextColor(t.Danger).Shrink(0)
+					ui.Text(c, crashTitle).Bold().FontSize(16).TextColor(t.Text)
+				})
 				ui.Text(c, crashMessage).FontSize(13)
 				ui.Text(c, "CLIPAPP-1F3 · clipapp 2.4.1 (412) · iOS 26.1 · iPhone 16 Pro").FontSize(11).TextColor(t.TextMuted)
 			})
@@ -297,7 +300,7 @@ func (g *State) stackTab(c *ui.Context, pc nav.PageContext) {
 				widgets.StackTrace(c, &g.stack, crashFrames)
 			})
 		})
-		ui.Text(c, fmt.Sprintf("%d 帧 · 拖动可选中文字，⌘C 复制", len(crashFrames))).FontSize(11).TextColor(t.TextMuted)
+		ui.Text(c, fmt.Sprintf("%d 帧", len(crashFrames))).FontSize(11).TextColor(t.TextMuted)
 	})
 }
 

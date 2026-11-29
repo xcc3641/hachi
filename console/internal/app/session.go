@@ -764,9 +764,11 @@ func (s *session) topBar(c *ui.Context) {
 func (s *session) banners(c *ui.Context, st conn.Status) {
 	t := c.Theme()
 	bar := func(key string, color ui.Color, text, action string, fn func()) {
-		ui.Row(c.Key(key)).Gap(10).Padding(8, style.S6).AlignItems(ui.Center).Background(color.Alpha(0.12)).
+		ui.Row(c.Key(key)).Gap(8).Padding(8, style.S6).AlignItems(ui.Center).Background(t.Background).
+			BorderWidth(0, 0, 1, 0).BorderColor(style.Hairline(t)).
 			Transition(style.TransitionCollapse()).Children(func() {
-			ui.Text(c, text).FontSize(12).TextColor(color).Grow(1).Role(ui.RoleAlert)
+			ui.Icon(c, kit.IconAlert).Size(kit.IconSM, kit.IconSM).TextColor(color).Shrink(0)
+			ui.Text(c, text).FontSize(12).TextColor(t.Text).Grow(1).Role(ui.RoleAlert)
 			if action != "" && ui.Button(c, action).Clicked() {
 				fn()
 			}

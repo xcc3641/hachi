@@ -296,7 +296,6 @@ func (s *state) tableView(c *ui.Context, sp spec, r *api.TrendsResponse) {
 			}
 			ui.Text(c, anakit.Cell(tb.Values[row][col-1], kind)).SingleLine().Font("monospace").FontSize(12)
 		}).Height(h).Label("趋势数据").OnShortcut(ui.Cmd, ui.KeyC, copyRows)
-		ui.Text(c, "点选行（⌘ / ⇧ 多选），⌘C 复制为 CSV").FontSize(11).TextColor(t.TextMuted)
 	}).Label("趋势数据表")
 }
 

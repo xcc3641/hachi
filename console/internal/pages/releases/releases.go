@@ -155,7 +155,6 @@ func (s *state) tableView(c *ui.Context, d *data) {
 	if tbl.Submitted() && s.cursor >= 0 {
 		issues.OpenWithRelease(s.pc.Go, d.Releases[s.cursor].Version)
 	}
-	ui.Text(c, "点版本名看它的 issue；选中一行看符号详情").FontSize(11).TextColor(t.TextMuted)
 }
 
 // compactMeter is a crash-free rate on one table line: the percent and a

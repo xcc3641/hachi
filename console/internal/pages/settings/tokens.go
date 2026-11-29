@@ -209,7 +209,8 @@ func (k *tokensTab) secretView(c *ui.Context) {
 	pc := k.s.pc
 	t := c.Theme()
 	ui.Text(c, "已创建「"+k.made.Name+"」").FontWeight(650).FontSize(16)
-	ui.Row(c).Gap(8).Padding(10, 12).Radius(8).Background(t.Warning.Alpha(0.12)).Children(func() {
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+		ui.Icon(c, kit.IconIssues).Size(kit.IconSM, kit.IconSM).TextColor(t.Warning).Shrink(0)
 		ui.Text(c, "明文只显示这一次：现在复制并存好。关掉后再也看不到，丢了只能吊销重建。").FontSize(12).TextColor(t.Warning).Grow(1)
 	}).Role(ui.RoleAlert)
 	ui.Text(c, k.secret).Font("monospace").FontSize(12).Selectable().Padding(10).Radius(6).Background(t.Text.Alpha(0.05)).Label("token 明文")

@@ -109,10 +109,9 @@ func StackTrace(c *ui.Context, s *StackState, frames []Frame) ui.Element {
 }
 
 func frameRow(c *ui.Context, pal Palette, mono string, i int, f Frame, inApp bool) {
-	row := ui.Row(c.Key(i)).Gap(10).Padding(3, 8).Radius(4)
+	row := ui.Row(c.Key(i)).Gap(10).Padding(4, 8).Radius(4)
 	fn := pal.Muted
 	if inApp {
-		row.Background(pal.Accent.Alpha(0.08)).BorderWidth(0, 0, 0, 3).BorderColor(pal.Accent)
 		fn = pal.Text
 	}
 	row.Children(func() {
