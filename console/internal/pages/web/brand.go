@@ -210,7 +210,8 @@ var sourceAliases = map[string]Brand{
 	"x": bX, "twitter": bX, "tco": bX,
 	"reddit":   bReddit,
 	"facebook": bFacebook, "fb": bFacebook, "facebookads": bFacebook, "meta": bFacebook, "metaads": bFacebook,
-	"instagram": bInstagram, "ig": bInstagram,
+	"instagram": bInstagram, "ig": bInstagram, "igshopping": bInstagram, "messenger": bFacebook,
+	"igtextpost": bThreads, "igtextpostpermalink": bThreads,
 	"youtube": bYouTube, "yt": bYouTube,
 	"linkedin": bLinkedIn, "threads": bThreads, "bluesky": bBluesky, "bsky": bBluesky,
 	"hackernews": bHackerNews, "hn": bHackerNews, "ycombinator": bHackerNews,
@@ -233,8 +234,32 @@ func SourceBrand(v string) (Brand, bool) {
 			return b, true
 		}
 	}
-	b, ok := sourceAliases[strings.NewReplacer(" ", "", "_", "", "-", "", ".", "").Replace(s)]
-	return b, ok
+	if b, ok := sourceAliases[strings.NewReplacer(" ", "", "_", "", "-", "", ".", "").Replace(s)]; ok {
+		return b, true
+	}
+	return metaSource(strings.FieldsFunc(s, func(r rune) bool { return strings.ContainsRune(" _-.", r) }))
+}
+
+// metaSource reads the utm_source values Meta's apps add by themselves,
+// one token per word: Threads shares as ig_text_post_permalink (Threads
+// is Instagram's "text post" app), Instagram as ig_web_copy_link,
+// ig_web_button_share_sheet, ig_story…, Facebook ads as fb_ad, facebook_feed…
+func metaSource(w []string) (Brand, bool) {
+	if len(w) < 2 {
+		return Brand{}, false
+	}
+	switch w[0] {
+	case "ig", "instagram":
+		if len(w) >= 3 && w[1] == "text" && w[2] == "post" {
+			return bThreads, true
+		}
+		return bInstagram, true
+	case "fb", "facebook":
+		return bFacebook, true
+	case "threads":
+		return bThreads, true
+	}
+	return Brand{}, false
 }
 
 // --- browsers, systems, devices ---

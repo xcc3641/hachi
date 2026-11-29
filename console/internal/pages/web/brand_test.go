@@ -13,7 +13,7 @@ func TestHostBrand(t *testing.T) {
 		"google.com": "google", "www.google.com": "google", "google.fr": "google", "google.com.tr": "google",
 		"google.co.jp": "google", "news.google.com": "google", "GOOGLE.DE": "google", "google.com:443": "google",
 		"com.google.android.googlequicksearchbox": "google",
-		"gemini.google.com": "gemini", "bard.google.com": "gemini",
+		"gemini.google.com":                       "gemini", "bard.google.com": "gemini",
 		"bing.com": "bing", "cn.bing.com": "bing", "www.bing.com": "bing",
 		"search.yahoo.co.jp": "yahoo", "yahoo.co.jp": "yahoo", "search.yahoo.com": "yahoo", "fr.search.yahoo.com": "yahoo",
 		"search.brave.com": "brave", "duckduckgo.com": "duckduckgo", "baidu.com": "baidu", "m.baidu.com": "baidu",
@@ -50,6 +50,13 @@ func TestSourceBrand(t *testing.T) {
 		"bing": "bing", "Microsoft Ads": "bing", "chatgpt.com": "chatgpt", "ChatGPT": "chatgpt", "openai": "chatgpt",
 		"facebook": "facebook", "fb": "facebook", "l.facebook.com": "facebook", "meta": "facebook", "IG": "instagram",
 		"twitter": "x", "X": "x", "t.co": "x", "linkedin": "linkedin", "HN": "hackernews", "xhs": "xiaohongshu",
+		// Meta's own values: Threads shares as Instagram's "text post" app.
+		"ig_text_post_permalink": "threads", "ig text post": "threads", "IG_Text_Post": "threads", "igtextpost": "threads",
+		"ig-text-post-permalink": "threads", "threads_share": "threads", "threads.net": "threads", "l.threads.com": "threads",
+		"ig": "instagram", "ig_web_copy_link": "instagram", "ig_web_button_share_sheet": "instagram", "IG Story": "instagram",
+		"instagram_bio": "instagram", "IGShopping": "instagram", "l.instagram.com": "instagram",
+		"fb_ad": "facebook", "facebook_feed": "facebook", "Facebook Ads": "facebook", "lm.facebook.com": "facebook",
+		"m.facebook.com": "facebook", "messenger": "facebook",
 	}
 	for v, want := range cases {
 		b, ok := SourceBrand(v)
@@ -57,7 +64,7 @@ func TestSourceBrand(t *testing.T) {
 			t.Errorf("SourceBrand(%q) = %q %v, want %q", v, b.Key, ok, want)
 		}
 	}
-	for _, v := range []string{"", "newsletter", "partner_site", "email", "example.com"} {
+	for _, v := range []string{"", "newsletter", "partner_site", "email", "example.com", "igloo", "fbx_promo", "textpost"} {
 		if b, ok := SourceBrand(v); ok {
 			t.Errorf("SourceBrand(%q) = %q, want none", v, b.Key)
 		}
@@ -187,6 +194,13 @@ func TestGroupedUTM(t *testing.T) {
 	if len(src) != 2 || src[0].Label != "newsletter" || src[0].Visitors != 11 || src[0].Icon != "" ||
 		src[1].Label != "Google" || src[1].Visitors != 10 || len(src[1].Values) != 3 {
 		t.Errorf("sources %+v", src)
+	}
+	meta := Grouped(api.WebUTMSource, []api.WebRow{
+		{Value: "ig_text_post_permalink", Visitors: 4}, {Value: "ig text post", Visitors: 1}, {Value: "ig_web_copy_link", Visitors: 2},
+	})
+	if len(meta) != 2 || meta[0].Label != "Threads" || meta[0].Icon != "threads" || meta[0].Visitors != 5 ||
+		meta[1].Label != "Instagram" || meta[1].Visitors != 2 {
+		t.Errorf("meta sources %+v", meta)
 	}
 	// Medium and campaign only fold case and spacing, shown as the most
 	// visited spelling; different words stay apart.
