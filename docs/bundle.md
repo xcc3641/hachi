@@ -49,6 +49,7 @@ hachi admin import bundle --file clipapp-mixpanel.hachi.tar --verify    # 事后
 | `--file` | bundle 文件（必填） |
 | `--project` | 目标项目 slug，默认用文件里的 slug。`slug:variant` 把所有行放进该 App 变体（D34），`slug:` 清空变体 |
 | `--dry-run` | 读完整个文件校验，再和本实例比，什么都不写 |
+| `--overwrite` | 本实例已有的行（同 event_id、同一 UTC 日）也写，替换掉本实例那份；默认跳过它们 |
 | `--verify` | 同 `--dry-run`，但有任何一行不在本实例就退出码 1 |
 | `--batch` / `--pause` | 每批行数（默认 10000）和每批之后的停顿（默认 200ms），给线上实例留余量 |
 | `--json` | 输出 JSON |
@@ -56,7 +57,9 @@ hachi admin import bundle --file clipapp-mixpanel.hachi.tar --verify    # 事后
 导入分两遍读文件：
 
 1. 先完整读一遍，核对字节数、SHA-256、行数（文件坏了在写任何东西之前就停），顺便收集 event_id；再查目标实例里已经有哪些（同一 UTC 日，即去重键的那一天）。
-2. 不是 dry-run 才写：给目标项目补上文件里出现的来源（`settings.sources`），按批写 events，再写 aliases（和 identify 同一规则：ts 小的赢），最后重载别名字典。
+2. 不是 dry-run 才写：给目标项目补上文件里出现的来源（`settings.sources`），按批写 events（默认跳过第 1 遍查到目标已有的行），再写 aliases（和 identify 同一规则：ts 小的赢），最后重载别名字典。
+
+为什么默认跳过：目标是线上实例，它那份是现行代码写的。版本列 `received_at` 相同时 ReplacingMergeTree 留**后写入**的那份，不跳过的话文件里的旧行会盖掉目标的行。
 
 project_id 按 slug 换成目标实例的 id；`distinct_key` 是物化列，跟着新 id 重算。event_names、property_keys、daily_users 由物化视图在写入时自动补上。
 
@@ -75,4 +78,4 @@ project_id 按 slug 换成目标实例的 id；`distinct_key` 是物化列，跟
 
 ### 重复导入
 
-安全。同一个 event_id 落在同一个去重键上，后台合并后只剩一行（`FINAL` 查询立刻就是一行）；`received_at` 用的是原值，所以谁赢都一样。只有下拉用的计数（event_names / property_keys 的 events 列）会多算一次，不影响人数和事件数查询。
+安全：第二次全部是「已有」，一行不写。用 `--overwrite` 重写时，同一个 event_id 落在同一个去重键上，后台合并后只剩一行（`FINAL` 查询立刻就是一行），只有下拉用的计数（event_names / property_keys 的 events 列）会多算一次，不影响人数和事件数查询。

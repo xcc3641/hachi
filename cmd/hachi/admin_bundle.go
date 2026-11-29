@@ -75,6 +75,7 @@ func runImportBundle(args []string) int {
 	file := fl.String("file", "", "bundle file (required)")
 	project := fl.String("project", "", "target project slug, default the bundle's; slug:variant puts every row in that App variant (D34), slug: clears it")
 	dry := fl.Bool("dry-run", false, "check the file and compare with this instance; write nothing")
+	overwrite := fl.Bool("overwrite", false, "also write rows this instance already has (same event_id and day), replacing its copy; default: skip them")
 	verify := fl.Bool("verify", false, "write nothing; exit 1 unless every bundle row is here (after an import)")
 	batch := fl.Int("batch", bundle.DefaultBatchRows, "rows per ClickHouse insert (≤ 10000)")
 	pause := fl.Duration("pause", bundle.DefaultPause, "sleep after each insert (0s = none)")
@@ -102,7 +103,7 @@ func runImportBundle(args []string) int {
 	}
 	return withImportEnv(false, *asJSON, func(ctx context.Context, e *importEnv) (int, error) {
 		rep, err := bundle.Import(ctx, bundle.ImportOptions{CH: e.ch, PG: e.pool, File: b, Target: target,
-			DryRun: *dry || *verify, BatchRows: *batch, Pause: p, Log: e.log})
+			DryRun: *dry || *verify, Overwrite: *overwrite, BatchRows: *batch, Pause: p, Log: e.log})
 		if rep != nil {
 			if *asJSON {
 				if perr := printJSON(rep); perr != nil {
@@ -145,7 +146,7 @@ func printBundleReport(b *bundle.File, r *bundle.ImportReport, verify bool) {
 	fmt.Printf("filter: %s\n", fmtFilter(r.Filter))
 	fmt.Printf("events %d (new here %d, already here %d), aliases %d", r.Rows, r.New, r.Rows-r.New, m.Aliases.Rows)
 	if !r.DryRun {
-		fmt.Printf(", inserted %d, took %s", r.Inserted, fmtDur(r.DurationMs))
+		fmt.Printf(", inserted %d, skipped %d (already here), took %s", r.Inserted, r.Skipped, fmtDur(r.DurationMs))
 	}
 	fmt.Println()
 	if len(r.Sources) > 0 {

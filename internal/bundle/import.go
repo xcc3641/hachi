@@ -33,7 +33,11 @@ type ImportOptions struct {
 	File   *File
 	Target Target // Slug (and variant) from TargetSlug; ID is looked up
 	// DryRun reads, checks and compares, writes nothing.
-	DryRun    bool
+	DryRun bool
+	// Overwrite writes rows the target already has too (same event_id on
+	// the same UTC day); by default they are skipped, so the target's copy
+	// stays as it is.
+	Overwrite bool
 	BatchRows int
 	Pause     time.Duration // after each insert; < 0 = none
 	Log       *slog.Logger
@@ -66,6 +70,7 @@ type ImportReport struct {
 	Rows       int64     `json:"rows"`     // events in the bundle
 	New        int64     `json:"new"`      // of those, not in the target before
 	Inserted   int64     `json:"inserted"` // rows written (0 on a dry run)
+	Skipped    int64     `json:"skipped"`  // rows the target already had, not written (no --overwrite)
 	Aliases    int64     `json:"aliases"`
 	Sources    []string  `json:"sources_added,omitempty"`
 	Weeks      []WeekRow `json:"weeks"`
@@ -73,8 +78,19 @@ type ImportReport struct {
 	DurationMs int64     `json:"duration_ms"`
 }
 
-// dayIDs are the bundle's event ids per UTC day (the dedup key's day).
-type dayIDs map[time.Time][]uuid.UUID
+// dayIDs are the bundle's event ids per UTC day (the dedup key's day,
+// days since 1970).
+type dayIDs map[int32][]uuid.UUID
+
+// dayID is one row's place in the dedup key, as far as a bundle can tell.
+type dayID struct {
+	day int32
+	id  uuid.UUID
+}
+
+type idSet map[dayID]struct{}
+
+func utcDay(ms int64) int32 { return int32(ms / (24 * 3600 * 1000)) }
 
 // Import checks the bundle (a full read: size, checksum, rows), compares it
 // with the target, then (unless dry) writes events and aliases and compares
@@ -112,7 +128,7 @@ func Import(ctx context.Context, o ImportOptions) (*ImportReport, error) {
 		if err != nil {
 			return err
 		}
-		d := time.UnixMilli(l.TS).UTC().Truncate(24 * time.Hour)
+		d := utcDay(l.TS)
 		ids[d] = append(ids[d], id)
 		return nil
 	}); err != nil {
@@ -127,7 +143,7 @@ func Import(ctx context.Context, o ImportOptions) (*ImportReport, error) {
 	if err != nil {
 		return nil, err
 	}
-	present, err := presentWeeks(ctx, o.CH, o.Target.ID, ids)
+	present, have, err := presentWeeks(ctx, o.CH, o.Target.ID, ids, !o.Overwrite)
 	if err != nil {
 		return nil, err
 	}
@@ -138,7 +154,7 @@ func Import(ctx context.Context, o ImportOptions) (*ImportReport, error) {
 	rep.New = m.Events.Rows - presentAll
 
 	if !o.DryRun {
-		if err := o.write(ctx, rep); err != nil {
+		if err := o.write(ctx, rep, have); err != nil {
 			return rep, err
 		}
 	}
@@ -148,7 +164,7 @@ func Import(ctx context.Context, o ImportOptions) (*ImportReport, error) {
 		if after, err = filterWeeks(ctx, o.CH, m, o.Target.ID); err != nil {
 			return rep, err
 		}
-		if found, err = presentWeeks(ctx, o.CH, o.Target.ID, ids); err != nil {
+		if found, _, err = presentWeeks(ctx, o.CH, o.Target.ID, ids, false); err != nil {
 			return rep, err
 		}
 	}
@@ -157,8 +173,9 @@ func Import(ctx context.Context, o ImportOptions) (*ImportReport, error) {
 	return rep, nil
 }
 
-// write is pass 2: events in batches, then aliases and the project's sources.
-func (o ImportOptions) write(ctx context.Context, rep *ImportReport) error {
+// write is pass 2: the project's sources, events in batches (minus the
+// rows in have), then aliases.
+func (o ImportOptions) write(ctx context.Context, rep *ImportReport, have idSet) error {
 	m := &o.File.Manifest
 	for _, s := range sourcesOf(m) {
 		tag, err := o.PG.Exec(ctx, auth.AddSourceSQL, o.Target.ID, string(s))
@@ -192,6 +209,16 @@ func (o ImportOptions) write(ctx context.Context, rep *ImportReport) error {
 		return nil
 	}
 	if err := o.File.ReadEvents(func(l *EventLine) error {
+		if have != nil {
+			id, err := uuid.Parse(l.EventID)
+			if err != nil {
+				return err
+			}
+			if _, ok := have[dayID{utcDay(l.TS), id}]; ok {
+				rep.Skipped++
+				return nil
+			}
+		}
 		r := l.Row(o.Target.ID)
 		if o.Target.Override {
 			r.Variant = o.Target.Variant
@@ -272,46 +299,54 @@ func filterWeeks(ctx context.Context, conn driver.Conn, m *Manifest, project int
 
 // presentWeeks counts, per week, the bundle's event ids that the target
 // project has on the same UTC day (ids sent as an external table, a day at a
-// time).
-func presentWeeks(ctx context.Context, conn driver.Conn, project int64, ids dayIDs) (weekTally, error) {
-	days := make([]time.Time, 0, len(ids))
+// time); with collect it also returns them.
+func presentWeeks(ctx context.Context, conn driver.Conn, project int64, ids dayIDs, collect bool) (weekTally, idSet, error) {
+	days := make([]int32, 0, len(ids))
 	for d := range ids {
 		days = append(days, d)
 	}
-	sort.Slice(days, func(i, j int) bool { return days[i].Before(days[j]) })
+	sort.Slice(days, func(i, j int) bool { return days[i] < days[j] })
 	out := weekTally{}
+	var have idSet
+	if collect {
+		have = idSet{}
+	}
 	for _, d := range days {
 		t, err := ext.NewTable("bundle_ids", ext.Column("id", "UUID"))
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, id := range ids[d] {
 			if err := t.Append(id); err != nil {
-				return nil, err
+				return nil, nil, err
 			}
 		}
 		qctx := clickhouse.Context(readCtx(ctx), clickhouse.WithExternalTable(t))
-		rows, err := conn.Query(qctx, `SELECT toString(toMonday(ts, '`+TZ+`')) AS w, uniqExact(event_id)
-			FROM events WHERE project_id = ? AND toDate(ts) = toDate(?) AND event_id IN (SELECT id FROM bundle_ids) GROUP BY w`,
-			project, d.Format(time.DateOnly))
+		day := time.Unix(int64(d)*24*3600, 0).UTC().Format(time.DateOnly)
+		rows, err := conn.Query(qctx, `SELECT DISTINCT toString(toMonday(ts, '`+TZ+`')) AS w, event_id
+			FROM events WHERE project_id = ? AND toDate(ts) = toDate(?) AND event_id IN (SELECT id FROM bundle_ids)`,
+			project, day)
 		if err != nil {
-			return nil, fmt.Errorf("bundle: find ids: %w", err)
+			return nil, nil, fmt.Errorf("bundle: find ids: %w", err)
 		}
 		for rows.Next() {
 			var w string
-			var n uint64
-			if err := rows.Scan(&w, &n); err != nil {
+			var id uuid.UUID
+			if err := rows.Scan(&w, &id); err != nil {
 				rows.Close()
-				return nil, err
+				return nil, nil, err
 			}
-			out[w] += int64(n)
+			out[w]++
+			if collect {
+				have[dayID{d, id}] = struct{}{}
+			}
 		}
 		rows.Close()
 		if err := rows.Err(); err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 	}
-	return out, nil
+	return out, have, nil
 }
 
 // compareWeeks builds the week table. OK: a real import found every bundle

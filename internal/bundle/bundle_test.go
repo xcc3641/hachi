@@ -184,6 +184,7 @@ func TestExportImport(t *testing.T) {
 	// The target already has one of the rows (an earlier partial import).
 	pre := rows[0]
 	pre.ProjectID = did
+	pre.Country = "XX" // the target's copy differs: it must survive
 	if err := ch.InsertEvents(ctx, dst.conn, []ch.EventRow{pre}); err != nil {
 		t.Fatal(err)
 	}
@@ -191,11 +192,14 @@ func TestExportImport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !rep.OK || rep.New != 29 || rep.Inserted != 30 || rep.Aliases != 1 || rep.To.ID != did {
+	if !rep.OK || rep.New != 29 || rep.Inserted != 29 || rep.Skipped != 1 || rep.Aliases != 1 || rep.To.ID != did {
 		t.Fatalf("import: %+v", rep)
 	}
 	if n := dst.count(t, `SELECT count() FROM events FINAL WHERE project_id = ?`, did); n != 30 {
 		t.Errorf("target has %d rows, want 30", n)
+	}
+	if n := dst.count(t, `SELECT count() FROM events FINAL WHERE project_id = ? AND country = 'XX'`, did); n != 1 {
+		t.Errorf("the target's own copy was replaced (%d rows with its country)", n)
 	}
 	// distinct_key is materialized from the target's project id.
 	if n := dst.count(t, `SELECT count() FROM events WHERE project_id = ? AND distinct_key != cityHash64(project_id, distinct_id)`, did); n != 0 {
@@ -221,13 +225,25 @@ func TestExportImport(t *testing.T) {
 		t.Errorf("alias: %q %v", alias, err)
 	}
 
-	// Again: nothing new, still OK; the variant can be set on the way in.
-	again, err := Import(ctx, ImportOptions{CH: dst.conn, PG: dst.pool, File: b, Target: Target{Slug: "clipapp", Variant: "ja", Override: true}, Pause: -1})
+	// Again: nothing new, nothing written.
+	again, err := Import(ctx, ImportOptions{CH: dst.conn, PG: dst.pool, File: b, Target: target, Pause: -1})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !again.OK || again.New != 0 {
+	if !again.OK || again.New != 0 || again.Inserted != 0 || again.Skipped != 30 {
 		t.Errorf("second import: %+v", again)
+	}
+	// --overwrite replaces the target's copies; the variant can be set on the way in.
+	over, err := Import(ctx, ImportOptions{CH: dst.conn, PG: dst.pool, File: b, Overwrite: true,
+		Target: Target{Slug: "clipapp", Variant: "ja", Override: true}, Pause: -1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !over.OK || over.Inserted != 30 || over.Skipped != 0 {
+		t.Errorf("overwrite: %+v", over)
+	}
+	if n := dst.count(t, `SELECT count() FROM events FINAL WHERE project_id = ? AND country = 'XX'`, did); n != 0 {
+		t.Errorf("overwrite kept the target's copy")
 	}
 	if n := dst.count(t, `SELECT count() FROM events FINAL WHERE project_id = ? AND variant = 'ja'`, did); n != 30 {
 		t.Errorf("variant ja on %d rows, want 30", n)
