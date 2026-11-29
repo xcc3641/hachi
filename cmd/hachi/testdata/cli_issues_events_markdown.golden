@@ -14,7 +14,6 @@
 | Device | iPhone16,2 |
 | SDK | sentry.dart.flutter 9.30.1 |
 | Symbolication | partial; missing 0eb85352-5a3b-88e7-ef3f-c2cabd0b5fea |
-| Link | `hachi://issue/CLIPAPP-26` |
 
 ```text
 StateError: Bad state: encoder already closed

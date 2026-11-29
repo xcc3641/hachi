@@ -43,7 +43,7 @@ func TestIssueAlertFromStore(t *testing.T) {
 			t.Fatalf("%s: %v", ref, err)
 		}
 		if a.Issue.ID != id || a.Issue.ShortID != "CLIPAPP-46" || a.Issue.Level != "warning" || a.Project.Slug != "clipapp" ||
-			a.Project.Name != "Clipapp" || a.Project.IconURL != "https://example.com/c.png" || a.DeepLink != "hachi://issue/CLIPAPP-46" {
+			a.Project.Name != "Clipapp" || a.Project.IconURL != "https://example.com/c.png" {
 			t.Errorf("%s issue/project: %+v", ref, a)
 		}
 		if a.Event.EventID != "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa2" || a.Event.Release != "com.acme.tide@1.5.0+27" || a.Event.OS != "iOS" ||

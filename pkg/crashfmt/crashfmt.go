@@ -480,9 +480,6 @@ func EventMarkdown(w io.Writer, ev api.CrashEvent, mode FrameMode, loc *time.Loc
 	for _, r := range facts(ev, loc) {
 		fmt.Fprintf(w, "| %s | %s |\n", r[0], mdCell(r[1]))
 	}
-	if ev.ShortID != "" {
-		fmt.Fprintf(w, "| Link | `%s` |\n", api.IssueDeepLink(ev.ShortID))
-	}
 	fmt.Fprintln(w)
 	fmt.Fprintln(w, "```text")
 	var b strings.Builder

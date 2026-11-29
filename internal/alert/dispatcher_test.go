@@ -6,6 +6,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -100,7 +101,7 @@ func TestDeliverRetriesThenSends(t *testing.T) {
 	}))
 	defer srv.Close()
 	b := &fakeBackend{rules: []Rule{rule(1, srv.URL, api.WebhookJSON)}}
-	d, _, _ := start(t, Options{Backend: b, Backoff: time.Millisecond, PublicHost: "hachi.example.com"})
+	d, _, _ := start(t, Options{Backend: b, Backoff: time.Millisecond})
 	d.Notify(KindNewIssue, sampleAlert())
 	waitFor(t, "result", func() bool { _, ok := b.result(1); return ok })
 	res, _ := b.result(1)
@@ -108,9 +109,13 @@ func TestDeliverRetriesThenSends(t *testing.T) {
 		t.Fatalf("result %+v", res)
 	}
 	var p JSONPayload
-	if err := json.Unmarshal(body, &p); err != nil || p.Type != KindNewIssue || p.Issue.ShortID != "CLIPAPP-26" || p.Rule.ID != 1 ||
-		p.DeepLink != "hachi://issue/CLIPAPP-26?server=https://hachi.example.com" {
+	if err := json.Unmarshal(body, &p); err != nil || p.Type != KindNewIssue || p.Issue.ShortID != "CLIPAPP-26" || p.Rule.ID != 1 {
 		t.Fatalf("payload %s (%v)", body, err)
+	}
+	for _, forbid := range []string{"hachi://", "http://", "https://", `"deep_link"`} {
+		if strings.Contains(string(body), forbid) {
+			t.Fatalf("payload must not contain %q: %s", forbid, body)
+		}
 	}
 }
 

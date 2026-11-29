@@ -34,6 +34,5 @@
     "late_event": true
   },
   "spike": null,
-  "deep_link": "hachi://issue/CLIPAPP-26",
-  "text": "[ClipApp] Regression CLIPAPP-26: StateError: Bad state: payment amount\n12 events · 4 users · fatal · 0.9.2+9 · production · Android 15\nat PaymentValidator.validateAmount (lib/main.dart:11)\nLate event: it happened before the issue was resolved (offline SDK sending late)\nhachi://issue/CLIPAPP-26"
+  "text": "[ClipApp] Regression CLIPAPP-26: StateError: Bad state: payment amount\n12 events · 4 users · fatal · 0.9.2+9 · production · Android 15\nat PaymentValidator.validateAmount (lib/main.dart:11)\nLate event: it happened before the issue was resolved (offline SDK sending late)"
 }

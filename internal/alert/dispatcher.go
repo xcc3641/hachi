@@ -8,7 +8,6 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"os"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -37,11 +36,6 @@ type Options struct {
 	RuleTTL     time.Duration // rules are re-read this often; default 30 s
 	Flush       time.Duration // at shutdown keep sending this long; default 5 s
 	Now         func() time.Time
-	// PublicHost (HACHI_PUBLIC_HOST, read when empty) names this server in
-	// the messages' deep links, hachi://issue/X?server=https://<host>, so
-	// a console with several servers opens the issue on this one. None:
-	// the link stays hachi://issue/X.
-	PublicHost string
 }
 
 // Stats are the dispatcher's counters since start.
@@ -108,9 +102,6 @@ func New(o Options) *Dispatcher {
 	}
 	if o.Now == nil {
 		o.Now = time.Now
-	}
-	if o.PublicHost == "" {
-		o.PublicHost = os.Getenv("HACHI_PUBLIC_HOST")
 	}
 	d := &Dispatcher{o: o, log: o.Log, refresh: make(chan struct{}, 1)}
 	if d.log == nil {
@@ -345,7 +336,6 @@ func Body(r Rule, a Alert) ([]byte, error) {
 // exponential backoff (429's Retry-After wins, up to MaxBackoff); other
 // statuses fail at once.
 func (d *Dispatcher) deliver(ctx context.Context, r Rule, a Alert) Result {
-	a.DeepLink = ServerDeepLink(a.DeepLink, d.o.PublicHost)
 	body, err := Body(r, a)
 	if err != nil {
 		return Result{Status: "failed", Err: "encode: " + err.Error()}
@@ -443,6 +433,5 @@ func TestAlert(now time.Time) Alert {
 		Event: Event{EventID: "00000000000000000000000000000000", TS: now, Release: "app@1.0.0+1",
 			Environment: "production", Platform: "other", OS: "iOS", OSVersion: "18.4", SDKName: "sentry.dart.flutter",
 			TopFrame: "triggerTest (lib/main.dart:1)"},
-		DeepLink: "hachi://issue/TEST-1",
 	}
 }

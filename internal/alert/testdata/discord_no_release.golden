@@ -5,7 +5,7 @@
         "name": "ClipApp · New issue"
       },
       "title": "🆕 StateError: Bad state: payment amount",
-      "description": "in `main.dart in PaymentValidator.validateAmount`\nhachi://issue/CLIPAPP-26",
+      "description": "in `main.dart in PaymentValidator.validateAmount`",
       "color": 15774258,
       "fields": [
         {

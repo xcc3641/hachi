@@ -302,8 +302,10 @@ func TestDispatchAndSpikeWithPG(t *testing.T) {
 		t.Fatalf("scan: %d %v", n, err)
 	}
 	var pl JSONPayload
+	var rawBody []byte
 	select {
 	case b := <-bodies:
+		rawBody = b
 		if err := json.Unmarshal(b, &pl); err != nil {
 			t.Fatal(err)
 		}
@@ -311,8 +313,13 @@ func TestDispatchAndSpikeWithPG(t *testing.T) {
 		t.Fatal("no spike webhook")
 	}
 	if pl.Type != KindSpike || pl.Spike == nil || pl.Spike.Count != 4 || pl.Issue.ShortID != "CLIPAPP-7" || pl.Project.Name != "Clipapp" ||
-		pl.Event.OS != "Android 15" || pl.Event.TopFrame == "" || pl.Rule.ID != spike.ID || pl.DeepLink != "hachi://issue/CLIPAPP-7" {
+		pl.Event.OS != "Android 15" || pl.Event.TopFrame == "" || pl.Rule.ID != spike.ID {
 		t.Errorf("spike payload %+v", pl)
+	}
+	for _, forbid := range []string{"hachi://", "http://", "https://", `"deep_link"`} {
+		if strings.Contains(string(rawBody), forbid) {
+			t.Errorf("spike payload must not contain %q: %s", forbid, rawBody)
+		}
 	}
 	// Second scan: same hit, cooldown suppresses.
 	if _, err := ScanSpikes(ctx, e.store, d, now.Add(2*time.Second)); err != nil {

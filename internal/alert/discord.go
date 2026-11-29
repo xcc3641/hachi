@@ -54,7 +54,6 @@ type discordFooter struct {
 type discordEmbed struct {
 	Author      *discordAuthor    `json:"author,omitempty"`
 	Title       string            `json:"title,omitempty"`
-	URL         string            `json:"url,omitempty"`
 	Description string            `json:"description,omitempty"`
 	Color       int               `json:"color"`
 	Thumbnail   *discordThumbnail `json:"thumbnail,omitempty"`
@@ -121,8 +120,8 @@ func buildDiscordMessage(a Alert) discordMessage {
 	}
 }
 
-// discordDescription: spike window, top frame (or culprit), late-event note,
-// deep link. Each on its own line.
+// discordDescription: spike window, top frame (or culprit), late-event note.
+// Each on its own line.
 func discordDescription(a Alert) string {
 	var lines []string
 	if a.Spike != nil {
@@ -136,9 +135,6 @@ func discordDescription(a Alert) string {
 	}
 	if a.Event.LateEvent {
 		lines = append(lines, "⏳ "+LateEventNote)
-	}
-	if a.DeepLink != "" {
-		lines = append(lines, a.DeepLink)
 	}
 	return strings.Join(lines, "\n")
 }

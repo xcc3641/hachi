@@ -6,7 +6,7 @@
         "icon_url": "https://example.com/clipapp.png"
       },
       "title": "📈 StateError: Bad state: payment amount",
-      "description": "**57 events in 10min** (threshold 50)\nat `PaymentValidator.validateAmount (lib/main.dart:11)`\nhachi://issue/CLIPAPP-26",
+      "description": "**57 events in 10min** (threshold 50)\nat `PaymentValidator.validateAmount (lib/main.dart:11)`",
       "color": 31487,
       "thumbnail": {
         "url": "https://example.com/clipapp.png"

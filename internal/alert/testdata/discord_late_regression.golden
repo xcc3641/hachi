@@ -6,7 +6,7 @@
         "icon_url": "https://example.com/clipapp.png"
       },
       "title": "🔁 StateError: Bad state: payment amount",
-      "description": "at `PaymentValidator.validateAmount (lib/main.dart:11)`\n⏳ Late event: it happened before the issue was resolved (offline SDK sending late)\nhachi://issue/CLIPAPP-26",
+      "description": "at `PaymentValidator.validateAmount (lib/main.dart:11)`\n⏳ Late event: it happened before the issue was resolved (offline SDK sending late)",
       "color": 4054404,
       "thumbnail": {
         "url": "https://example.com/clipapp.png"

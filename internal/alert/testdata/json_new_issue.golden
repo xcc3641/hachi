@@ -34,6 +34,5 @@
     "late_event": false
   },
   "spike": null,
-  "deep_link": "hachi://issue/CLIPAPP-26",
-  "text": "[ClipApp] New issue CLIPAPP-26: StateError: Bad state: payment amount\n12 events · 4 users · error · 0.9.2+9 · production · iOS 18.4\nat PaymentValidator.validateAmount (lib/main.dart:11)\nhachi://issue/CLIPAPP-26"
+  "text": "[ClipApp] New issue CLIPAPP-26: StateError: Bad state: payment amount\n12 events · 4 users · error · 0.9.2+9 · production · iOS 18.4\nat PaymentValidator.validateAmount (lib/main.dart:11)"
 }

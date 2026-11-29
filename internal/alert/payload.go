@@ -19,8 +19,6 @@ type Alert struct {
 	Issue   Issue
 	Event   Event
 	Spike   *Spike // only for KindSpike
-	// DeepLink is hachi://issue/<short id>.
-	DeepLink string
 }
 
 // Project is the project an alert is about.
@@ -77,9 +75,8 @@ type JSONPayload struct {
 	Project  JSONProject `json:"project"`
 	Issue    JSONIssue   `json:"issue"`
 	Event    JSONEvent   `json:"event"`
-	Spike    *JSONSpike  `json:"spike"`
-	DeepLink string      `json:"deep_link"`
-	Text     string      `json:"text"`
+	Spike   *JSONSpike  `json:"spike"`
+	Text    string      `json:"text"`
 }
 
 type JSONRule struct {
@@ -149,8 +146,7 @@ func BuildJSON(a Alert) JSONPayload {
 			Environment: a.Event.Environment, Platform: a.Event.Platform, OS: osLabel(a.Event),
 			TopFrame: a.Event.TopFrame, LateEvent: a.Event.LateEvent,
 		},
-		DeepLink: a.DeepLink,
-		Text:     Text(a),
+		Text: Text(a),
 	}
 	if a.Spike != nil {
 		p.Spike = &JSONSpike{Count: a.Spike.Count, Threshold: a.Spike.Threshold, WindowMs: a.Spike.Window.Milliseconds()}
@@ -212,20 +208,6 @@ func eventRelease(a Alert) string {
 	return ReleaseVersion(a.Issue.LastRelease)
 }
 
-// ServerDeepLink names the server in a deep link: hachi://issue/X becomes
-// hachi://issue/X?server=https://<publicHost>. Without a host, or for a
-// link that has a query already, it is unchanged.
-func ServerDeepLink(link, publicHost string) string {
-	h := strings.TrimSuffix(strings.TrimSpace(publicHost), "/")
-	if link == "" || h == "" || strings.Contains(link, "?") {
-		return link
-	}
-	if !strings.Contains(h, "://") {
-		h = "https://" + h
-	}
-	return link + "?server=" + h
-}
-
 // LateEventNote is the line that marks a regression by a late event (D21).
 const LateEventNote = "Late event: it happened before the issue was resolved (offline SDK sending late)"
 
@@ -233,14 +215,12 @@ const LateEventNote = "Late event: it happened before the issue was resolved (of
 const maxTextTitle = 200
 
 // Text is the plain-text summary: enough on a phone lock screen without
-// opening anything — title, counts, version, top frame, link.
+// opening anything — title, counts, version, top frame.
 //
 //	[ClipApp] New issue CLIPAPP-26: StateError: Bad state
 //	12 events · 4 users · error · 0.9.2+9 · production · iOS 18.4
 //	at PaymentValidator.validateAmount (lib/main.dart:11)
-//	hachi://issue/CLIPAPP-26
 func Text(a Alert) string {
-	var b strings.Builder
 	title := strings.TrimSpace(a.Issue.Title)
 	if title == "" {
 		title = "Untitled issue"
@@ -249,9 +229,9 @@ func Text(a Alert) string {
 	if a.Issue.ShortID != "" {
 		head += " " + a.Issue.ShortID
 	}
-	fmt.Fprintf(&b, "[%s] %s: %s\n", projectName(a.Project), head, truncateRunes(oneLine(title), maxTextTitle))
+	lines := []string{fmt.Sprintf("[%s] %s: %s", projectName(a.Project), head, truncateRunes(oneLine(title), maxTextTitle))}
 	if a.Spike != nil {
-		fmt.Fprintf(&b, "%d events in %s (threshold %d)\n", a.Spike.Count, windowLabel(a.Spike.Window), a.Spike.Threshold)
+		lines = append(lines, fmt.Sprintf("%d events in %s (threshold %d)", a.Spike.Count, windowLabel(a.Spike.Window), a.Spike.Threshold))
 	}
 	parts := []string{plural(a.Issue.Count, "event"), plural(a.Issue.UserCount, "user")}
 	if a.Issue.Level != "" {
@@ -268,18 +248,17 @@ func Text(a Alert) string {
 	if o := osLabel(a.Event); o != "" {
 		parts = append(parts, o)
 	}
-	b.WriteString(strings.Join(parts, " · ") + "\n")
+	lines = append(lines, strings.Join(parts, " · "))
 	switch {
 	case a.Event.TopFrame != "":
-		b.WriteString("at " + oneLine(a.Event.TopFrame) + "\n")
+		lines = append(lines, "at "+oneLine(a.Event.TopFrame))
 	case a.Issue.Culprit != "":
-		b.WriteString("in " + oneLine(a.Issue.Culprit) + "\n")
+		lines = append(lines, "in "+oneLine(a.Issue.Culprit))
 	}
 	if a.Event.LateEvent {
-		b.WriteString(LateEventNote + "\n")
+		lines = append(lines, LateEventNote)
 	}
-	b.WriteString(a.DeepLink)
-	return b.String()
+	return strings.Join(lines, "\n")
 }
 
 func plural(n int64, word string) string {

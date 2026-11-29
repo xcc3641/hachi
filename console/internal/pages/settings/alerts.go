@@ -106,7 +106,7 @@ func (a *alertsTab) view(c *ui.Context) {
 					a.f = ruleForm{enabled: true, cooldown: 5, level: levelLabels[0], scope: map[string]bool{}, spikeN: 50, spikeMins: 60}
 				}
 			})
-			ui.Text(c, "命中时向 webhook 发 JSON 或 Discord 消息；消息里的链接是 hachi://issue/<短 ID>。").FontSize(12).TextColor(t.TextMuted)
+			ui.Text(c, "命中时向 webhook 发 JSON 或 Discord 消息。").FontSize(12).TextColor(t.TextMuted)
 			a.list.View(c, func(list []api.AlertRule) {
 				headRow(c, ruleCols, ruleWidths)
 				for _, r := range list {

@@ -269,7 +269,7 @@ Cloudflare 上的 WAF、Access、Bot Fight 不许挡前四行。
 
 | 来源 | 处理 |
 |---|---|
-| 告警消息里的链接 | 直接用 `hachi://issue/<短ID>` |
+| 告警消息 | 不带链接（只带短 ID 和摘要，控制台为原生 App） |
 | 旧的 `https://sentry.example.com/…` 网页链接 | 服务端回一个不含数据的跳转页，唤起深链；唤不起就显示短 ID。留不留这个页见 Q1 |
 | CLI 输出 | 打印短 ID 和深链 |
 

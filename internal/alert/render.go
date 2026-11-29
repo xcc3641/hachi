@@ -11,7 +11,6 @@ import (
 
 	"github.com/xcc3641/hachi/internal/pipeline/crash"
 	"github.com/xcc3641/hachi/internal/sentryevent"
-	"github.com/xcc3641/hachi/pkg/api"
 )
 
 // IssueAlert builds, from a stored issue and its newest event, the Alert a
@@ -51,7 +50,6 @@ func (s *Store) IssueAlert(ctx context.Context, ref string, kind Kind, now time.
 		return Alert{}, err
 	}
 	a.Issue.ShortID = shortPrefix + "-" + strconv.FormatInt(number, 10)
-	a.DeepLink = api.IssueDeepLink(a.Issue.ShortID)
 
 	var payload []byte
 	err = s.db.QueryRow(ctx, `SELECT replace(event_id::text, '-', ''), ts, coalesce(release, ''), coalesce(environment, ''),

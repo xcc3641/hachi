@@ -34,6 +34,5 @@
     "late_event": false
   },
   "spike": null,
-  "deep_link": "hachi://issue/CLIPAPP-26",
-  "text": "[ClipApp] New issue CLIPAPP-26: StateError: Bad state: payment amount\n12 events · 0 users · warning · no release\nin main.dart in PaymentValidator.validateAmount\nhachi://issue/CLIPAPP-26"
+  "text": "[ClipApp] New issue CLIPAPP-26: StateError: Bad state: payment amount\n12 events · 0 users · warning · no release\nin main.dart in PaymentValidator.validateAmount"
 }

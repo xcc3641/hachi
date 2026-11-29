@@ -115,7 +115,6 @@ func adminAlertRender(args []string) int {
 			return err
 		}
 		a.RuleID, a.Rule = r.ID, r.Name
-		a.DeepLink = alert.ServerDeepLink(a.DeepLink, os.Getenv("HACHI_PUBLIC_HOST"))
 		body, err := alert.Body(r, a)
 		if err != nil {
 			return err

@@ -34,7 +34,6 @@ func FromCrash(e crash.IssueEvent) Alert {
 			EventID: e.Event.EventID, TS: e.Event.TS, Release: e.Event.Release, Environment: e.Event.Environment,
 			Platform: e.Event.Platform, TopFrame: e.Event.TopFrame, LateEvent: e.Event.LateEvent,
 		},
-		DeepLink: e.DeepLink,
 	}
 }
 

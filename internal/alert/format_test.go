@@ -26,7 +26,6 @@ func sampleAlert() Alert {
 		Event: Event{EventID: "0123456789abcdef0123456789abcdef", TS: fired, Release: "com.example.clipapp@0.9.2+9",
 			Environment: "production", Platform: "other", OS: "iOS", OSVersion: "18.4", SDKName: "sentry.dart.flutter",
 			TopFrame: "PaymentValidator.validateAmount (lib/main.dart:11)"},
-		DeepLink: "hachi://issue/CLIPAPP-26",
 	}
 }
 
@@ -91,10 +90,7 @@ func variants() map[string]Alert {
 	spike.Kind = KindSpike
 	spike.Spike = &Spike{Count: 57, Threshold: 50, Window: 10 * time.Minute}
 
-	server := sampleAlert()
-	server.DeepLink = ServerDeepLink(server.DeepLink, "hachi.example.com")
-
-	return map[string]Alert{"new_issue": sampleAlert(), "late_regression": late, "no_release": norel, "long_title": long, "spike": spike, "server_link": server}
+	return map[string]Alert{"new_issue": sampleAlert(), "late_regression": late, "no_release": norel, "long_title": long, "spike": spike}
 }
 
 func TestGoldenJSON(t *testing.T) {
@@ -109,13 +105,13 @@ func TestGoldenDiscord(t *testing.T) {
 	}
 }
 
-// The phone-only requirement (C9): title, count, version, top frame and the
-// deep link are all in the body of both formats.
+// The phone-only requirement (C9): title, count, version and top frame are all
+// in the body of both formats, without any link.
 func TestBodiesCarryEssentials(t *testing.T) {
 	a := sampleAlert()
 	for name, body := range map[string][]byte{"json": prettyJSON(t, a), "discord": prettyDiscord(t, a)} {
 		s := string(body)
-		for _, want := range []string{"StateError: Bad state: payment amount", "12", "0.9.2+9", "PaymentValidator.validateAmount (lib/main.dart:11)", "hachi://issue/CLIPAPP-26"} {
+		for _, want := range []string{"StateError: Bad state: payment amount", "12", "0.9.2+9", "PaymentValidator.validateAmount (lib/main.dart:11)"} {
 			if !strings.Contains(s, want) {
 				t.Errorf("%s body lacks %q", name, want)
 			}
@@ -124,28 +120,87 @@ func TestBodiesCarryEssentials(t *testing.T) {
 	text := Text(a)
 	want := "[ClipApp] New issue CLIPAPP-26: StateError: Bad state: payment amount\n" +
 		"12 events · 4 users · error · 0.9.2+9 · production · iOS 18.4\n" +
-		"at PaymentValidator.validateAmount (lib/main.dart:11)\n" +
-		"hachi://issue/CLIPAPP-26"
+		"at PaymentValidator.validateAmount (lib/main.dart:11)"
 	if text != want {
 		t.Errorf("text:\n%s\nwant:\n%s", text, want)
 	}
 }
 
-func TestServerDeepLink(t *testing.T) {
-	for _, c := range []struct{ link, host, want string }{
-		{"hachi://issue/C-1", "hachi.example.com", "hachi://issue/C-1?server=https://hachi.example.com"},
-		{"hachi://issue/C-1", " hachi.example.com/ ", "hachi://issue/C-1?server=https://hachi.example.com"},
-		{"hachi://issue/C-1", "http://127.0.0.1:18100", "hachi://issue/C-1?server=http://127.0.0.1:18100"},
-		{"hachi://issue/C-1", "", "hachi://issue/C-1"},
-		{"hachi://issue/C-1?server=x", "h.example.com", "hachi://issue/C-1?server=x"},
-		{"", "h.example.com", ""},
-	} {
-		if got := ServerDeepLink(c.link, c.host); got != c.want {
-			t.Errorf("ServerDeepLink(%q, %q) = %q, want %q", c.link, c.host, got, c.want)
-		}
-	}
-	if !strings.HasSuffix(Text(variants()["server_link"]), "\nhachi://issue/CLIPAPP-26?server=https://hachi.example.com") {
-		t.Error("text lacks the server link")
+func TestNoLinksInRenderedMessages(t *testing.T) {
+	cases := variants()
+	cases["test_alert"] = TestAlert(fired)
+	for name, a := range cases {
+		t.Run(name, func(t *testing.T) {
+			txt := Text(a)
+			if strings.HasPrefix(txt, "\n") || strings.HasSuffix(txt, "\n") || strings.Contains(txt, "\n\n") {
+				t.Errorf("text has stray blank line or trailing newline:\n%q", txt)
+			}
+			for _, forbid := range []string{"hachi://", "http://", "https://"} {
+				if strings.Contains(txt, forbid) {
+					t.Errorf("text contains %q:\n%s", forbid, txt)
+				}
+			}
+
+			jb, err := EncodeJSON(a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			js := string(jb)
+			for _, forbid := range []string{"hachi://", "http://", "https://", `"deep_link"`, `"url"`} {
+				if strings.Contains(js, forbid) {
+					t.Errorf("json payload contains %q:\n%s", forbid, js)
+				}
+			}
+
+			db, err := EncodeDiscord(a)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var raw struct {
+				Embeds []map[string]any `json:"embeds"`
+			}
+			if err := json.Unmarshal(db, &raw); err != nil || len(raw.Embeds) != 1 {
+				t.Fatalf("discord decode: %s (%v)", db, err)
+			}
+			if _, ok := raw.Embeds[0]["url"]; ok {
+				t.Errorf("discord embed must not contain url field: %s", db)
+			}
+			if author, ok := raw.Embeds[0]["author"].(map[string]any); ok {
+				if _, ok := author["url"]; ok {
+					t.Errorf("discord author must not contain url field: %s", db)
+				}
+			}
+			emb := buildDiscordMessage(a).Embeds[0]
+			if strings.HasPrefix(emb.Description, "\n") || strings.HasSuffix(emb.Description, "\n") || strings.Contains(emb.Description, "\n\n") {
+				t.Errorf("discord description has stray blank line or trailing newline:\n%q", emb.Description)
+			}
+			for _, field := range []string{emb.Title, emb.Description, emb.Footer.Text} {
+				for _, forbid := range []string{"hachi://", "http://", "https://"} {
+					if strings.Contains(field, forbid) {
+						t.Errorf("discord text contains %q: %q", forbid, field)
+					}
+				}
+			}
+			for _, f := range emb.Fields {
+				for _, forbid := range []string{"hachi://", "http://", "https://"} {
+					if strings.Contains(f.Value, forbid) {
+						t.Errorf("discord field %s contains %q: %q", f.Name, forbid, f.Value)
+					}
+				}
+			}
+			// Without project icon image, the entire Discord payload has no http/https or hachi:// links.
+			noIcon := a
+			noIcon.Project.IconURL = ""
+			dbNoIcon, err := EncodeDiscord(noIcon)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, forbid := range []string{"hachi://", "http://", "https://"} {
+				if strings.Contains(string(dbNoIcon), forbid) {
+					t.Errorf("discord payload without icon contains %q:\n%s", forbid, dbNoIcon)
+				}
+			}
+		})
 	}
 }
 
@@ -177,9 +232,6 @@ func TestDiscordLimits(t *testing.T) {
 	}
 	if len(msg.AllowedMentions.Parse) != 0 {
 		t.Error("mentions allowed")
-	}
-	if emb.URL != "" {
-		t.Error("embed url must stay empty: Discord rejects hachi:// URLs")
 	}
 	// Markdown in user text is escaped.
 	b := sampleAlert()

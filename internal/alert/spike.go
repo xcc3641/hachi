@@ -86,7 +86,6 @@ func (s *Store) SpikeAlert(ctx context.Context, r Rule, c SpikeCount, now time.T
 	}
 	a.Issue.ShortID = fmt.Sprintf("%s-%d", prefix, num)
 	a.Issue.Culprit, a.Issue.FirstRelease, a.Issue.LastRelease = deref(culprit), deref(firstRel), deref(lastRel)
-	a.DeepLink = api.IssueDeepLink(a.Issue.ShortID)
 	var rel, env, platform, osName, osVer, sdk *string
 	var payload []byte
 	err = s.db.QueryRow(ctx, `SELECT replace(event_id::text, '-', ''), ts, release, environment, platform, os, os_version, sdk_name, payload
