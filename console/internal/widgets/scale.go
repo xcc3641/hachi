@@ -139,20 +139,20 @@ func (b Bands) Index(fx float32) int {
 }
 
 // BandsFor picks the padding of n bands across widthPx: thin gaps when
-// they are many, and no wider than 44 DIPs per bar (groups bars side by
+// they are many, and no wider than 36 DIPs per bar (groups bars side by
 // side in a band) when they are few.
 func BandsFor(n int, widthPx float32, groups int) Bands {
-	inner := float32(0.3)
+	inner := float32(0.36)
 	switch {
 	case n > 150:
 		inner = 0.08
 	case n > 60:
-		inner = 0.15
+		inner = 0.16
 	case n > 20:
-		inner = 0.22
+		inner = 0.26
 	}
 	outer := inner / 2
-	maxBar := float32(44 * max(1, groups))
+	maxBar := float32(36 * max(1, groups))
 	if n > 0 && widthPx > 0 {
 		// widthPx * step*(1-inner) ≤ maxBar, solved for outer.
 		need := widthPx*(1-inner)/maxBar - float32(n) + inner

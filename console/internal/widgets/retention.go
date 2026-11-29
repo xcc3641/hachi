@@ -12,8 +12,8 @@ import (
 // Sizes of the retention grid.
 const (
 	retCell    = float32(52)
-	retCellH   = float32(26)
-	retGap     = float32(2)
+	retCellH   = float32(28)
+	retGap     = float32(3)
 	retLabel   = float32(76)
 	retUsers   = float32(60)
 	retMaxRows = 15 // more rows scroll under the fixed header
@@ -48,7 +48,7 @@ func RetentionGrid(c *ui.Context, d RetentionData) ui.Element {
 		for _, r := range d.Rows {
 			total += r.Users
 		}
-		ui.Row(c).Gap(retGap).Margin(0, 0, 4, 0).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Gap(retGap).Margin(0, 0, 2, 0).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "加权平均").Bold().NoWrap().FontSize(12).TextColor(pal.Text).Width(retLabel).Shrink(0)
 			ui.Text(c, FormatInt(float64(total))).NoWrap().FontSize(12).FontFeatures("tnum").TextColor(pal.Muted).Width(retUsers).Shrink(0).TextAlign(ui.End).Margin(0, 8, 0, 0)
 			for k := range d.Periods {
@@ -59,6 +59,7 @@ func RetentionGrid(c *ui.Context, d RetentionData) ui.Element {
 				retCellView(c.Key(k), pal, v, !math.IsNaN(v), top, fmt.Sprintf("加权平均 · 第 %d %s：%s", k, unit, Percent.Full(v)), true)
 			}
 		})
+		ui.Box(c).FillWidth().Height(1).Margin(2, 0, 3, 0).Background(pal.Hairline)
 		rows := func() {
 			for i, r := range d.Rows {
 				ui.Row(c.Key(i)).Gap(retGap).AlignItems(ui.Center).Children(func() {
@@ -87,7 +88,7 @@ func RetentionGrid(c *ui.Context, d RetentionData) ui.Element {
 }
 
 func retCellView(c *ui.Context, pal Palette, v float64, due bool, top float64, tip string, strong bool) {
-	box := ui.Box(c).Size(retCell, retCellH).Radius(3).Center()
+	box := ui.Box(c).Size(retCell, retCellH).Radius(5).Center()
 	if !due {
 		return // not come yet: blank
 	}

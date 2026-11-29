@@ -132,15 +132,31 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 		return out
 	}
 
+	visCount := 0
+	for k := range d.Series {
+		if visible(k) {
+			visCount++
+		}
+	}
+	smooth := n <= 120
+	curve := chart.CurveLinear
+	if smooth {
+		curve = chart.CurveMonotone
+	}
+
 	chart.Plot(c, axes, func(area ui.Element) {
 		area.Draw(func(p *ui.Painter, r ui.Rect) {
 			for _, t := range axes.Left {
 				yy := chart.Y(r, t.At)
-				col := pal.Grid
 				if t.Value == 0 {
-					col = pal.Border
+					p.Line(r.X, yy, r.X+r.W, yy, 1, pal.Border)
+				} else {
+					p.StrokePath((&ui.Path{}).MoveTo(r.X, yy).LineTo(r.X+r.W, yy).Cap(ui.ButtCap).Dash(0, 3, 3), 1, pal.Grid)
 				}
-				p.Line(r.X, yy, r.X+r.W, yy, 1, col)
+			}
+			if i := s.Hover; i >= 0 && i < n {
+				hx := chart.X(r, xs[i])
+				p.StrokePath((&ui.Path{}).MoveTo(hx, r.Y).LineTo(hx, r.Y+r.H).Cap(ui.ButtCap).Dash(0, 3, 3), 1, pal.Muted.Alpha(0.5))
 			}
 			if showCmp {
 				for k, se := range d.Compare {
@@ -151,11 +167,11 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 					for i := range n {
 						cy[i] = y.At(se.at(i))
 					}
-					cmpCol := pal.Muted.Alpha(0.75)
+					cmpCol := pal.Muted.Alpha(0.68)
 					if len(d.Series) > 1 {
-						cmpCol = pal.ColorFor(k, d.Series[k].Name).Alpha(0.55)
+						cmpCol = pal.ColorFor(k, d.Series[k].Name).Alpha(0.5)
 					}
-					p.StrokePath(chart.Line(r, xs, cy, chart.CurveLinear).Cap(ui.ButtCap).Dash(0, 4, 3), 1.5, cmpCol)
+					p.StrokePath(chart.Line(r, xs, cy, curve).Cap(ui.RoundCap).Join(ui.RoundJoin).Dash(0, 4, 4), 1.5, cmpCol)
 				}
 			}
 			for k := range d.Series {
@@ -164,13 +180,13 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 				}
 				col := pal.ColorFor(k, d.Series[k].Name)
 				if d.Area {
-					a := float32(0.05)
-					if len(d.Series) > 1 {
-						a = 0.03
-					}
-					p.FillPath(chart.Area(r, xs, nil, s.ys[k], chart.CurveLinear), col.Alpha(a))
+					topA := areaAlpha(visCount, pal.Dark)
+					p.FillPathGradient(
+						chart.Area(r, xs, nil, s.ys[k], curve),
+						ui.LinearGradient{From: col.Alpha(topA), To: col.Alpha(0), Angle: 180},
+					)
 				}
-				s.strokeSeries(p, r, xs, s.ys[k], col)
+				s.strokeSeries(p, r, xs, s.ys[k], col, pal.Plot, smooth, s.Hover < 0 && visCount <= 3)
 			}
 		})
 		lb := area.LayoutBounds()
@@ -184,7 +200,6 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 		if i < 0 || i >= n {
 			return
 		}
-		chart.RuleX(c, xs[i], 1).Background(pal.Muted.Alpha(0.6)).PassThrough()
 		type val struct {
 			k int
 			v float64
@@ -198,7 +213,9 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 			if math.IsNaN(v) {
 				continue
 			}
-			chart.Point(c, xs[i], s.ys[k][i], 9, 9).Radius(4.5).Background(pal.ColorFor(k, d.Series[k].Name)).
+			col := pal.ColorFor(k, d.Series[k].Name)
+			chart.Point(c, xs[i], s.ys[k][i], 16, 16).Radius(8).Background(col.Alpha(0.2)).PassThrough()
+			chart.Point(c, xs[i], s.ys[k][i], 9, 9).Radius(4.5).Background(col).
 				Border(2, pal.Plot).PassThrough()
 			vals = append(vals, val{k, v})
 		}
@@ -228,37 +245,82 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 	}).Height(height).Gap(6).Label(d.Title).Description(lineSummary(d))
 }
 
-// strokeSeries draws one series: MinMax keeps a point or two per pixel
-// column, so a dense series costs what the width costs; a NaN breaks the
-// line, and a point alone between gaps is a dot.
-func (s *LineState) strokeSeries(p *ui.Painter, r ui.Rect, xs, ys []float32, col ui.Color) {
-	s.bx, s.by = chart.MinMax(s.bx, s.by, xs, ys, int(math.Ceil(float64(r.W*p.Scale()))))
-	flush := func() {
-		switch len(s.pts) {
-		case 0:
-		case 1:
-			pt := s.pts[0]
-			p.Fill(ui.Rect{X: pt[0] - 3, Y: pt[1] - 3, W: 6, H: 6}, col, 3)
-		default:
-			p.StrokePolyline(s.pts, 2, col)
+// areaAlpha picks the top opacity of a line's vertical gradient fill so
+// single-series plots feel rich while multi-series plots stay clear.
+func areaAlpha(visCount int, dark bool) float32 {
+	switch {
+	case visCount <= 1:
+		if dark {
+			return 0.24
 		}
-		s.pts = s.pts[:0]
+		return 0.18
+	case visCount == 2:
+		if dark {
+			return 0.14
+		}
+		return 0.10
+	default:
+		if dark {
+			return 0.08
+		}
+		return 0.05
 	}
-	s.pts = s.pts[:0]
+}
+
+// strokeSeries draws one series: smooth monotone cubic curves for
+// typical bucket counts (≤120), or MinMax downsampling for dense series
+// so cost scales with width; NaN breaks the line and isolated points
+// render as dots.
+func (s *LineState) strokeSeries(p *ui.Painter, r ui.Rect, xs, ys []float32, col, plotBg ui.Color, smooth, endHalo bool) {
 	var lastPt [2]float32
 	hasLast := false
-	for i, x := range s.bx {
-		if math.IsNaN(float64(s.by[i])) {
-			flush()
-			continue
+	if smooth {
+		p.StrokePath(chart.Line(r, xs, ys, chart.CurveMonotone).Cap(ui.RoundCap).Join(ui.RoundJoin), 2, col)
+		for i, x := range xs {
+			if math.IsNaN(float64(ys[i])) {
+				continue
+			}
+			pt := [2]float32{chart.X(r, x), chart.Y(r, ys[i])}
+			prevMissing := i == 0 || math.IsNaN(float64(ys[i-1]))
+			nextMissing := i == len(xs)-1 || math.IsNaN(float64(ys[i+1]))
+			if prevMissing && nextMissing {
+				p.Fill(ui.Rect{X: pt[0] - 3, Y: pt[1] - 3, W: 6, H: 6}, col, 3)
+			}
+			lastPt, hasLast = pt, true
 		}
-		pt := [2]float32{chart.X(r, x), chart.Y(r, s.by[i])}
-		s.pts = append(s.pts, pt)
-		lastPt, hasLast = pt, true
+	} else {
+		s.bx, s.by = chart.MinMax(s.bx, s.by, xs, ys, int(math.Ceil(float64(r.W*p.Scale()))))
+		flush := func() {
+			switch len(s.pts) {
+			case 0:
+			case 1:
+				pt := s.pts[0]
+				p.Fill(ui.Rect{X: pt[0] - 3, Y: pt[1] - 3, W: 6, H: 6}, col, 3)
+			default:
+				p.StrokePolyline(s.pts, 2, col)
+			}
+			s.pts = s.pts[:0]
+		}
+		s.pts = s.pts[:0]
+		for i, x := range s.bx {
+			if math.IsNaN(float64(s.by[i])) {
+				flush()
+				continue
+			}
+			pt := [2]float32{chart.X(r, x), chart.Y(r, s.by[i])}
+			s.pts = append(s.pts, pt)
+			lastPt, hasLast = pt, true
+		}
+		flush()
 	}
-	flush()
 	if hasLast {
-		p.Fill(ui.Rect{X: lastPt[0] - 2.5, Y: lastPt[1] - 2.5, W: 5, H: 5}, col, 2.5)
+		if endHalo {
+			p.Fill(ui.Rect{X: lastPt[0] - 6, Y: lastPt[1] - 6, W: 12, H: 12}, col.Alpha(0.18), 6)
+			p.Fill(ui.Rect{X: lastPt[0] - 4, Y: lastPt[1] - 4, W: 8, H: 8}, plotBg, 4)
+			p.Fill(ui.Rect{X: lastPt[0] - 2.5, Y: lastPt[1] - 2.5, W: 5, H: 5}, col, 2.5)
+		} else {
+			p.Fill(ui.Rect{X: lastPt[0] - 2.5, Y: lastPt[1] - 2.5, W: 5, H: 5}, col, 2.5)
+		}
 	}
 }
 

@@ -231,6 +231,7 @@ func (s *state) chartView(c *ui.Context, sp spec, r *api.TrendsResponse) {
 		d.Kind = widgets.Decimal
 	}
 	d.Height = 260
+	d.Area = len(d.Series) <= 2
 	if s.chart == 1 {
 		widgets.BarChart(c, &s.bars, d.Bars(true))
 		return

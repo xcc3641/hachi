@@ -334,14 +334,21 @@ func (s *state) rankRow(c *ui.Context, kind api.WebRanking, row api.WebRow, shar
 	chip := Chip{Kind: kind, Value: row.Value}
 	label := Label(kind, row.Value)
 	active := s.chips.Has(chip)
-	el := ui.Column(c).Gap(4).Padding(5, 6).Radius(6).Cursor(ui.CursorPointer).Children(func() {
+	el := ui.Column(c).Gap(6).Padding(6, 6).Radius(6).Cursor(ui.CursorPointer).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, label).SingleLine().Grow(1).Shrink(1).MinWidth(0).FontSize(12.5).TextColor(pal.Text)
 			ui.Text(c, widgets.FormatInt(float64(First(kind, row)))).NoWrap().Width(60).Shrink(0).TextAlign(ui.End).FontSize(12).FontWeight(550).FontFeatures(style.Tnum).TextColor(pal.Text)
 			ui.Text(c, widgets.FormatInt(float64(row.Visitors))).NoWrap().Width(60).Shrink(0).TextAlign(ui.End).FontSize(12).FontFeatures(style.Tnum).TextColor(pal.Muted)
 		})
-		ui.Box(c).Height(3).Radius(1.5).Background(pal.Track).Children(func() {
-			ui.Box(c).WidthPercent(float32(share * 100)).FillHeight().Radius(1.5).Background(pal.Color(0).Alpha(0.85))
+		loA, hiA := float32(0.68), float32(0.95)
+		if pal.Dark {
+			loA, hiA = 0.76, 1.0
+		}
+		ui.Box(c).FillWidth().Height(5).Radius(2.5).Background(pal.Track).Children(func() {
+			if share > 0 {
+				ui.Box(c).WidthPercent(float32(share * 100)).FillHeight().Radius(2.5).
+					Gradient(pal.Color(0).Alpha(loA), pal.Color(0).Alpha(hiA), 90)
+			}
 		})
 	}).Role(ui.RoleButton).Label("过滤 " + Title(kind) + " " + label).Tooltip(label + "：点击按它过滤")
 	if active {

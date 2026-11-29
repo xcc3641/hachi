@@ -40,20 +40,21 @@ func FunnelBars(c *ui.Context, d FunnelData) ui.Element {
 			if i > 0 {
 				prevShare = stats[i-1].FromFirst
 			}
-			row := ui.Row(c.Key(i)).Gap(12).Height(30).Padding(0, 6).Radius(6).AlignItems(ui.Center)
+			row := ui.Row(c.Key(i)).Gap(12).Height(34).Padding(0, 6).Radius(8).AlignItems(ui.Center)
 			if row.Hovered() {
 				row.Background(pal.Text.Alpha(0.04))
 			}
 			row.Tooltip(funnelTip(i, st, s)).Label(fmt.Sprintf("第 %d 步 %s", i+1, st.Name)).Children(func() {
-				ui.Text(c, fmt.Sprintf("%d. %s", i+1, st.Name)).SingleLine().Width(funnelName).Shrink(0).FontSize(12).TextColor(pal.Text)
-				ui.Box(c).Grow(1).MinWidth(40).Height(18).Radius(4).Background(pal.Track).Children(func() {
+				ui.Text(c, fmt.Sprintf("%d. %s", i+1, st.Name)).SingleLine().Width(funnelName).Shrink(0).FontSize(12.5).TextColor(pal.Text)
+				ui.Box(c).Grow(1).MinWidth(40).Height(22).Radius(6).Background(pal.Track).Children(func() {
 					// The drop from the step before, faded, under the bar.
-					ui.Box(c).WidthPercent(float32(clamp01(prevShare) * 100)).FillHeight().Radius(4).Background(bar.Alpha(0.18)).Children(func() {
-						ui.Box(c).WidthPercent(float32(safeDiv(clamp01(s.FromFirst), clamp01(prevShare)) * 100)).FillHeight().Radius(4).Background(bar)
+					ui.Box(c).WidthPercent(float32(clamp01(prevShare) * 100)).FillHeight().Radius(6).Background(bar.Alpha(0.14)).Children(func() {
+						ui.Box(c).WidthPercent(float32(safeDiv(clamp01(s.FromFirst), clamp01(prevShare)) * 100)).FillHeight().Radius(6).
+							Gradient(bar.Alpha(0.84), bar, 90)
 					})
 				})
-				ui.Text(c, FormatInt(float64(s.Users))).NoWrap().Width(72).Shrink(0).TextAlign(ui.End).FontSize(12).FontFeatures("tnum").TextColor(pal.Text)
-				ui.Text(c, Percent.Full(s.FromFirst)).NoWrap().Width(56).Shrink(0).TextAlign(ui.End).FontSize(12).FontFeatures("tnum").TextColor(pal.Text)
+				ui.Text(c, FormatInt(float64(s.Users))).NoWrap().Width(72).Shrink(0).TextAlign(ui.End).FontSize(12).FontWeight(550).FontFeatures("tnum").TextColor(pal.Text)
+				ui.Text(c, Percent.Full(s.FromFirst)).NoWrap().Width(56).Shrink(0).TextAlign(ui.End).FontSize(12).FontWeight(550).FontFeatures("tnum").TextColor(pal.Text)
 				prev, drop := "", ""
 				switch {
 				case i > 0 && d.Steps[i-1].Users > 0:

@@ -524,6 +524,7 @@ func (s *state) usersChart(c *ui.Context) {
 			d := widgets.FromTrends(*v.V, s.pc.TZ())
 			d.Title = "活跃用户"
 			d.Icon = kit.IconMetricUsers
+			d.Area = true
 			if s.pc.Source() == nav.SourceAll {
 				for i := range d.Series {
 					d.Series[i].Name = nav.SourceLabel(api.Source(d.Series[i].Name)) // the breakdown value

@@ -103,17 +103,24 @@ func tipSize(title string, rows []tipRow) (w, h float32) {
 
 // tooltipCard builds a tooltip card of width w: a title and rows.
 func tooltipCard(c *ui.Context, pal Palette, w float32, title string, rows []tipRow) {
-	ui.Column(c).Gap(4).Padding(8, 10).Radius(10).Width(w).
-		Background(pal.Plot).Border(1, pal.Border).
-		Shadow(0, 8, 24, -4, ui.RGBA(0, 0, 0, 0.16)).
+	bg := pal.Plot
+	if pal.Dark {
+		bg = pal.Surface
+	}
+	ui.Column(c).Gap(5).Padding(9, 11).Radius(10).Width(w).
+		Background(bg).Border(1, pal.Border).
+		Shadow(0, 10, 28, -4, ui.RGBA(0, 0, 0, 0.18)).
 		PassThrough().Children(func() {
-		ui.Text(c, title).SingleLine().FontSize(12).FontWeight(600).TextColor(pal.Text)
-		for _, r := range rows {
+		ui.Text(c, title).SingleLine().FontSize(11.5).FontWeight(600).TextColor(pal.Text)
+		for i, r := range rows {
+			if r.Strong && i > 0 {
+				ui.Box(c).FillWidth().Height(1).Margin(1, 0, 1, 0).Background(pal.Hairline)
+			}
 			ui.Row(c).Gap(6).Height(16).AlignItems(ui.Center).Children(func() {
 				if r.Dashed {
-					ui.Box(c).Size(8, 8).Radius(2).Border(1.5, r.Color)
+					ui.Box(c).Size(8, 8).Radius(4).Border(1.5, r.Color)
 				} else if r.Color.A > 0 {
-					ui.Box(c).Size(8, 8).Radius(2).Background(r.Color)
+					ui.Box(c).Size(8, 8).Radius(4).Background(r.Color)
 				}
 				name := ui.Text(c, r.Name).SingleLine().FontSize(12).TextColor(pal.Muted).Grow(1).Shrink(1)
 				val := ui.Text(c, r.Value).NoWrap().FontSize(12).FontFeatures("tnum").TextColor(pal.Text).Margin(0, 0, 0, 12)

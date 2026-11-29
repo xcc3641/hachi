@@ -49,24 +49,39 @@ func Sparkline(c *ui.Context, values []float64, color ui.Color, w, h float32) ui
 		meanFrac = float32((mean - lo) / (hi - lo))
 	}
 	return box.Draw(func(p *ui.Painter, r ui.Rect) {
-		r = ui.Rect{X: r.X + 2, Y: r.Y + 3, W: r.W - 5, H: r.H - 6} // room for stroke + end dot
+		r = ui.Rect{X: r.X + 3, Y: r.Y + 4, W: r.W - 7, H: r.H - 8} // room for stroke + halo end dot
 		if r.W <= 0 || r.H <= 0 {
 			return
 		}
 		if n == 1 {
 			if last == 0 {
-				p.Fill(ui.Rect{X: chart.X(r, 0.5) - 2, Y: chart.Y(r, ys[0]) - 2, W: 4, H: 4}, color, 2)
+				px, py := chart.X(r, 0.5), chart.Y(r, ys[0])
+				p.Fill(ui.Rect{X: px - 4, Y: py - 4, W: 8, H: 8}, color.Alpha(0.22), 4)
+				p.Fill(ui.Rect{X: px - 2, Y: py - 2, W: 4, H: 4}, color, 2)
 			}
 			return
 		}
+		curve := chart.CurveMonotone
+		if n > 90 {
+			curve = chart.CurveLinear
+		}
 		if hasMean {
 			my := chart.Y(r, meanFrac)
-			p.StrokePath((&ui.Path{}).MoveTo(r.X, my).LineTo(r.X+r.W, my).Cap(ui.ButtCap).Dash(0, 2.5, 2.5), 1, pal.Muted.Alpha(0.32))
+			p.StrokePath((&ui.Path{}).MoveTo(r.X, my).LineTo(r.X+r.W, my).Cap(ui.ButtCap).Dash(0, 2.5, 2.5), 1, pal.Muted.Alpha(0.22))
 		}
-		p.StrokePath(chart.Line(r, xs, ys, chart.CurveLinear), 1.6, color)
+		topA := float32(0.18)
+		if pal.Dark {
+			topA = 0.24
+		}
+		p.FillPathGradient(
+			chart.Area(r, xs, nil, ys, curve),
+			ui.LinearGradient{From: color.Alpha(topA), To: color.Alpha(0), Angle: 180},
+		)
+		p.StrokePath(chart.Line(r, xs, ys, curve).Cap(ui.RoundCap).Join(ui.RoundJoin), 1.75, color)
 		if last >= 0 {
 			px, py := chart.X(r, xs[last]), chart.Y(r, ys[last])
-			p.Fill(ui.Rect{X: px - 2, Y: py - 2, W: 4, H: 4}, color, 2)
+			p.Fill(ui.Rect{X: px - 4.5, Y: py - 4.5, W: 9, H: 9}, color.Alpha(0.2), 4.5)
+			p.Fill(ui.Rect{X: px - 2.25, Y: py - 2.25, W: 4.5, H: 4.5}, color, 2.25)
 		}
 	})
 }

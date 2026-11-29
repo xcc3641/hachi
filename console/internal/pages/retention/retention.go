@@ -189,6 +189,7 @@ func (s *state) dayN(c *ui.Context, r *api.RetentionResponse) {
 			X:      widgets.Axis{Ms: ms, Interval: r.Interval, TZ: s.pc.TZ()},
 			Series: lines,
 			Kind:   widgets.Percent,
+			Area:   true,
 			Height: 200,
 		})
 	}).Label("第 N 天留存")

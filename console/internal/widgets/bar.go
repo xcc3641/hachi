@@ -130,26 +130,36 @@ func barBody(c *ui.Context, s *BarState, d BarData, pal Palette, height float32,
 		}
 		return out
 	}
-	radius := float32(3)
-	if w*bands.Width() < 6 {
-		radius = 0
+	barPx := w * bands.Width()
+	radius := float32(0)
+	switch {
+	case barPx >= 16:
+		radius = 5
+	case barPx >= 10:
+		radius = 4
+	case barPx >= 5:
+		radius = 2.5
+	}
+	barBottomAlpha := float32(0.84)
+	if pal.Dark {
+		barBottomAlpha = 0.78
 	}
 
 	chart.Plot(c, axes, func(area ui.Element) {
 		area.Draw(func(p *ui.Painter, r ui.Rect) {
 			if i := s.Hover; i >= 0 && i < n {
 				lo, wd := bands.Lo(i), bands.Width()
-				pad := wd * 0.2
+				pad := wd * 0.22
 				x0, x1 := chart.X(r, lo-pad), chart.X(r, lo+wd+pad)
-				p.Fill(ui.Rect{X: x0, Y: r.Y, W: x1 - x0, H: r.H}, pal.Text.Alpha(0.05), 4)
+				p.Fill(ui.Rect{X: x0, Y: r.Y, W: x1 - x0, H: r.H}, pal.Text.Alpha(0.045), 6)
 			}
 			for _, t := range axes.Left {
 				yy := chart.Y(r, t.At)
-				col := pal.Grid
 				if t.Value == 0 {
-					col = pal.Border
+					p.Line(r.X, yy, r.X+r.W, yy, 1, pal.Border)
+				} else {
+					p.StrokePath((&ui.Path{}).MoveTo(r.X, yy).LineTo(r.X+r.W, yy).Cap(ui.ButtCap).Dash(0, 3, 3), 1, pal.Grid)
 				}
-				p.Line(r.X, yy, r.X+r.W, yy, 1, col)
 			}
 		})
 		lb := area.LayoutBounds()
@@ -159,8 +169,10 @@ func barBody(c *ui.Context, s *BarState, d BarData, pal Palette, height float32,
 		}
 		area.Label(d.Title + " 绘图区")
 		chart.Select(c, area, &s.Hover, mids, describe)
+		dimOthers := s.Hover >= 0 && s.Hover < n
 		for i := range n {
 			lo, wd := bands.Lo(i), bands.Width()
+			dimmed := dimOthers && i != s.Hover
 			if d.Stacked {
 				base := 0.0
 				top := -1
@@ -174,14 +186,18 @@ func barBody(c *ui.Context, s *BarState, d BarData, pal Palette, height float32,
 					if v <= 0 {
 						continue
 					}
+					col := pal.ColorFor(k, d.Series[k].Name)
 					bar := chart.Rect(c, chart.Span{Lo: lo, Hi: lo + wd}, chart.Span{Lo: y.At(base), Hi: y.At(base + v)}).
-						Background(pal.ColorFor(k, d.Series[k].Name)).PassThrough()
+						Gradient(col, col.Alpha(barBottomAlpha), 180).PassThrough()
 					if k == top {
 						bar.Radius(radius, radius, 0, 0)
 					}
 					if base > 0 {
-						// 1px of the page between stacked segments.
-						bar.BorderWidth(0, 0, 1, 0).BorderColor(pal.Plot)
+						// 2px of the card background cleanly separates stacked slices.
+						bar.BorderWidth(0, 0, 2, 0).BorderColor(pal.Plot)
+					}
+					if dimmed {
+						bar.Opacity(0.45)
 					}
 					base += v
 				}
@@ -191,14 +207,24 @@ func barBody(c *ui.Context, s *BarState, d BarData, pal Palette, height float32,
 				continue
 			}
 			sub := wd / float32(len(shown))
+			innerGap := float32(0)
+			if len(shown) > 1 && w > 0 {
+				innerGap = min(sub*0.16, 2.5/w)
+			}
 			for j, k := range shown {
 				v := values[k][i]
 				if v <= 0 {
 					continue
 				}
-				x0 := lo + float32(j)*sub
-				chart.Rect(c, chart.Span{Lo: x0, Hi: x0 + sub}, chart.Span{Lo: 0, Hi: y.At(v)}).
-					Background(pal.ColorFor(k, d.Series[k].Name)).Radius(min(radius, w*sub/2), min(radius, w*sub/2), 0, 0).PassThrough()
+				col := pal.ColorFor(k, d.Series[k].Name)
+				x0 := lo + float32(j)*sub + innerGap/2
+				x1 := lo + float32(j+1)*sub - innerGap/2
+				r := min(radius, w*(x1-x0)/2)
+				bar := chart.Rect(c, chart.Span{Lo: x0, Hi: x1}, chart.Span{Lo: 0, Hi: y.At(v)}).
+					Gradient(col, col.Alpha(barBottomAlpha), 180).Radius(r, r, 0, 0).PassThrough()
+				if dimmed {
+					bar.Opacity(0.45)
+				}
 			}
 		}
 		i := s.Hover
@@ -248,7 +274,7 @@ func RankBars(c *ui.Context, d RankData) ui.Element {
 			if hi > 0 && it.Value > 0 {
 				share = it.Value / hi
 			}
-			row := ui.Column(c.Key(i)).Gap(5).Padding(5, 6).Radius(6)
+			row := ui.Column(c.Key(i)).Gap(6).Padding(6, 6).Radius(6)
 			if row.Hovered() {
 				row.Background(pal.Text.Alpha(0.04))
 			}
@@ -256,8 +282,6 @@ func RankBars(c *ui.Context, d RankData) ui.Element {
 			if it.Note != "" {
 				tip += "，" + it.Note
 			}
-			// The name and the value on a line, the share a hairline under
-			// them: a ranking reads as text, not as blocks of color.
 			row.Tooltip(tip).Label(tip).Children(func() {
 				ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 					ui.Text(c, it.Label).SingleLine().Grow(1).MinWidth(0).FontSize(12.5).TextColor(pal.Text)
@@ -266,12 +290,15 @@ func RankBars(c *ui.Context, d RankData) ui.Element {
 					}
 					ui.Text(c, d.Kind.Full(it.Value)).NoWrap().MinWidth(56).Shrink(0).TextAlign(ui.End).FontSize(12.5).FontWeight(550).FontFeatures("tnum").TextColor(pal.Text)
 				})
-				barAlpha := float32(0.55)
+				loA, hiA := float32(0.68), float32(0.95)
 				if pal.Dark {
-					barAlpha = 0.68
+					loA, hiA = 0.76, 1.0
 				}
-				ui.Box(c).FillWidth().Height(2).Radius(1).Background(pal.Track).Children(func() {
-					ui.Box(c).WidthPercent(float32(share * 100)).FillHeight().Radius(1).Background(pal.Color(0).Alpha(barAlpha))
+				ui.Box(c).FillWidth().Height(5).Radius(2.5).Background(pal.Track).Children(func() {
+					if share > 0 {
+						ui.Box(c).WidthPercent(float32(share * 100)).FillHeight().Radius(2.5).
+							Gradient(pal.Color(0).Alpha(loA), pal.Color(0).Alpha(hiA), 90)
+					}
 				})
 			})
 		}
