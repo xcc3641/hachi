@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/xcc3641/hachi/console/internal/kit"
 	"github.com/xcc3641/hachi/console/internal/widgets"
 	"github.com/xcc3641/hachi/pkg/api"
@@ -185,20 +187,43 @@ func propOf(kind api.WebRanking) api.PropRef {
 	return api.PropRef{}
 }
 
-// Chip is one filter from a clicked ranking row.
+// Chip is one filter from a clicked ranking row. A merged row (Google:
+// google.com, google.fr, …) is its raw values joined by chipSep, named
+// as the row; the struct stays comparable for Has.
 type Chip struct {
 	Kind  api.WebRanking
 	Value string
+	Name  string // the merged row's label; "" for a row of one value
 }
 
-// Text is the chip's words: 页面 = /pricing.
-func (c Chip) Text() string { return Title(c.Kind) + " = " + Label(c.Kind, c.Value) }
+const chipSep = "\x1f"
+
+// Values are the raw values the chip matches.
+func (c Chip) Values() []string {
+	if c.Name == "" {
+		return []string{c.Value}
+	}
+	return strings.Split(c.Value, chipSep)
+}
+
+// Text is the chip's words: 页面 = /pricing, 来源 = Google.
+func (c Chip) Text() string {
+	if c.Name != "" {
+		return Title(c.Kind) + " = " + c.Name
+	}
+	return Title(c.Kind) + " = " + Label(c.Kind, c.Value)
+}
 
 // Condition is the chip on the common filter model. An empty value is
 // the row of 直接访问 / 未知: referrer_domain is always written (""), as
-// columns are, so it is = ""; any other event property is not set.
+// columns are, so it is = ""; any other event property is not set. A
+// merged row is in (its values); it never holds "" (Grouped keeps the
+// empty value a row of its own).
 func (c Chip) Condition() api.Condition {
 	p := propOf(c.Kind)
+	if vs := c.Values(); len(vs) > 1 {
+		return api.Condition{Prop: p, Op: api.OpIn, Value: api.JSONValue(vs)}
+	}
 	if c.Value == "" && p.Kind == api.PropEvent && c.Kind != api.WebReferrers {
 		return api.Condition{Prop: p, Op: api.OpIsNotSet}
 	}
@@ -267,14 +292,20 @@ func (cs Chips) Key() string {
 }
 
 // Request is the page's one query: every ranking up to more (the 显示更多
-// rows), so expanding a block asks nothing.
+// rows), so expanding a block asks nothing. The rankings that Grouped
+// merges ask for the most rows the server gives, so a brand's long tail
+// (google.com.tr) is in its sum.
 func Request(project string, fromMs, toMs int64, tz string, iv api.Interval, chips Chips, more int) api.WebRequest {
 	req := api.WebRequest{
 		Filter:   api.Filter{Project: project, FromMs: fromMs, ToMs: toMs, TZ: tz, Where: chips.Where()},
 		Interval: iv,
 	}
 	for _, k := range api.WebRankings {
-		req.Top = append(req.Top, api.WebTop{Kind: k, Limit: more})
+		n := more
+		if merges(k) {
+			n = max(more, api.WebMaxLimit)
+		}
+		req.Top = append(req.Top, api.WebTop{Kind: k, Limit: n})
 	}
 	return req
 }
@@ -320,18 +351,46 @@ func Measure(kind api.WebRanking, r api.WebRow) int64 {
 }
 
 // Share is each row's bar length in 0..1 against the longest.
-func Share(kind api.WebRanking, rows []api.WebRow) []float64 {
+func Share(kind api.WebRanking, rows []Row) []float64 {
 	var hi int64
 	for _, r := range rows {
-		hi = max(hi, Measure(kind, r))
+		hi = max(hi, Measure(kind, r.WebRow))
 	}
 	out := make([]float64, len(rows))
 	for i, r := range rows {
 		if hi > 0 {
-			out[i] = float64(Measure(kind, r)) / float64(hi)
+			out[i] = float64(Measure(kind, r.WebRow)) / float64(hi)
 		}
 	}
 	return out
+}
+
+// merges says whether Grouped can put several raw values in one row.
+func merges(kind api.WebRanking) bool {
+	switch kind {
+	case api.WebReferrers, api.WebUTMSource, api.WebUTMMedium, api.WebUTMCampaign,
+		api.WebBrowsers, api.WebOS, api.WebDevices:
+		return true
+	}
+	return false
+}
+
+// Mark is the icon in front of a row: the brand's (kit.BrandIcon), else
+// the ranking's generic one (a globe for a site, a browser, a question
+// mark); nil for the rankings without marks (pages, countries, events).
+func Mark(kind api.WebRanking, r Row) *ui.SVG {
+	if ic := kit.BrandIcon(r.Icon); ic != nil {
+		return ic
+	}
+	switch kind {
+	case api.WebReferrers, api.WebUTMSource:
+		return kit.IconGlobe
+	case api.WebBrowsers:
+		return kit.BrandIcon("browser")
+	case api.WebOS, api.WebDevices:
+		return kit.BrandIcon("unknown")
+	}
+	return nil
 }
 
 // Columns are a ranking's number columns: 浏览量 and 访客, or 次数 and 访客
@@ -353,12 +412,12 @@ func First(kind api.WebRanking, r api.WebRow) int64 {
 
 // CSV writes a ranking as 值,浏览量,访客 (次数 for custom events), values
 // as the rows show them.
-func CSV(kind api.WebRanking, rows []api.WebRow) string {
+func CSV(kind api.WebRanking, rows []Row) string {
 	a, b := Columns(kind)
 	var sb strings.Builder
 	sb.WriteString(csvField(Title(kind)) + "," + a + "," + b + "\n")
 	for _, r := range rows {
-		fmt.Fprintf(&sb, "%s,%d,%d\n", csvField(Label(kind, r.Value)), First(kind, r), r.Visitors)
+		fmt.Fprintf(&sb, "%s,%d,%d\n", csvField(r.Label), First(kind, r.WebRow), r.Visitors)
 	}
 	return sb.String()
 }

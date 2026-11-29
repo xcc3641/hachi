@@ -283,7 +283,8 @@ func (s *state) rankings(c *ui.Context, r *api.WebResponse) {
 // block is one ranking card: icon + title (and tabs), 复制 CSV, the rows, 显示更多.
 func (s *state) block(c *ui.Context, ic *ui.SVG, title string, kind api.WebRanking, r *api.WebResponse, tabs func()) {
 	t := c.Theme()
-	rows := Ranking(r, kind)
+	raw := Ranking(r, kind)
+	rows := Grouped(kind, raw)
 	kit.Card(c, func() {
 		kit.CardHeader(c, ic, title, func() {
 			if tabs != nil {
@@ -295,7 +296,7 @@ func (s *state) block(c *ui.Context, ic *ui.SVG, title string, kind api.WebRanki
 			}
 		})
 		switch {
-		case kind == api.WebCountries && NoCountry(rows):
+		case kind == api.WebCountries && NoCountry(raw):
 			kit.CompactEmptyState(c, kit.IconGlobe, "没有国家数据：请求没有经过 Cloudflare")
 			return
 		case len(rows) == 0:
@@ -328,16 +329,19 @@ func (s *state) block(c *ui.Context, ic *ui.SVG, title string, kind api.WebRanki
 	}).Label(title + "排行")
 }
 
-func (s *state) rankRow(c *ui.Context, kind api.WebRanking, row api.WebRow, share float64) {
+func (s *state) rankRow(c *ui.Context, kind api.WebRanking, row Row, share float64) {
 	t := c.Theme()
 	pal := widgets.PaletteFor(t)
-	chip := Chip{Kind: kind, Value: row.Value}
-	label := Label(kind, row.Value)
+	chip := row.Chip(kind)
+	label := row.Label
 	active := s.chips.Has(chip)
 	el := ui.Column(c).Gap(6).Padding(6, 6).Radius(6).Cursor(ui.CursorPointer).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			if ic := Mark(kind, row); ic != nil {
+				ui.Icon(c, ic).Size(kit.IconSM, kit.IconSM).Shrink(0).TextColor(pal.Muted)
+			}
 			ui.Text(c, label).SingleLine().Grow(1).Shrink(1).MinWidth(0).FontSize(12.5).TextColor(pal.Text)
-			ui.Text(c, widgets.FormatInt(float64(First(kind, row)))).NoWrap().Width(60).Shrink(0).TextAlign(ui.End).FontSize(12).FontWeight(550).FontFeatures(style.Tnum).TextColor(pal.Text)
+			ui.Text(c, widgets.FormatInt(float64(First(kind, row.WebRow)))).NoWrap().Width(60).Shrink(0).TextAlign(ui.End).FontSize(12).FontWeight(550).FontFeatures(style.Tnum).TextColor(pal.Text)
 			ui.Text(c, widgets.FormatInt(float64(row.Visitors))).NoWrap().Width(60).Shrink(0).TextAlign(ui.End).FontSize(12).FontFeatures(style.Tnum).TextColor(pal.Muted)
 		})
 		loA, hiA := float32(0.68), float32(0.95)
@@ -350,7 +354,7 @@ func (s *state) rankRow(c *ui.Context, kind api.WebRanking, row api.WebRow, shar
 					Gradient(pal.Color(0).Alpha(loA), pal.Color(0).Alpha(hiA), 90)
 			}
 		})
-	}).Role(ui.RoleButton).Label("过滤 " + Title(kind) + " " + label).Tooltip(label + "：点击按它过滤")
+	}).Role(ui.RoleButton).Label("过滤 " + Title(kind) + " " + label).Tooltip(RowTip(kind, row))
 	if active {
 		el.Background(t.Accent.Alpha(0.1))
 	} else if el.Hovered() {
