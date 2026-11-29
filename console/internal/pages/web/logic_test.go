@@ -130,33 +130,33 @@ func TestChipCondition(t *testing.T) {
 		chip Chip
 		want string
 	}{
-		{Chip{api.WebPages, "/pricing"}, `{"prop":{"kind":"event","name":"path"},"op":"eq","value":"/pricing"}`},
-		{Chip{api.WebReferrers, ""}, `{"prop":{"kind":"event","name":"referrer_domain"},"op":"eq","value":""}`},
-		{Chip{api.WebUTMCampaign, "launch"}, `{"prop":{"kind":"event","name":"utm_campaign"},"op":"eq","value":"launch"}`},
-		{Chip{api.WebCountries, "JP"}, `{"prop":{"kind":"column","name":"country"},"op":"eq","value":"JP"}`},
-		{Chip{api.WebCountries, ""}, `{"prop":{"kind":"column","name":"country"},"op":"eq","value":""}`},
-		{Chip{api.WebBrowsers, ""}, `{"prop":{"kind":"event","name":"browser"},"op":"is_not_set"}`},
-		{Chip{api.WebOS, "iOS"}, `{"prop":{"kind":"event","name":"os"},"op":"eq","value":"iOS"}`},
-		{Chip{api.WebDevices, "mobile"}, `{"prop":{"kind":"event","name":"device"},"op":"eq","value":"mobile"}`},
-		{Chip{api.WebEvents, "signup-click"}, `{"prop":{"kind":"column","name":"name"},"op":"eq","value":"signup-click"}`},
+		{Chip{api.WebPages, "/pricing", ""}, `{"prop":{"kind":"event","name":"path"},"op":"eq","value":"/pricing"}`},
+		{Chip{api.WebReferrers, "", ""}, `{"prop":{"kind":"event","name":"referrer_domain"},"op":"eq","value":""}`},
+		{Chip{api.WebUTMCampaign, "launch", ""}, `{"prop":{"kind":"event","name":"utm_campaign"},"op":"eq","value":"launch"}`},
+		{Chip{api.WebCountries, "JP", ""}, `{"prop":{"kind":"column","name":"country"},"op":"eq","value":"JP"}`},
+		{Chip{api.WebCountries, "", ""}, `{"prop":{"kind":"column","name":"country"},"op":"eq","value":""}`},
+		{Chip{api.WebBrowsers, "", ""}, `{"prop":{"kind":"event","name":"browser"},"op":"is_not_set"}`},
+		{Chip{api.WebOS, "iOS", ""}, `{"prop":{"kind":"event","name":"os"},"op":"eq","value":"iOS"}`},
+		{Chip{api.WebDevices, "mobile", ""}, `{"prop":{"kind":"event","name":"device"},"op":"eq","value":"mobile"}`},
+		{Chip{api.WebEvents, "signup-click", ""}, `{"prop":{"kind":"column","name":"name"},"op":"eq","value":"signup-click"}`},
 	}
 	for _, c := range cases {
 		if got := condJSON(t, c.chip.Condition()); got != c.want {
 			t.Errorf("%+v → %s, want %s", c.chip, got, c.want)
 		}
 	}
-	if got := (Chip{api.WebReferrers, ""}).Text(); got != "来源 = 直接访问" {
+	if got := (Chip{api.WebReferrers, "", ""}).Text(); got != "来源 = 直接访问" {
 		t.Errorf("text %q", got)
 	}
 }
 
 func TestChips(t *testing.T) {
 	var cs Chips
-	cs = cs.Add(Chip{api.WebPages, "/a"})
-	cs = cs.Add(Chip{api.WebCountries, "JP"})
-	cs = cs.Add(Chip{api.WebUTMSource, "x"})
-	cs = cs.Add(Chip{api.WebPages, "/b"}) // replaces /a in place
-	want := Chips{{api.WebPages, "/b"}, {api.WebCountries, "JP"}, {api.WebUTMSource, "x"}}
+	cs = cs.Add(Chip{api.WebPages, "/a", ""})
+	cs = cs.Add(Chip{api.WebCountries, "JP", ""})
+	cs = cs.Add(Chip{api.WebUTMSource, "x", ""})
+	cs = cs.Add(Chip{api.WebPages, "/b", ""}) // replaces /a in place
+	want := Chips{{api.WebPages, "/b", ""}, {api.WebCountries, "JP", ""}, {api.WebUTMSource, "x", ""}}
 	if len(cs) != len(want) {
 		t.Fatalf("chips %v", cs)
 	}
@@ -165,16 +165,16 @@ func TestChips(t *testing.T) {
 			t.Fatalf("chips %v, want %v", cs, want)
 		}
 	}
-	if !cs.Has(Chip{api.WebCountries, "JP"}) || cs.Has(Chip{api.WebPages, "/a"}) {
+	if !cs.Has(Chip{api.WebCountries, "JP", ""}) || cs.Has(Chip{api.WebPages, "/a", ""}) {
 		t.Error("Has")
 	}
-	cs = cs.Add(Chip{api.WebUTMMedium, "email"}) // another property: kept apart
+	cs = cs.Add(Chip{api.WebUTMMedium, "email", ""}) // another property: kept apart
 	if len(cs) != 4 {
 		t.Errorf("utm medium next to utm source: %v", cs)
 	}
 	before := cs.Key()
 	cs2 := cs.Remove(1)
-	if len(cs2) != 3 || cs2.Has(Chip{api.WebCountries, "JP"}) || len(cs) != 4 {
+	if len(cs2) != 3 || cs2.Has(Chip{api.WebCountries, "JP", ""}) || len(cs) != 4 {
 		t.Errorf("remove: %v (from %v)", cs2, cs)
 	}
 	if cs2.Key() == before || cs.Key() != before {
@@ -189,7 +189,7 @@ func TestChips(t *testing.T) {
 }
 
 func TestRequest(t *testing.T) {
-	r := Request("site", 1, 2, "Asia/Tokyo", api.IntervalHour, Chips{{api.WebPages, "/p"}}, 50)
+	r := Request("site", 1, 2, "Asia/Tokyo", api.IntervalHour, Chips{{api.WebPages, "/p", ""}}, 50)
 	if r.Filter.Project != "site" || r.Filter.FromMs != 1 || r.Filter.ToMs != 2 || r.Filter.TZ != "Asia/Tokyo" || r.Interval != api.IntervalHour {
 		t.Errorf("request %+v", r)
 	}
@@ -197,7 +197,11 @@ func TestRequest(t *testing.T) {
 		t.Fatalf("where %v top %v", r.Filter.Where, r.Top)
 	}
 	for _, tp := range r.Top {
-		if tp.Limit != 50 {
+		want := 50
+		if merges(tp.Kind) {
+			want = api.WebMaxLimit
+		}
+		if tp.Limit != want {
 			t.Errorf("%s limit %d", tp.Kind, tp.Limit)
 		}
 	}
@@ -211,10 +215,10 @@ func TestRankingHelpers(t *testing.T) {
 	if len(Ranking(r, api.WebPages)) != 2 || Ranking(r, api.WebOS) != nil || Ranking(nil, api.WebPages) != nil {
 		t.Error("Ranking")
 	}
-	if s := Share(api.WebPages, Ranking(r, api.WebPages)); s[0] != 1 || s[1] != 0.5 {
+	if s := Share(api.WebPages, Grouped(api.WebPages, Ranking(r, api.WebPages))); s[0] != 1 || s[1] != 0.5 {
 		t.Errorf("pages share by pageviews: %v", s)
 	}
-	if s := Share(api.WebReferrers, []api.WebRow{{Visitors: 0}}); s[0] != 0 {
+	if s := Share(api.WebReferrers, Grouped(api.WebReferrers, []api.WebRow{{Visitors: 0}})); s[0] != 0 {
 		t.Errorf("all zero: %v", s)
 	}
 	if NoCountry(nil) || !NoCountry([]api.WebRow{{Value: ""}}) || NoCountry([]api.WebRow{{Value: ""}, {Value: "JP"}}) {
@@ -226,12 +230,12 @@ func TestRankingHelpers(t *testing.T) {
 }
 
 func TestCSV(t *testing.T) {
-	got := CSV(api.WebReferrers, []api.WebRow{{Value: "", Pageviews: 170, Visitors: 96}, {Value: `a,"b"`, Pageviews: 1, Visitors: 1}})
+	got := CSV(api.WebReferrers, Grouped(api.WebReferrers, []api.WebRow{{Value: "", Pageviews: 170, Visitors: 96}, {Value: `a,"b"`, Pageviews: 1, Visitors: 1}}))
 	want := "来源,浏览量,访客\n直接访问,170,96\n\"a,\"\"b\"\"\",1,1\n"
 	if got != want {
 		t.Errorf("CSV\n%s\nwant\n%s", got, want)
 	}
-	got = CSV(api.WebEvents, []api.WebRow{{Value: "store-click", Visitors: 31, Events: 35}})
+	got = CSV(api.WebEvents, Grouped(api.WebEvents, []api.WebRow{{Value: "store-click", Visitors: 31, Events: 35}}))
 	if got != "自定义事件,次数,访客\nstore-click,35,31\n" {
 		t.Errorf("events CSV %q", got)
 	}

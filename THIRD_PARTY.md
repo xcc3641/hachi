@@ -54,6 +54,7 @@ is listed in NOTICE.
 | Asset | Source | License |
 |---|---|---|
 | Console SVG icon set (navigation, toolbar, dashboards, metrics, status) | [Phosphor Icons](https://phosphoricons.com) v2.1.1 (`@phosphor-icons/core`, `phosphor-icons/core`) | MIT |
+| Brand marks of the 网站 rankings (referrers, UTM sources, browsers, systems) | [Simple Icons](https://simpleicons.org) v16.39.0 (`simple-icons`); brand names and logos remain their owners' trademarks | CC0 1.0 |
 
 Regenerate the Go list after changing `go.mod` (license read from each
 module's LICENSE file in the module cache).
