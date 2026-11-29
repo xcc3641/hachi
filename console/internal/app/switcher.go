@@ -58,8 +58,8 @@ func (a *App) serverSwitcher(c *ui.Context) {
 					kit.Dot(c, color)
 					ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
 						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-							ui.Text(c, srv.Name).FontSize(13).Bold().SingleLine()
-							kit.EnvBadge(c, srv.Env)
+							ui.Text(c, srv.Name).FontSize(13).FontWeight(600).SingleLine()
+							kit.EnvBadgeFor(c, srv.Name, srv.Env)
 						})
 						ui.Text(c, srv.Host()+" · "+label).FontSize(11).Font("monospace").TextColor(t.TextMuted).SingleLine()
 					})

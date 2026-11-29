@@ -8,16 +8,16 @@ import (
 )
 
 // Sparkline is a small line of values, w×h DIPs (w <= 0 fills width),
-// with no axes: the trend of a stat card. It spans its lowest to its
-// highest value, so the shape shows (a flat series sits in the middle);
-// NaN breaks it. A zero color is the first series color.
+// with a dashed mean reference line so direction and level above/below
+// average read at a glance; NaN breaks it. A zero color uses the first
+// series color.
 func Sparkline(c *ui.Context, values []float64, color ui.Color, w, h float32) ui.Element {
 	pal := PaletteFor(c.Theme())
 	if color.A == 0 {
 		color = pal.Color(0)
 	}
 	n := len(values)
-	lo, hi := sparkRange(values)
+	lo, hi, mean, count := sparkStats(values)
 	box := ui.Box(c).Height(h)
 	if w > 0 {
 		box.Width(w)
@@ -43,6 +43,11 @@ func Sparkline(c *ui.Context, values []float64, color ui.Color, w, h float32) ui
 			last = i
 		}
 	}
+	hasMean := count >= 2 && hi > lo
+	meanFrac := float32(0.5)
+	if hasMean {
+		meanFrac = float32((mean - lo) / (hi - lo))
+	}
 	return box.Draw(func(p *ui.Painter, r ui.Rect) {
 		r = ui.Rect{X: r.X + 2, Y: r.Y + 3, W: r.W - 5, H: r.H - 6} // room for stroke + end dot
 		if r.W <= 0 || r.H <= 0 {
@@ -50,28 +55,37 @@ func Sparkline(c *ui.Context, values []float64, color ui.Color, w, h float32) ui
 		}
 		if n == 1 {
 			if last == 0 {
-				p.Fill(ui.Rect{X: chart.X(r, 0.5) - 2.5, Y: chart.Y(r, ys[0]) - 2.5, W: 5, H: 5}, color, 2.5)
+				p.Fill(ui.Rect{X: chart.X(r, 0.5) - 2, Y: chart.Y(r, ys[0]) - 2, W: 4, H: 4}, color, 2)
 			}
 			return
 		}
-		p.FillPath(chart.Area(r, xs, nil, ys, chart.CurveLinear), color.Alpha(0.11))
-		p.StrokePath(chart.Line(r, xs, ys, chart.CurveLinear), 1.7, color)
+		if hasMean {
+			my := chart.Y(r, meanFrac)
+			p.StrokePath((&ui.Path{}).MoveTo(r.X, my).LineTo(r.X+r.W, my).Cap(ui.ButtCap).Dash(0, 2.5, 2.5), 1, pal.Muted.Alpha(0.32))
+		}
+		p.StrokePath(chart.Line(r, xs, ys, chart.CurveLinear), 1.6, color)
 		if last >= 0 {
 			px, py := chart.X(r, xs[last]), chart.Y(r, ys[last])
-			p.Fill(ui.Rect{X: px - 2.25, Y: py - 2.25, W: 4.5, H: 4.5}, color, 2.25)
+			p.Fill(ui.Rect{X: px - 2, Y: py - 2, W: 4, H: 4}, color, 2)
 		}
 	})
 }
 
-// sparkRange is the lowest and highest non-NaN value.
-func sparkRange(values []float64) (lo, hi float64) {
+// sparkStats returns the lowest, highest, mean, and count of non-NaN values.
+func sparkStats(values []float64) (lo, hi, mean float64, count int) {
 	lo, hi = math.Inf(1), math.Inf(-1)
+	var sum float64
 	for _, v := range values {
 		if !math.IsNaN(v) {
 			lo, hi = math.Min(lo, v), math.Max(hi, v)
+			sum += v
+			count++
 		}
 	}
-	return lo, hi
+	if count > 0 {
+		mean = sum / float64(count)
+	}
+	return lo, hi, mean, count
 }
 
 // StatValue writes a stat card's number: in full up to 999,999, then
@@ -165,10 +179,10 @@ func sign(v float64) int {
 	return 0
 }
 
-// StatCard draws d in a PostHog-inspired KPI card: header with title
-// and semantic icon badge, big tabular hero figure, optional muted note,
-// and a bottom row pairing the period-over-period pill with the mini
-// trend sparkline (or threshold meter bar).
+// StatCard draws d as a restrained KPI card: metric title paired with
+// inline period delta on the top row, large tabular hero figure (with
+// optional quiet sub-note), and a full-width sparkline with mean line
+// (or thin threshold meter bar).
 func StatCard(c *ui.Context, d StatData) ui.Element {
 	pal := PaletteFor(c.Theme())
 	accent := d.Color
@@ -188,43 +202,11 @@ func StatCard(c *ui.Context, d StatData) ui.Element {
 		deltaTip = "对比上一周期"
 	}
 
-	return ui.Column(c).Gap(8).Padding(14, 16).Radius(12).MinWidth(176).Grow(1).Basis(0).
+	return ui.Column(c).Gap(6).Padding(14, 16).Radius(12).MinWidth(176).Grow(1).Basis(0).
 		Background(pal.Plot).Border(1, pal.Hairline).Label(d.Title + " " + valText).Children(func() {
-		// Header row: metric title + semantic icon badge.
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		// Header row: metric title on the left, clean semantic delta text on the right.
+		ui.Row(c).Gap(8).AlignItems(ui.Baseline).Children(func() {
 			ui.Text(c, d.Title).SingleLine().FontSize(12).FontWeight(500).TextColor(pal.Muted).Grow(1).MinWidth(0)
-			if d.Icon != nil {
-				ui.Box(c).Size(24, 24).Radius(6).Background(accent.Alpha(0.11)).Center().Shrink(0).Children(func() {
-					ui.Icon(c, d.Icon).Size(14, 14).TextColor(accent)
-				})
-			}
-		})
-		// Hero number (never cramped by inline notes).
-		ui.Text(c, valText).NoWrap().FontSize(26).FontWeight(700).LetterSpacing(-0.5).FontFeatures("tnum").TextColor(pal.Text)
-
-		if d.Meter != nil {
-			v := *d.Meter
-			if math.IsNaN(v) {
-				v = 0
-			}
-			v = math.Max(0, math.Min(1, v))
-			mcol := d.MeterColor
-			if mcol.A == 0 {
-				mcol = accent
-			}
-			ui.Column(c).Gap(6).Children(func() {
-				ui.Box(c).FillWidth().Height(5).Radius(2.5).Background(pal.Track).Role(ui.RoleMeter).Label(d.Title).Children(func() {
-					ui.Box(c).WidthPercent(float32(v * 100)).FillHeight().Radius(2.5).Background(mcol)
-				})
-				if d.Note != "" {
-					ui.Text(c, d.Note).SingleLine().FontSize(11).FontFeatures("tnum").TextColor(pal.Muted)
-				}
-			})
-			return
-		}
-
-		// Comparison pill + sparkline row.
-		ui.Row(c).Gap(6).AlignItems(ui.Center).MinHeight(26).Children(func() {
 			if deltaText != "" {
 				col := pal.Muted
 				good := deltaSign > 0
@@ -237,18 +219,34 @@ func StatCard(c *ui.Context, d StatData) ui.Element {
 						col = pal.Up
 					}
 				}
-				ui.Text(c, deltaText).NoWrap().FontSize(11).FontWeight(600).FontFeatures("tnum").
-					Padding(2, 6).Radius(6).TextColor(col).Background(col.Alpha(0.11)).Tooltip(deltaTip)
+				ui.Text(c, deltaText).NoWrap().FontSize(11.5).FontWeight(600).FontFeatures("tnum").
+					TextColor(col).Tooltip(deltaTip).Shrink(0)
 			} else if d.EmptyDelta != "" {
-				ui.Text(c, d.EmptyDelta).SingleLine().FontSize(11).TextColor(pal.Muted)
-			}
-			ui.Spacer(c)
-			if len(d.Spark) > 0 {
-				Sparkline(c, d.Spark, accent, 54, 24).Shrink(0)
+				ui.Text(c, d.EmptyDelta).NoWrap().FontSize(11).FontFeatures("tnum").TextColor(pal.Muted).Shrink(0)
 			}
 		})
+		// Hero number.
+		ui.Text(c, valText).NoWrap().FontSize(28).FontWeight(700).LetterSpacing(-0.6).FontFeatures("tnum").TextColor(pal.Text)
+
+		if d.Meter != nil {
+			v := *d.Meter
+			if math.IsNaN(v) {
+				v = 0
+			}
+			v = math.Max(0, math.Min(1, v))
+			mcol := d.MeterColor
+			if mcol.A == 0 {
+				mcol = accent
+			}
+			ui.Box(c).FillWidth().Height(4).Radius(2).Margin(4, 0, 0, 0).Background(pal.Track).Role(ui.RoleMeter).Label(d.Title).Children(func() {
+				ui.Box(c).WidthPercent(float32(v * 100)).FillHeight().Radius(2).Background(mcol)
+			})
+		} else if len(d.Spark) > 0 {
+			Sparkline(c, d.Spark, accent, 0, 28)
+		}
+
 		if d.Note != "" {
-			ui.Text(c, d.Note).SingleLine().FontSize(11).FontFeatures("tnum").TextColor(pal.Muted)
+			ui.Text(c, d.Note).SingleLine().FontSize(11.5).FontFeatures("tnum").TextColor(pal.Muted)
 		}
 	})
 }

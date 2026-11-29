@@ -593,30 +593,37 @@ func (s *session) sidebar(c *ui.Context, st conn.Status) {
 
 func (s *session) statusFooter(c *ui.Context, st conn.Status) {
 	t := c.Theme()
-	label, color := "已连接", t.Success
+	label, color, textColor := "已连接", t.Success, t.TextMuted
 	switch st.State {
 	case conn.Offline:
-		label, color = "离线", t.Danger
+		label, color, textColor = "离线", t.Danger, t.Danger
 	case conn.Checking:
-		label, color = "正在连接", t.Warning
+		label, color, textColor = "正在连接", t.Warning, t.Warning
 	}
 	host := conn.HostOf(st.Server)
-	ui.Column(c).Gap(4).Padding(12, 18, 16, 18).BorderWidth(1, 0, 0, 0).BorderColor(style.Hairline(t)).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+	tip := host
+	if name := s.name(); name != host {
+		tip = name + " · " + host
+	}
+	ui.Column(c).Gap(3).Padding(12, 18, 14, 18).BorderWidth(1, 0, 0, 0).BorderColor(style.Hairline(t)).Tooltip(tip).Children(func() {
+		ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
 			kit.Dot(c, color)
-			ui.Text(c, label).FontSize(style.SizeSmall).FontWeight(600)
+			ui.Text(c, label).FontSize(style.SizeSmall).FontWeight(500).TextColor(textColor)
 			ui.Spacer(c)
 			if me := st.Me; me != nil {
-				kit.Chip(c, string(me.Role), t.TextMuted)
+				ui.Text(c, string(me.Role)).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine()
 			}
 		})
-		sub := host
-		if name := s.name(); name != host {
-			sub = name + " · " + host
+		sub := ""
+		if st.State == conn.Online {
+			if me := st.Me; me != nil && me.Name != "" {
+				sub = me.Name
+			}
+		} else {
+			sub = host
 		}
-		ui.Text(c, sub).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine()
-		if me := st.Me; me != nil && me.Name != "" {
-			ui.Text(c, me.Name).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine()
+		if sub != "" {
+			ui.Text(c, sub).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine()
 		}
 	}).Label("连接状态")
 }
@@ -636,7 +643,7 @@ func (s *session) topBar(c *ui.Context) {
 			}
 		}
 	}
-	ui.Row(c).Padding(12, style.S6).Gap(style.S2).AlignItems(ui.Center).Wrap().MinHeight(60).BorderWidth(0, 0, 1, 0).BorderColor(style.Hairline(t)).Children(func() {
+	ui.Row(c).Padding(10, style.S6).Gap(style.S2).AlignItems(ui.Center).Wrap().MinHeight(56).BorderWidth(0, 0, 1, 0).BorderColor(style.Hairline(t)).Children(func() {
 		global := cur != nil && cur.Global
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).MinWidth(72).Children(func() {
 			ui.Text(c, title).FontSize(style.SizeTitle).FontWeight(650).LetterSpacing(-0.2).SingleLine().MinWidth(0)

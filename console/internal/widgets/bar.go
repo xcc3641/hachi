@@ -145,7 +145,11 @@ func barBody(c *ui.Context, s *BarState, d BarData, pal Palette, height float32,
 			}
 			for _, t := range axes.Left {
 				yy := chart.Y(r, t.At)
-				p.Line(r.X, yy, r.X+r.W, yy, 1, pal.Grid)
+				col := pal.Grid
+				if t.Value == 0 {
+					col = pal.Border
+				}
+				p.Line(r.X, yy, r.X+r.W, yy, 1, col)
 			}
 		})
 		lb := area.LayoutBounds()
@@ -262,8 +266,12 @@ func RankBars(c *ui.Context, d RankData) ui.Element {
 					}
 					ui.Text(c, d.Kind.Full(it.Value)).NoWrap().MinWidth(56).Shrink(0).TextAlign(ui.End).FontSize(12.5).FontWeight(550).FontFeatures("tnum").TextColor(pal.Text)
 				})
-				ui.Box(c).FillWidth().Height(3).Radius(1.5).Background(pal.Track).Children(func() {
-					ui.Box(c).WidthPercent(float32(share * 100)).FillHeight().Radius(1.5).Background(pal.Color(0).Alpha(0.85))
+				barAlpha := float32(0.55)
+				if pal.Dark {
+					barAlpha = 0.68
+				}
+				ui.Box(c).FillWidth().Height(2).Radius(1).Background(pal.Track).Children(func() {
+					ui.Box(c).WidthPercent(float32(share * 100)).FillHeight().Radius(1).Background(pal.Color(0).Alpha(barAlpha))
 				})
 			})
 		}

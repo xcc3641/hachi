@@ -1,6 +1,8 @@
 package kit
 
 import (
+	"strings"
+
 	"github.com/egoist/mygo/ui"
 
 	"github.com/xcc3641/hachi/console/internal/conn"
@@ -10,26 +12,27 @@ import (
 // Brand is hachi's orange; 线上 is marked in it.
 var Brand = ui.Hex("#E8692E")
 
-// EnvBadge marks a server's environment: 线上 as orange text (no band, no
-// pill, D33), 本地 neutral.
+// EnvBadge marks a server's environment: 线上 as brand text, 本地 muted
+// text (no pill, no band).
 func EnvBadge(c *ui.Context, e servers.Env) ui.Element {
 	t := c.Theme()
 	return envBadge(c, t, e)
 }
 
-// EnvBadgeFor is EnvBadge after a server's name, left out where a local
-// server's name already says it (本地 本地); 线上 always shows (D33).
+// EnvBadgeFor is EnvBadge after a server's name, omitted whenever the
+// name already includes the environment word (e.g. 线上, 线上主站, 本地开发).
 func EnvBadgeFor(c *ui.Context, name string, e servers.Env) {
-	if e == servers.Production || name != e.Label() {
-		EnvBadge(c, e)
+	if strings.Contains(name, e.Label()) {
+		return
 	}
+	EnvBadge(c, e)
 }
 
 func envBadge(c *ui.Context, t *ui.Theme, e servers.Env) ui.Element {
 	if e == servers.Production {
-		return ui.Text(c, e.Label()).FontSize(11).Bold().TextColor(Brand).SingleLine()
+		return ui.Text(c, e.Label()).FontSize(11).FontWeight(600).TextColor(Brand).SingleLine()
 	}
-	return ui.Text(c, e.Label()).FontSize(11).Padding(1, 6).Radius(4).TextColor(t.TextMuted).Background(t.Text.Alpha(0.08)).SingleLine()
+	return ui.Text(c, e.Label()).FontSize(11).TextColor(t.TextMuted).SingleLine()
 }
 
 // StateLabel is a connection state in words and its dot's color.

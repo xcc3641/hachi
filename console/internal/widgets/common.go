@@ -48,7 +48,7 @@ func Legend(c *ui.Context, items []LegendItem, clickable bool) int {
 				} else {
 					sw.Size(8, 8).Radius(4).Background(it.Color)
 				}
-				ui.Text(c, it.Name).SingleLine().MaxWidth(180).FontSize(12).TextColor(pal.Muted)
+				ui.Text(c, it.Name).SingleLine().MaxWidth(180).FontSize(11.5).TextColor(pal.Muted)
 			})
 		}
 	})
@@ -146,16 +146,12 @@ func noData(c *ui.Context, pal Palette, h float32) {
 	})
 }
 
-// header is a chart's title row with an optional leading icon and a
-// legend on the right.
-func header(c *ui.Context, pal Palette, ic *ui.SVG, title string, legend func()) {
-	if title == "" && legend == nil && ic == nil {
+// header is a chart's title row with an optional legend on the right.
+func header(c *ui.Context, pal Palette, _ *ui.SVG, title string, legend func()) {
+	if title == "" && legend == nil {
 		return
 	}
 	ui.Row(c).Gap(8).AlignItems(ui.Center).MinHeight(22).Children(func() {
-		if ic != nil {
-			ui.Icon(c, ic).Size(15, 15).TextColor(pal.Muted)
-		}
 		if title != "" {
 			ui.Text(c, title).FontWeight(600).FontSize(13).TextColor(pal.Text).NoWrap()
 		}

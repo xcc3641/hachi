@@ -136,7 +136,11 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 		area.Draw(func(p *ui.Painter, r ui.Rect) {
 			for _, t := range axes.Left {
 				yy := chart.Y(r, t.At)
-				p.Line(r.X, yy, r.X+r.W, yy, 1, pal.Grid)
+				col := pal.Grid
+				if t.Value == 0 {
+					col = pal.Border
+				}
+				p.Line(r.X, yy, r.X+r.W, yy, 1, col)
 			}
 			if showCmp {
 				for k, se := range d.Compare {
@@ -147,7 +151,11 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 					for i := range n {
 						cy[i] = y.At(se.at(i))
 					}
-					p.StrokePath(chart.Line(r, xs, cy, chart.CurveLinear).Cap(ui.ButtCap).Dash(0, 5, 4), 1.5, pal.ColorFor(k, d.Series[k].Name).Alpha(0.6))
+					cmpCol := pal.Muted.Alpha(0.75)
+					if len(d.Series) > 1 {
+						cmpCol = pal.ColorFor(k, d.Series[k].Name).Alpha(0.55)
+					}
+					p.StrokePath(chart.Line(r, xs, cy, chart.CurveLinear).Cap(ui.ButtCap).Dash(0, 4, 3), 1.5, cmpCol)
 				}
 			}
 			for k := range d.Series {
@@ -156,9 +164,9 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 				}
 				col := pal.ColorFor(k, d.Series[k].Name)
 				if d.Area {
-					a := float32(0.09)
+					a := float32(0.05)
 					if len(d.Series) > 1 {
-						a = 0.05
+						a = 0.03
 					}
 					p.FillPath(chart.Area(r, xs, nil, s.ys[k], chart.CurveLinear), col.Alpha(a))
 				}
@@ -237,14 +245,21 @@ func (s *LineState) strokeSeries(p *ui.Painter, r ui.Rect, xs, ys []float32, col
 		s.pts = s.pts[:0]
 	}
 	s.pts = s.pts[:0]
+	var lastPt [2]float32
+	hasLast := false
 	for i, x := range s.bx {
 		if math.IsNaN(float64(s.by[i])) {
 			flush()
 			continue
 		}
-		s.pts = append(s.pts, [2]float32{chart.X(r, x), chart.Y(r, s.by[i])})
+		pt := [2]float32{chart.X(r, x), chart.Y(r, s.by[i])}
+		s.pts = append(s.pts, pt)
+		lastPt, hasLast = pt, true
 	}
 	flush()
+	if hasLast {
+		p.Fill(ui.Rect{X: lastPt[0] - 2.5, Y: lastPt[1] - 2.5, W: 5, H: 5}, col, 2.5)
+	}
 }
 
 // lineSummary is what screen readers hear of the chart as a whole.

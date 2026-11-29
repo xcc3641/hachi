@@ -153,25 +153,18 @@ func (s *state) view(c *ui.Context) {
 	s.server.Use(c, pc)
 	s.me.Use(c, pc)
 	p := pc.Project()
-	t := c.Theme()
 	kit.ScrollPage(c, func() {
 		if p == nil {
 			kit.EmptyState(c, "没有项目：在「设置 → 项目」里建一个")
 		} else {
 			s.use(c, p)
-			rangeLabel := pc.Range().Label(time.Now(), pc.TZ())
-			kit.SectionHeader(c, kit.IconActivity, "核心指标", func() {
-				ui.Text(c, rangeLabel+" · 对比上一周期").FontSize(style.SizeTiny).TextColor(t.TextMuted)
-			})
 			s.stats(c)
 
-			kit.SectionHeader(c, kit.IconTrendingUp, "趋势分析", nil)
 			ui.Row(c).Gap(16).AlignItems(ui.Stretch).Children(func() {
 				s.usersChart(c)
 				s.eventsChart(c)
 			})
 
-			kit.SectionHeader(c, kit.IconLayers, "分布与异常", nil)
 			if pc.Source() == api.SourceWeb && p.Settings.GeoEnabled {
 				ui.Row(c).Gap(16).AlignItems(ui.Stretch).Children(func() {
 					s.topEvents(c)
@@ -186,11 +179,8 @@ func (s *state) view(c *ui.Context) {
 					s.countryDistribution(c)
 				}
 			}
-
-			kit.SectionHeader(c, kit.IconServer, "运行状态", nil)
-			s.ingestLine(c)
 		}
-		s.connection(c)
+		s.systemFooter(c)
 	})
 }
 
@@ -201,30 +191,31 @@ func (s *state) stats(c *ui.Context) {
 	pal := widgets.PaletteFor(t)
 	tz := s.pc.TZ()
 	from, to := s.pc.Range().Bounds(time.Now(), tz)
-	label := s.pc.Range().Label(time.Now(), tz)
 	ui.Row(c).Gap(12).AlignItems(ui.Stretch).Wrap().Children(func() {
-		s.usersStats(c, label)
-		statBlock(c.Key("events"), "事件量", kit.IconZap, pal.Color(2), &s.events, func(v trend) widgets.StatData {
+		s.usersStats(c)
+		statBlock(c.Key("events"), "事件量", &s.events, func(v trend) widgets.StatData {
 			return widgets.StatData{
 				Title:      "事件量",
-				Icon:       kit.IconZap,
-				Color:      pal.Color(2),
+				Color:      pal.Muted,
 				Value:      sumAll(sum(v.V)),
 				Prev:       prevTotal(&s.eventsPrev),
 				EmptyDelta: "上期无数据",
 				Spark:      sum(v.V),
 			}
 		})
-		issueBlock := func(key, title string, ic *ui.SVG, col ui.Color, at func(api.Issue) int64) {
-			statBlock(c.Key(key), title, ic, col, &s.issues, func(v *api.IssueListResponse) widgets.StatData {
+		issueBlock := func(key, title string, alertCol ui.Color, at func(api.Issue) int64) {
+			statBlock(c.Key(key), title, &s.issues, func(v *api.IssueListResponse) widgets.StatData {
 				cur, prev, times := countIssues(v.Issues, at, from.UnixMilli(), to.UnixMilli())
 				var buckets []int64
 				if u, ok := s.users.Value(); ok && u.V != nil {
 					buckets = u.V.BucketsMs
 				}
+				col := pal.Muted
+				if cur > 0 {
+					col = alertCol
+				}
 				return widgets.StatData{
 					Title:         title,
-					Icon:          ic,
 					Color:         col,
 					Value:         float64(cur),
 					Prev:          float64(prev),
@@ -235,25 +226,24 @@ func (s *state) stats(c *ui.Context) {
 			})
 		}
 		if s.pc.Source() != api.SourceWeb {
-			issueBlock("new", "新 issue", kit.IconBug, t.Warning, func(i api.Issue) int64 { return i.FirstSeenMs })
-			issueBlock("regressed", "回归", kit.IconRotateCcw, t.Danger, func(i api.Issue) int64 { return i.RegressedAtMs })
+			issueBlock("new", "新 issue", t.Warning, func(i api.Issue) int64 { return i.FirstSeenMs })
+			issueBlock("regressed", "回归", t.Danger, func(i api.Issue) int64 { return i.RegressedAtMs })
 			s.crashFree(c.Key("crash"))
 		}
 	})
 }
 
 // usersStats is the 活跃用户 card; under 全部 one card per source (D33).
-func (s *state) usersStats(c *ui.Context, label string) {
+func (s *state) usersStats(c *ui.Context) {
 	pal := widgets.PaletteFor(c.Theme())
 	if s.pc.Source() != nav.SourceAll {
-		ic, col := kit.IconMetricUsers, pal.Color(0)
+		col := pal.Color(0)
 		if s.pc.Source() == api.SourceWeb {
-			ic, col = kit.IconGlobe, pal.Color(1)
+			col = pal.Color(1)
 		}
-		statBlock(c.Key("users"), "活跃用户 · "+label, ic, col, &s.users, func(v trend) widgets.StatData {
+		statBlock(c.Key("users"), "活跃用户", &s.users, func(v trend) widgets.StatData {
 			d := widgets.StatData{
-				Title:      "活跃用户 · " + label,
-				Icon:       ic,
+				Title:      "活跃用户",
 				Color:      col,
 				Value:      total(v.V),
 				Prev:       prevTotal(&s.usersPrev),
@@ -269,17 +259,17 @@ func (s *state) usersStats(c *ui.Context, label string) {
 	}
 	v, ok := s.users.Value()
 	if !ok || v.V == nil {
-		statBlock(c.Key("users"), "活跃用户 · "+label, kit.IconMetricUsers, pal.Color(0), &s.users, func(trend) widgets.StatData { return widgets.StatData{} })
+		statBlock(c.Key("users"), "活跃用户", &s.users, func(trend) widgets.StatData { return widgets.StatData{} })
 		return
 	}
 	prev, _ := s.usersPrev.Value()
 	for _, src := range api.Sources {
-		ic, col := kit.IconSmartphone, pal.Color(0)
+		col := pal.Color(0)
 		if src == api.SourceWeb {
-			ic, col = kit.IconGlobe, pal.Color(1)
+			col = pal.Color(1)
 		}
-		title := nav.SourceLabel(src) + " 活跃 · " + label
-		d := widgets.StatData{Title: title, Icon: ic, Color: col, Prev: math.NaN(), EmptyDelta: "上期无数据"}
+		title := nav.SourceLabel(src) + " 活跃"
+		d := widgets.StatData{Title: title, Color: col, Prev: math.NaN(), EmptyDelta: "上期无数据"}
 		if ser := bySource(v.V, src); ser != nil {
 			d.Value, d.Spark = ser.Total, ser.Values
 			if v.V.Interval == api.IntervalDay && len(d.Spark) > 0 {
@@ -308,12 +298,12 @@ func bySource(r *api.TrendsResponse, src api.Source) *api.TrendSeries {
 
 // statBlock is a stat card once its request answered; until then, or
 // when it failed, a card of the same size saying so.
-func statBlock[T any](c *ui.Context, title string, ic *ui.SVG, col ui.Color, r *kit.Resource[T], data func(T) widgets.StatData) {
+func statBlock[T any](c *ui.Context, title string, r *kit.Resource[T], data func(T) widgets.StatData) {
 	if v, ok := r.Value(); ok {
 		widgets.StatCard(c, data(v))
 		return
 	}
-	statShell(c, title, ic, col, func() {
+	statShell(c, title, func() {
 		if r.Err() != nil && !r.Loading() {
 			ui.Text(c, "没查到").FontSize(13).TextColor(c.Theme().Danger).Tooltip(r.Err().Error())
 			return
@@ -322,22 +312,11 @@ func statBlock[T any](c *ui.Context, title string, ic *ui.SVG, col ui.Color, r *
 	})
 }
 
-func statShell(c *ui.Context, title string, ic *ui.SVG, col ui.Color, fn func()) ui.Element {
-	t := c.Theme()
-	pal := widgets.PaletteFor(t)
-	if col.A == 0 {
-		col = pal.Color(0)
-	}
-	return ui.Column(c).Gap(8).Padding(14, 16).Radius(style.RadiusCard).MinWidth(176).Grow(1).Basis(0).
+func statShell(c *ui.Context, title string, fn func()) ui.Element {
+	pal := widgets.PaletteFor(c.Theme())
+	return ui.Column(c).Gap(6).Padding(14, 16).Radius(style.RadiusCard).MinWidth(176).Grow(1).Basis(0).
 		Background(pal.Plot).Border(1, pal.Hairline).Children(func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Text(c, title).SingleLine().FontSize(12).FontWeight(500).TextColor(pal.Muted).Grow(1).MinWidth(0)
-			if ic != nil {
-				ui.Box(c).Size(24, 24).Radius(6).Background(col.Alpha(0.11)).Center().Shrink(0).Children(func() {
-					ui.Icon(c, ic).Size(14, 14).TextColor(col)
-				})
-			}
-		})
+		ui.Text(c, title).SingleLine().FontSize(12).FontWeight(500).TextColor(pal.Muted)
 		fn()
 	})
 }
@@ -346,12 +325,8 @@ func statShell(c *ui.Context, title string, ic *ui.SVG, col ui.Color, fn func())
 func skeleton(c *ui.Context) {
 	fill := style.Skeleton(c.Theme())
 	ui.Column(c).Gap(8).Label("正在加载").Children(func() {
-		ui.Box(c).Width(96).Height(26).Radius(6).Background(fill)
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
-			ui.Box(c).Width(56).Height(18).Radius(6).Background(fill)
-			ui.Spacer(c)
-			ui.Box(c).Width(60).Height(22).Radius(5).Background(fill)
-		})
+		ui.Box(c).Width(96).Height(28).Radius(6).Background(fill)
+		ui.Box(c).FillWidth().Height(24).Radius(5).Background(fill)
 	})
 }
 
@@ -359,14 +334,14 @@ func (s *state) crashFree(c *ui.Context) {
 	t := c.Theme()
 	v, ok := s.crash.Value()
 	if !ok || (v.Current == nil && len(v.Rows) == 0) || (v.Current != nil && v.Current.Users == 0 && len(v.Rows) == 0) {
-		statShell(c, "无崩溃用户率", kit.IconShieldCheck, t.Success, func() {
+		statShell(c, "无崩溃率", func() {
 			switch {
 			case !ok && s.crash.Err() != nil && !s.crash.Loading():
 				ui.Text(c, "没查到").FontSize(13).TextColor(t.Danger).Tooltip(s.crash.Err().Error())
 			case !ok:
 				skeleton(c)
 			default:
-				ui.Text(c, "—").FontSize(26).FontWeight(700).TextColor(t.TextMuted)
+				ui.Text(c, "—").FontSize(style.SizeNumber).FontWeight(700).TextColor(t.TextMuted)
 				ui.Text(c, "没有版本数据").FontSize(11).TextColor(t.TextMuted)
 			}
 		})
@@ -384,8 +359,7 @@ func (s *state) crashFree(c *ui.Context) {
 		col := crashFreeColor(t, rate)
 		spark := crashFreeSpark(v.Rates)
 		d := widgets.StatData{
-			Title:      "无崩溃用户率",
-			Icon:       kit.IconShieldCheck,
+			Title:      "无崩溃率",
 			Color:      col,
 			Value:      rate,
 			Kind:       widgets.Percent,
@@ -408,7 +382,6 @@ func (s *state) crashFree(c *ui.Context) {
 	rate := r.Rate
 	widgets.StatCard(c, widgets.StatData{
 		Title:      "无崩溃率 · " + r.Version,
-		Icon:       kit.IconShieldCheck,
 		Color:      col,
 		ValueText:  widgets.Percent.Full(r.Rate),
 		Prev:       math.NaN(),
@@ -547,7 +520,6 @@ func (s *state) usersChart(c *ui.Context) {
 				return
 			}
 			d.Series[0].Name = "活跃用户"
-			d.Area = true
 			if pv, ok := s.usersPrev.Value(); ok && pv.V != nil && s.usersPrev.Phase() != kit.Failed {
 				p := widgets.FromTrends(*pv.V, s.pc.TZ())
 				if len(p.Series) > 0 {
@@ -647,11 +619,14 @@ func (s *state) recentIssues(c *ui.Context) {
 func (s *state) issueRow(c *ui.Context, r recent) {
 	t := c.Theme()
 	row := ui.Row(c).Gap(10).Padding(6, 6).Radius(8).AlignItems(ui.Center).Cursor(ui.CursorPointer).Children(func() {
-		tag, col := "新", t.Accent
+		tag, col := "新", t.Warning
 		if r.regressed {
 			tag, col = "回归", t.Danger
 		}
-		ui.Row(c).Width(44).Shrink(0).Children(func() { kit.Chip(c, tag, col) })
+		ui.Row(c).Width(46).Gap(6).AlignItems(ui.Center).Shrink(0).Children(func() {
+			kit.Dot(c, col)
+			ui.Text(c, tag).FontSize(11.5).FontWeight(600).TextColor(col).NoWrap()
+		})
 		ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
 			ui.Text(c, r.Title).SingleLine().FontSize(13)
 			ui.Text(c, r.ShortID).FontSize(11).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap()
@@ -667,42 +642,81 @@ func (s *state) issueRow(c *ui.Context, r recent) {
 	}
 }
 
-// ingestLine is the queue backlog; hidden when the device may not read
-// it or the request failed.
-func (s *state) ingestLine(c *ui.Context) {
-	v, ok := s.ingest.Value()
-	if !ok || s.ingest.Phase() == kit.Failed {
-		return
-	}
+// systemFooter combines ingest health with quiet server and device
+// metadata in one compact strip at the bottom of the page.
+func (s *state) systemFooter(c *ui.Context) {
 	t := c.Theme()
-	var parts []string
+	ing, hasIng := s.ingest.Value()
+	if s.ingest.Phase() == kit.Failed {
+		hasIng = false
+	}
+	var ingParts []string
 	worst := t.Success
-	for _, sp := range v.Spool {
-		var n int64
-		for _, cs := range sp.Consumers {
-			n = max(n, cs.Backlog)
+	if hasIng && ing != nil {
+		for _, sp := range ing.Spool {
+			var n int64
+			for _, cs := range sp.Consumers {
+				n = max(n, cs.Backlog)
+			}
+			ingParts = append(ingParts, fmt.Sprintf("%s 积压 %s 条", topicLabel(sp.Topic), widgets.FormatInt(float64(n))))
+			if sp.Full {
+				worst = t.Danger
+			} else if n > 1000 && worst != t.Danger {
+				worst = t.Warning
+			}
 		}
-		parts = append(parts, fmt.Sprintf("%s 积压 %s 条", topicLabel(sp.Topic), widgets.FormatInt(float64(n))))
-		if sp.Full {
-			worst = t.Danger
-		} else if n > 1000 && worst != t.Danger {
+		if ec := ing.EventsConsumer; ec != nil && ec.Retrying {
+			ingParts = append(ingParts, "写入 ClickHouse 正在重试")
 			worst = t.Warning
 		}
 	}
-	if ec := v.EventsConsumer; ec != nil && ec.Retrying {
-		parts = append(parts, "写入 ClickHouse 正在重试")
-		worst = t.Warning
+	showIngest := len(ingParts) > 0
+
+	srv, hasSrv := s.server.Value()
+	me, hasMe := s.me.Value()
+	var meta []string
+	if hasSrv && srv.ServerInfo != nil {
+		ver := srv.Version
+		if srv.Commit != "" && srv.Commit != srv.Version {
+			ver += " (" + srv.Commit + ")"
+		}
+		meta = append(meta, "服务器 "+ver)
+		if srv.TZ != "" {
+			meta = append(meta, srv.TZ)
+		}
+		if sk := skewText(time.Duration(srv.TimeMs-srv.local.UnixMilli()) * time.Millisecond); sk != "无" {
+			meta = append(meta, sk)
+		}
 	}
-	if len(parts) == 0 {
+	if hasMe && me != nil {
+		if me.Name != "" {
+			meta = append(meta, me.Name)
+		}
+		meta = append(meta, RoleLabel(me.Role))
+		if len(me.Projects) > 0 {
+			meta = append(meta, strings.Join(me.Projects, ", "))
+		}
+	}
+	if !showIngest && len(meta) == 0 {
 		return
 	}
-	style.Card(t, ui.Row(c).Gap(10).AlignItems(ui.Center).Padding(12, style.S5)).Children(func() {
-		ui.Icon(c, kit.IconHeartPulse).Size(15, 15).TextColor(worst)
-		kit.Dot(c, worst)
-		ui.Text(c, "摄入健康").FontSize(12).FontWeight(600)
-		ui.Text(c, strings.Join(parts, " · ")).FontSize(12).FontFeatures(style.Tnum).TextColor(t.TextMuted).Grow(1).MinWidth(0)
-		ui.Text(c, fmt.Sprintf("近 24 小时接收 %s 条", widgets.FormatInt(float64(v.BatchAccepted)))).FontSize(12).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap()
-	}).Label("摄入健康")
+
+	style.Card(t, ui.Column(c).Gap(8).Padding(12, style.S5)).Label("运行状态").Children(func() {
+		if showIngest {
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+				kit.Dot(c, worst)
+				ui.Text(c, "摄入健康").FontSize(12).FontWeight(600).NoWrap()
+				ui.Text(c, strings.Join(ingParts, " · ")).FontSize(12).FontFeatures(style.Tnum).TextColor(t.TextMuted).Grow(1).MinWidth(0)
+				ui.Text(c, fmt.Sprintf("近 24 小时接收 %s 条", widgets.FormatInt(float64(ing.BatchAccepted)))).FontSize(12).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap()
+			}).Label("摄入健康")
+		}
+		if showIngest && len(meta) > 0 {
+			ui.Box(c).Height(1).Background(style.Hairline(t))
+		}
+		if len(meta) > 0 {
+			ui.Text(c, strings.Join(meta, " · ")).FontSize(11.5).FontFeatures(style.Tnum).TextColor(t.TextMuted).Selectable()
+		}
+	})
 }
 
 func topicLabel(topic string) string {
@@ -713,37 +727,6 @@ func topicLabel(topic string) string {
 		return "崩溃队列"
 	}
 	return topic
-}
-
-// --- the server and the device ---
-
-func (s *state) connection(c *ui.Context) {
-	ui.Row(c).Gap(16).AlignItems(ui.Stretch).Children(func() {
-		kit.Card(c, func() {
-			kit.CardHeader(c, kit.IconServer, "服务器", nil)
-			s.server.View(c, func(v serverAt) {
-				kit.KeyValue(c, "版本", v.Version)
-				if v.Commit != "" {
-					kit.KeyValue(c, "提交", v.Commit)
-				}
-				kit.KeyValue(c, "默认时区", v.TZ)
-				skew := time.Duration(v.TimeMs-v.local.UnixMilli()) * time.Millisecond
-				kit.KeyValue(c, "时钟偏差", skewText(skew))
-			})
-		}).Grow(1).Basis(0).Label("服务器")
-		kit.Card(c, func() {
-			kit.CardHeader(c, kit.IconLaptop, "这台设备", nil)
-			s.me.View(c, func(m *api.Me) {
-				kit.KeyValue(c, "名字", m.Name)
-				kit.KeyValue(c, "角色", RoleLabel(m.Role))
-				scope := "全部项目"
-				if len(m.Projects) > 0 {
-					scope = strings.Join(m.Projects, ", ")
-				}
-				kit.KeyValue(c, "项目范围", scope)
-			})
-		}).Grow(1).Basis(0).Label("这台设备")
-	})
 }
 
 func skewText(d time.Duration) string {

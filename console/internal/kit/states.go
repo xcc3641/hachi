@@ -43,14 +43,12 @@ func Splash(c *ui.Context, text string) ui.Element {
 	})
 }
 
-// EmptyState is a request that came back empty: an inbox in a soft
-// circle over the sentence, centered where the content would be.
+// EmptyState is a request that came back empty: a quiet icon over the
+// sentence, centered where the content would be.
 func EmptyState(c *ui.Context, text string) ui.Element {
 	t := c.Theme()
-	return ui.Column(c).Grow(1).Center().Gap(style.S3).Padding(style.S8, style.S4).Children(func() {
-		ui.Box(c).Size(40, 40).Radius(20).Background(t.Surface).Center().Children(func() {
-			ui.Icon(c, IconInbox).Size(20, 20).TextColor(t.TextMuted)
-		})
+	return ui.Column(c).Grow(1).Center().Gap(style.S2).Padding(style.S8, style.S4).Children(func() {
+		ui.Icon(c, IconInbox).Size(20, 20).TextColor(t.TextMuted.Alpha(0.7))
 		ui.Text(c, text).FontSize(style.SizeBody).TextColor(t.TextMuted).TextAlign(ui.Center)
 	})
 }
@@ -60,9 +58,7 @@ func EmptyState(c *ui.Context, text string) ui.Element {
 func ErrorState(c *ui.Context, err error, retry func()) ui.Element {
 	t := c.Theme()
 	return ui.Column(c).Grow(1).Center().Gap(style.S2).Padding(style.S8, style.S4).Children(func() {
-		ui.Box(c).Size(40, 40).Radius(20).Background(t.Danger.Alpha(0.1)).Center().Children(func() {
-			ui.Icon(c, IconAlert).Size(20, 20).TextColor(t.Danger)
-		})
+		ui.Icon(c, IconAlert).Size(20, 20).TextColor(t.Danger)
 		ui.Text(c, conn.Message(err)).TextColor(t.Text).FontWeight(600).Role(ui.RoleAlert)
 		if d := conn.Detail(err); d != "" {
 			ui.Text(c, d).FontSize(11).TextColor(t.TextMuted).Font("monospace").Selectable()
@@ -108,14 +104,11 @@ func IconBadge(c *ui.Context, ic *ui.SVG, color ui.Color, size float32) ui.Eleme
 	})
 }
 
-// SectionHeader is a dashboard group heading: a subtle icon, a compact
-// title, and an optional right-side slot (range hint, alert count, etc.).
-func SectionHeader(c *ui.Context, ic *ui.SVG, title string, right func()) ui.Element {
+// SectionHeader is a dashboard group heading: a compact muted title and
+// an optional right-side slot (range hint, alert count, etc.).
+func SectionHeader(c *ui.Context, _ *ui.SVG, title string, right func()) ui.Element {
 	t := c.Theme()
 	return ui.Row(c).Gap(style.S2).AlignItems(ui.Center).Padding(2, 0, 0, 0).Children(func() {
-		if ic != nil {
-			ui.Icon(c, ic).Size(14, 14).TextColor(t.TextMuted)
-		}
 		ui.Text(c, title).FontSize(style.SizeSmall).FontWeight(600).TextColor(t.TextMuted).SingleLine()
 		ui.Spacer(c)
 		if right != nil {
@@ -124,14 +117,10 @@ func SectionHeader(c *ui.Context, ic *ui.SVG, title string, right func()) ui.Ele
 	})
 }
 
-// CardHeader is a card's title row with a leading semantic icon and an
-// optional right-side slot (actions, tabs, query time).
-func CardHeader(c *ui.Context, ic *ui.SVG, title string, right func()) ui.Element {
-	t := c.Theme()
+// CardHeader is a card's title row with an optional right-side slot
+// (actions, tabs, query time).
+func CardHeader(c *ui.Context, _ *ui.SVG, title string, right func()) ui.Element {
 	return ui.Row(c).Gap(style.S2).AlignItems(ui.Center).Children(func() {
-		if ic != nil {
-			ui.Icon(c, ic).Size(15, 15).TextColor(t.TextMuted)
-		}
 		ui.Text(c, title).FontSize(style.SizeCard).FontWeight(600).SingleLine().Grow(1).MinWidth(0)
 		if right != nil {
 			right()
@@ -140,16 +129,14 @@ func CardHeader(c *ui.Context, ic *ui.SVG, title string, right func()) ui.Elemen
 }
 
 // CompactEmptyState is an empty state inside a card (rankings, lists):
-// a quiet icon circle above one centered line.
+// a quiet icon above one centered line.
 func CompactEmptyState(c *ui.Context, ic *ui.SVG, text string) ui.Element {
 	t := c.Theme()
 	if ic == nil {
 		ic = IconInbox
 	}
 	return ui.Column(c).Grow(1).Center().Gap(style.S2).Padding(style.S6, style.S4).Children(func() {
-		ui.Box(c).Size(32, 32).Radius(16).Background(t.Surface).Center().Children(func() {
-			ui.Icon(c, ic).Size(16, 16).TextColor(t.TextMuted)
-		})
+		ui.Icon(c, ic).Size(16, 16).TextColor(t.TextMuted.Alpha(0.7))
 		ui.Text(c, text).FontSize(style.SizeSmall).TextColor(t.TextMuted).TextAlign(ui.Center)
 	})
 }
@@ -213,13 +200,13 @@ func Pager(c *ui.Context, label string, hasPrev, hasNext bool) (prev, next bool)
 	return prev, next
 }
 
-// Dot is a small round status light, with a soft halo.
+// Dot is a clean 6px status indicator with no glow.
 func Dot(c *ui.Context, color ui.Color) ui.Element {
-	return ui.Box(c).Size(8, 8).Radius(4).Background(color).Shadow(0, 0, 0, 3, color.Alpha(0.16))
+	return ui.Box(c).Size(6, 6).Radius(3).Background(color).Shrink(0)
 }
 
-// Chip is a small label on a soft fill of color: a role, a state.
+// Chip is a small semantic label on a quiet tinted fill.
 func Chip(c *ui.Context, text string, color ui.Color) ui.Element {
-	return ui.Text(c, text).FontSize(style.SizeTiny).FontWeight(600).Padding(2, 7).Radius(style.RadiusChip).
-		TextColor(color).Background(color.Alpha(0.1)).SingleLine()
+	return ui.Text(c, text).FontSize(style.SizeTiny).FontWeight(600).Padding(1, 6).Radius(4).
+		TextColor(color).Background(color.Alpha(0.10)).SingleLine()
 }

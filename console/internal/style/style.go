@@ -39,7 +39,7 @@ const (
 const (
 	SizeTitle  float32 = 18
 	SizeCard   float32 = 13
-	SizeNumber float32 = 26
+	SizeNumber float32 = 28
 	SizeBody   float32 = 13
 	SizeSmall  float32 = 12
 	SizeTiny   float32 = 11
