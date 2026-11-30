@@ -145,10 +145,7 @@ func barBody(c *ui.Context, s *BarState, d BarData, pal Palette, height float32,
 	case barPx >= 5:
 		radius = 2.5
 	}
-	barBottomAlpha := float32(0.84)
-	if pal.Dark {
-		barBottomAlpha = 0.78
-	}
+	const barBottomAlpha float32 = 0.84
 
 	// Normalized bar heights [0..1] per series, morphed smoothly on range,
 	// filter, or legend changes (and gently grown from 0 on first appear).
@@ -330,10 +327,7 @@ func RankBars(c *ui.Context, d RankData) ui.Element {
 					}
 					ui.Text(c, d.Kind.Full(it.Value)).NoWrap().MinWidth(56).Shrink(0).TextAlign(ui.End).FontSize(12.5).FontWeight(550).FontFeatures("tnum").TextColor(pal.Text)
 				})
-				loA, hiA := float32(0.68), float32(0.95)
-				if pal.Dark {
-					loA, hiA = 0.76, 1.0
-				}
+				const loA, hiA float32 = 0.72, 0.96
 				ui.Box(c).FillWidth().Height(5).Radius(2.5).Background(pal.Track).Children(func() {
 					bar := ui.Box(c.Key("bar")).FillHeight().Radius(2.5).
 						Gradient(pal.Color(0).Alpha(loA), pal.Color(0).Alpha(hiA), 90)

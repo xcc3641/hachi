@@ -161,6 +161,9 @@ func (s *state) tableView(c *ui.Context, items []api.Event) {
 		case 2:
 			u := ui.Text(c, e.DistinctID).SingleLine().Font("monospace").FontSize(12).Underline().Cursor(ui.CursorPointer).
 				Tooltip("打开用户 " + e.DistinctID)
+			if row != s.selected && u.Hovered() {
+				u.TextColor(style.Link)
+			}
 			if u.Clicked() {
 				s.pc.Go("/users/" + url.PathEscape(e.DistinctID))
 			}

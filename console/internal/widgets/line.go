@@ -238,7 +238,7 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 				}
 				col := pal.ColorFor(k, d.Series[k].Name)
 				if d.Area {
-					topA := areaAlpha(visCount, pal.Dark)
+					topA := areaAlpha(visCount)
 					p.FillPathGradient(
 						chart.Area(r, xs, nil, s.ys[k], curve),
 						ui.LinearGradient{From: col.Alpha(topA), To: col.Alpha(0), Angle: 180},
@@ -297,22 +297,13 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 
 // areaAlpha picks the top opacity of a line's vertical gradient fill so
 // single-series plots feel rich while multi-series plots stay clear.
-func areaAlpha(visCount int, dark bool) float32 {
+func areaAlpha(visCount int) float32 {
 	switch {
 	case visCount <= 1:
-		if dark {
-			return 0.24
-		}
-		return 0.18
+		return 0.16
 	case visCount == 2:
-		if dark {
-			return 0.14
-		}
 		return 0.10
 	default:
-		if dark {
-			return 0.08
-		}
 		return 0.05
 	}
 }

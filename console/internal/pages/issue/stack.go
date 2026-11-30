@@ -96,7 +96,7 @@ func frameRow(c *ui.Context, pal widgets.Palette, chain, i int, f api.Frame) {
 			if f.Symbolication == api.SymFailed {
 				label = "还原失败"
 			}
-			ui.Box(c).Padding(0, 6).Radius(8).Background(t.Warning.Alpha(0.16)).Unselectable().Children(func() {
+			ui.Box(c).Padding(1, 6).Radius(style.RadiusChip).Background(style.WarningSubtle).Unselectable().Children(func() {
 				ui.Text(c, label).NoWrap().FontSize(10).Bold().TextColor(t.Warning)
 			})
 		}

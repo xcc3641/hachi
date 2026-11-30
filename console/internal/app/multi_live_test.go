@@ -99,10 +99,6 @@ func TestMultiLive(t *testing.T) {
 	})
 	t.Logf("3. on B: 线上 shown, project %s, issues of B listed", h.a.cur.project)
 	msShot(t, h, "servers-3-prod-light.png")
-	h.a.SetAppearance(2)
-	h.tt.Frame()
-	msShot(t, h, "servers-3-prod-dark.png")
-	h.a.SetAppearance(1)
 	h.click("服务器 " + h.a.cur.name())
 	h.until("switcher open", h.hasText(cfg.C.ByID(idA).Name+" "+conn.HostOf(A)))
 	h.click(cfg.C.ByID(idA).Name + " " + conn.HostOf(A))
@@ -112,7 +108,6 @@ func TestMultiLive(t *testing.T) {
 	})
 	t.Logf("3. back on A: no 线上, project %s, path %s", h.a.cur.project, h.a.cur.router.Path())
 	msShot(t, h, "servers-3-local-light.png")
-	h.a.SetAppearance(0)
 
 	// 6. Notifications: B's new issue, named; A's switch is off by default.
 	rec := &notify.Recorder{}

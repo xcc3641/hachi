@@ -256,10 +256,6 @@ func TestAnalyticsLive(t *testing.T) {
 	h.until("compare", func() bool { return !h.tt.HasText("按 platform 拆分") && h.tt.HasText("上一周期") })
 	h.settle(800 * time.Millisecond)
 	h.shot("analytics-trends-compare-light.png")
-	h.a.SetAppearance(2)
-	h.settle(300 * time.Millisecond)
-	h.shot("analytics-trends-dark.png")
-	h.a.SetAppearance(1)
 	h.click("上一周期对比")
 
 	// 2b. The filter bar: platform = ios, then person:plan = pro.
@@ -311,10 +307,6 @@ func TestAnalyticsLive(t *testing.T) {
 	h.settle(500 * time.Millisecond)
 	t.Logf("retention: %q", h.texts("加权平均", "%")[:min(40, len(h.texts("加权平均", "%")))])
 	h.shot("analytics-retention-light.png")
-	h.a.SetAppearance(2)
-	h.settle(300 * time.Millisecond)
-	h.shot("analytics-retention-dark.png")
-	h.a.SetAppearance(1)
 	h.click("7 天")
 
 	// 6. 事件流: select a row, then scroll to the end for page 2.
@@ -379,12 +371,4 @@ func TestAnalyticsLive(t *testing.T) {
 	h.settle(300 * time.Millisecond)
 	t.Logf("user-004: %q", h.texts("事件数", "崩溃数", "DEMO-1", "条"))
 	h.shot("analytics-user-timeline-light.png")
-
-	// Dark overview last.
-	h.a.Go("/overview")
-	h.a.SetAppearance(2)
-	h.until("overview dark", h.has("今日", "事件 Top 10"))
-	h.settle(500 * time.Millisecond)
-	h.shot("analytics-overview-dark.png")
-	h.a.SetAppearance(0)
 }

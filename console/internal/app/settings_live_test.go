@@ -200,10 +200,6 @@ func TestSettingsLive(t *testing.T) {
 	h.click("连接") // the tab keeps the focus: Home goes to 项目
 	h.tt.Key(0, ui.KeyHome)
 	h.until("projects again", h.hasText("复制 DSN"))
-	h.a.SetAppearance(2)
-	h.tt.Frame()
-	shot(t, h, "settings-projects-dark.png")
-	h.a.SetAppearance(0)
 
 	// 7. The notifier polls the real server once.
 	rec := &notify.Recorder{}

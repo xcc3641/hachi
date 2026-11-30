@@ -50,10 +50,40 @@ func TestAvatarIndexIsStableAndSpread(t *testing.T) {
 
 // White letters stay readable on every tile.
 func TestAvatarColorsCarryWhite(t *testing.T) {
-	white := ui.Hex("#ffffff")
-	for _, h := range avatarColors {
-		if r := contrast(ui.Hex(h), white); r < 3 {
-			t.Errorf("%s: contrast with white %.2f", h, r)
+	for i, col := range avatarColors {
+		if r := contrast(col, White); r < 3 {
+			t.Errorf("avatarColors[%d]: contrast with white %.2f", i, r)
+		}
+	}
+}
+
+// Semantic text and badge tokens meet WCAG AA (>= 4.5:1) on their surfaces.
+func TestSemanticTokenContrast(t *testing.T) {
+	pairs := []struct {
+		name   string
+		fg, bg ui.Color
+		min    float64
+	}{
+		{"TextPrimary on White", TextPrimary, White, 12.0},
+		{"TextMuted on White", TextMuted, White, 4.5},
+		{"TextMuted on Canvas", TextMuted, CanvasColor, 4.5},
+		{"TextMuted on Surface", TextMuted, Surface, 4.5},
+		{"AccentInk on White", AccentInk, White, 4.5},
+		{"AccentInkStrong on AccentSubtle", AccentInkStrong, AccentSubtle, 4.5},
+		{"Link on White", Link, White, 4.5},
+		{"Danger on White", Danger, White, 4.5},
+		{"Danger on DangerSubtle", Danger, DangerSubtle, 4.5},
+		{"Warning on White", Warning, White, 4.5},
+		{"Warning on WarningSubtle", Warning, WarningSubtle, 4.5},
+		{"Success on White", Success, White, 4.5},
+		{"Success on SuccessSubtle", Success, SuccessSubtle, 4.5},
+		{"Info on White", Info, White, 4.5},
+		{"Info on InfoSubtle", Info, InfoSubtle, 4.5},
+		{"Accent (Coral500) UI contrast on White", Accent, White, 3.0},
+	}
+	for _, p := range pairs {
+		if got := contrast(p.fg, p.bg); got < p.min {
+			t.Errorf("%s: contrast %.2f < %.1f", p.name, got, p.min)
 		}
 	}
 }

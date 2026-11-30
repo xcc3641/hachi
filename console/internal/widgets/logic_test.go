@@ -542,29 +542,24 @@ func TestFromCrashFree(t *testing.T) {
 	}
 }
 
-// Every cell of both ramps has text of at least 4.5:1 (WCAG AA).
+// Every cell of the retention ramp has text of at least 4.5:1 (WCAG AA).
 func TestRampContrast(t *testing.T) {
-	for _, dark := range []bool{false, true} {
-		th := ui.LightTheme()
-		if dark {
-			th = ui.DarkTheme()
+	th := ui.LightTheme()
+	p := PaletteFor(th)
+	for i, bg := range p.Seq {
+		if r := Contrast(bg, p.SeqText[i]); r < 4.5 {
+			t.Errorf("step %d: contrast %.2f", i, r)
 		}
-		p := PaletteFor(th)
-		for i, bg := range p.Seq {
-			if r := Contrast(bg, p.SeqText[i]); r < 4.5 {
-				t.Errorf("dark=%v step %d: contrast %.2f", dark, i, r)
-			}
-		}
-		// Low values are near the page, high ones far from it.
-		if Contrast(p.Seq[0], th.Background) > Contrast(p.Seq[len(p.Seq)-1], th.Background) {
-			t.Errorf("dark=%v: ramp runs the wrong way", dark)
-		}
-		if len(p.Series) != MaxSeries {
-			t.Errorf("%d series colors", len(p.Series))
-		}
-		if p.ColorFor(3, "其他") != p.Muted || p.ColorFor(3, "app_open · 其他") != p.Muted || p.ColorFor(3, "x") != p.Series[3] {
-			t.Error("ColorFor")
-		}
+	}
+	// Low values are near the page, high ones far from it.
+	if Contrast(p.Seq[0], th.Background) > Contrast(p.Seq[len(p.Seq)-1], th.Background) {
+		t.Error("ramp runs the wrong way")
+	}
+	if len(p.Series) != MaxSeries {
+		t.Errorf("%d series colors", len(p.Series))
+	}
+	if p.ColorFor(3, "其他") != p.Muted || p.ColorFor(3, "app_open · 其他") != p.Muted || p.ColorFor(3, "x") != p.Series[3] {
+		t.Error("ColorFor")
 	}
 	if seqIndex(math.NaN(), 9) != 0 || seqIndex(2, 9) != 8 || seqIndex(0.5, 9) != 4 {
 		t.Error("seqIndex")

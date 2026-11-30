@@ -116,6 +116,7 @@ var Samples = []Sample{
 	{ID: "retention-scroll", Tab: 2, Height: 460, Build: func(c *ui.Context, s *State) { widgets.RetentionGrid(c, dRetLong) }},
 	{ID: "retention-empty", Tab: 2, Height: 200, Build: func(c *ui.Context, s *State) { widgets.RetentionGrid(c, dEmptyRetention) }},
 	{ID: "statcards", Tab: 3, Width: 1060, Height: 176, Build: statRow},
+	{ID: "tokens", Tab: 3, Width: 1060, Height: 250, Build: colorTokens},
 	{ID: "meters", Tab: 3, Height: 560, Build: meters},
 	{ID: "sparklines-legend", Tab: 3, Height: 200, Build: sparks},
 }
@@ -174,6 +175,29 @@ func statRow(c *ui.Context, _ *State) {
 		for i, d := range dStats {
 			widgets.StatCard(c.Key(i), d)
 		}
+	})
+}
+
+func colorTokens(c *ui.Context, _ *State) {
+	t := c.Theme()
+	ui.Text(c, "Coral 50–900 · 语义 Token").FontWeight(600).FontSize(13)
+	ui.Row(c).Gap(4).Children(func() {
+		for _, sw := range style.CoralScale {
+			fg := widgets.InkOn(sw.Color)
+			ui.Column(c.Key("coral-"+sw.Name)).Grow(1).Basis(0).MinWidth(0).Padding(8, 6).Radius(style.RadiusChip).
+				Background(sw.Color).Border(1, style.Hairline(t)).AlignItems(ui.Center).Gap(2).Children(func() {
+				ui.Text(c, sw.Name).FontSize(11).FontWeight(650).TextColor(fg).SingleLine()
+				ui.Text(c, sw.Hex).FontSize(10).Font("monospace").TextColor(fg).SingleLine()
+			})
+		}
+	})
+	ui.Row(c).Gap(8).Wrap().AlignItems(ui.Center).Children(func() {
+		kit.Chip(c, "Accent · Coral700", style.AccentInk)
+		kit.Chip(c, "Danger · 回归", style.Danger)
+		kit.Chip(c, "Warning · 未解决", style.Warning)
+		kit.Chip(c, "Success · 已解决", style.Success)
+		kit.Chip(c, "Info · 信息", style.Info)
+		kit.Chip(c, "Muted · 已忽略", style.TextMuted)
 	})
 }
 

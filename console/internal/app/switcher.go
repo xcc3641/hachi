@@ -68,7 +68,7 @@ func (a *App) serverSwitcher(c *ui.Context) {
 						ui.Text(c, srv.Host()+" · "+label).FontSize(11).Font("monospace").TextColor(t.TextMuted).SingleLine()
 					})
 					if s == a.cur {
-						ui.Icon(c, kit.IconCheck).Size(kit.IconSM, kit.IconSM).TextColor(t.Accent)
+						ui.Icon(c, kit.IconCheck).Size(kit.IconSM, kit.IconSM).TextColor(style.AccentInk)
 					}
 				})
 			}

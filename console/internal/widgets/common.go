@@ -108,13 +108,9 @@ func tipSize(title string, rows []tipRow) (w, h float32) {
 
 // tooltipCard builds a tooltip card of width w: a title and rows.
 func tooltipCard(c *ui.Context, pal Palette, w float32, title string, rows []tipRow) {
-	bg := pal.Plot
-	if pal.Dark {
-		bg = pal.Surface
-	}
 	ui.Column(c.Key("chart-tip")).Gap(5).Padding(9, 11).Radius(10).Width(w).
-		Background(bg).Border(1, pal.Border).
-		Shadow(0, 10, 28, -4, ui.RGBA(0, 0, 0, 0.18)).
+		Background(pal.Plot).Border(1, pal.Border).
+		Shadow(0, 10, 28, -4, style.ShadowTooltip).
 		Transition(style.TransitionTooltip()).
 		PassThrough().Children(func() {
 		ui.Text(c, title).SingleLine().FontSize(11.5).FontWeight(600).TextColor(pal.Text)

@@ -10,6 +10,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/xcc3641/hachi/console/internal/kit"
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/pkg/api"
 	"github.com/xcc3641/hachi/pkg/api/client"
 )
@@ -80,7 +81,7 @@ func (d *devicesTab) view(c *ui.Context) {
 						ui.Row(c).Gap(6).Grow(1).Basis(0).MinWidth(0).AlignItems(ui.Center).Children(func() {
 							ui.Text(c, dv.Name).FontSize(12).SingleLine().Shrink(1)
 							if dv.Current {
-								tag(c, "这台", t.Accent)
+								tag(c, "这台", style.AccentInk)
 							}
 						})
 						cell(c, deviceWidths[1], RoleLabel(dv.Role), false)
@@ -233,7 +234,7 @@ func (d *devicesTab) codeView(c *ui.Context) {
 				ui.Text(c, "–").FontSize(28).TextColor(t.TextMuted)
 			}
 			ui.Text(c.Key(fmt.Sprint("code-", i)), string(r)).FontSize(30).Bold().Font("monospace").
-				Width(42).Padding(8, 0).Radius(8).Background(t.Text.Alpha(0.06)).Border(1, t.Border).TextAlign(ui.Center)
+				Width(42).Padding(8, 0).Radius(8).Background(style.CodeBg).Border(1, t.Border).TextAlign(ui.Center)
 		}
 	}).Label("配对码 " + FormatCode(code.Code))
 	if left > 0 {
@@ -248,7 +249,7 @@ func (d *devicesTab) codeView(c *ui.Context) {
 	})
 	ui.Column(c).Gap(4).Children(func() {
 		ui.Text(c, "或在新 Mac 上打开这个链接（已装控制台时自动填好地址和配对码）").FontSize(12).TextColor(t.TextMuted)
-		ui.Text(c, d.codeLink).Font("monospace").FontSize(12).Selectable().Padding(8).Radius(6).Background(t.Text.Alpha(0.05))
+		ui.Text(c, d.codeLink).Font("monospace").FontSize(12).Selectable().Padding(8).Radius(6).Background(style.CodeBg)
 	})
 	ui.Row(c).Justify(ui.End).Children(func() {
 		if ui.PrimaryButton(c, "完成").Clicked() {

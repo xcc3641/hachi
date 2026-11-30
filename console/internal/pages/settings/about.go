@@ -10,12 +10,13 @@ import (
 	"github.com/xcc3641/hachi/console/internal/kit"
 	"github.com/xcc3641/hachi/console/internal/nav"
 	"github.com/xcc3641/hachi/console/internal/servers"
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/pkg/api"
 )
 
 // aboutTab is the connection: the servers (rename, env, notifications,
 // pair again, delete, add), the current server and its version, this
-// device, the appearance, the system notifications, and 断开连接.
+// device, the system notifications, and 断开连接.
 type aboutTab struct {
 	disconnecting bool
 
@@ -62,10 +63,6 @@ func (a *aboutTab) view(c *ui.Context, s *state) {
 				kit.KeyValue(c, "角色", RoleLabel(me.Role))
 				kit.KeyValue(c, "项目范围", scope(me.Projects))
 			}
-			ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
-				ui.Text(c, "外观").Width(96).Shrink(0).FontSize(12).TextColor(t.TextMuted)
-				ui.Segmented(c, pc.Appearance(), nav.AppearanceLabels...).Label("外观")
-			})
 		}).Label("这台设备")
 		if Notifier != nil {
 			kit.Card(c, func() {
@@ -126,11 +123,15 @@ func (a *aboutTab) serverList(c *ui.Context, s *state) {
 			for _, v := range list {
 				id := v.ID
 				row(c, "srv-"+id, false, func() {
-					name := v.Name
-					if v.Current {
-						name = "● " + name
-					}
-					cell(c, serverWidths[0], name, false)
+					ui.Row(c).Gap(6).Width(serverWidths[0]).Shrink(0).AlignItems(ui.Center).Children(func() {
+						if v.Current {
+							kit.Dot(c, style.Accent)
+						}
+						name := ui.Text(c, v.Name).SingleLine().FontSize(12).Grow(1).MinWidth(0)
+						if v.Current {
+							name.FontWeight(600)
+						}
+					})
 					mono(c, serverWidths[1], v.Addr)
 					env := v.Env.Label()
 					ui.Row(c).Width(serverWidths[2]).Shrink(0).AlignItems(ui.Center).Children(func() {

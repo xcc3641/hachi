@@ -14,12 +14,10 @@ import (
 
 // Config is what the console remembers outside the keychain, in
 // config.json of the user data directory: the servers (each with its
-// last project, range and page), the current one, the appearance. No
-// secrets: each device token is in the keychain under
-// conn.TokenKey(server address).
+// last project, range and page) and the current one. No secrets: each
+// device token is in the keychain under conn.TokenKey(server address).
 type Config struct {
 	servers.List
-	Appearance int `json:"appearance,omitempty"` // index of nav.AppearanceLabels
 
 	// The single-server config of before (M4): Migrate moves it into the
 	// list once and clears it.

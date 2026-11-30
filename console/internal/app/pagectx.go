@@ -78,7 +78,6 @@ func (in *instance) Source() api.Source   { return in.s.sourceOf(in.page) }
 func (in *instance) Variant() string      { return in.s.variantOf(in.page) }
 func (in *instance) TZ() *time.Location   { return in.s.tz }
 func (in *instance) RefreshGen() int      { return in.s.a.refreshGen }
-func (in *instance) Appearance() *int     { return &in.s.a.cfg.Appearance }
 func (in *instance) Param(name string) string {
 	return in.params[name]
 }

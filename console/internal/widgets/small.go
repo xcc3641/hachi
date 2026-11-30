@@ -80,10 +80,7 @@ func Sparkline(c *ui.Context, values []float64, color ui.Color, w, h float32) ui
 			my := chart.Y(r, meanFrac)
 			p.StrokePath((&ui.Path{}).MoveTo(r.X, my).LineTo(r.X+r.W, my).Cap(ui.ButtCap).Dash(0, 2.5, 2.5), 1, pal.Muted.Alpha(0.22))
 		}
-		topA := float32(0.18)
-		if pal.Dark {
-			topA = 0.24
-		}
+		const topA float32 = 0.16
 		p.FillPathGradient(
 			chart.Area(r, xs, nil, ys, curve),
 			ui.LinearGradient{From: color.Alpha(topA), To: color.Alpha(0), Angle: 180},

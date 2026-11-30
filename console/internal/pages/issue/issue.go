@@ -417,7 +417,7 @@ func (s *State) attachmentsTab(c *ui.Context, ev *api.CrashEvent) {
 				ui.Text(c, "已存到 "+st.path).FontSize(12).TextColor(t.TextMuted).Selectable()
 			}
 			if st.open && st.text != "" {
-				ui.Scroll(c).MaxHeight(360).Radius(6).Background(t.Text.Alpha(0.04)).Children(func() {
+				ui.Scroll(c).MaxHeight(360).Radius(6).Background(style.CodeBg).Children(func() {
 					ui.Text(c, st.text).Font("monospace").FontSize(12).Selectable().Padding(10).PreserveSpaces()
 				})
 			}

@@ -485,7 +485,7 @@ func (s *state) guide(c *ui.Context) {
 	ui.Column(c).Grow(1).AlignItems(ui.Center).Padding(style.S8, 0).Children(func() {
 		style.Card(t, ui.Column(c).Width(520).Padding(style.S6).Gap(style.S4)).Children(func() {
 			ui.Column(c).Gap(style.S2).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, kit.IconStarOn).Size(kit.IconXL, kit.IconXL).TextColor(style.Brand)
+				ui.Icon(c, kit.IconStarOn).Size(kit.IconXL, kit.IconXL).TextColor(style.Accent)
 				ui.Text(c, "还没有特别关注的项目").FontSize(16).FontWeight(650)
 				ui.Text(c, "点项目旁的 ☆，它就会在这里占一张卡：活跃、崩溃和异常提醒一眼看完。侧栏的项目切换器、设置 → 项目和每个项目页的标题旁都能点。").
 					FontSize(style.SizeSmall).TextColor(t.TextMuted).TextAlign(ui.Center)

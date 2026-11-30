@@ -56,7 +56,6 @@ func TestRefreshShotsLive(t *testing.T) {
 	}
 	h.until("online", func() bool { return h.a.Conn().Status().State == conn.Online })
 	h.a.SetProject(project)
-	h.a.SetAppearance(1)
 
 	shot := func(name string) {
 		t.Helper()
@@ -81,11 +80,6 @@ func TestRefreshShotsLive(t *testing.T) {
 	h.until("overview", h.has("事件量"))
 	h.settle(4 * time.Second)
 	shot("overview-light.png")
-
-	h.a.SetAppearance(2)
-	h.settle(time.Second)
-	shot("overview-dark.png")
-	h.a.SetAppearance(1)
 
 	h.a.Go("/issues")
 	h.until("issues", h.has("最近出现"))
@@ -128,7 +122,6 @@ func TestHomeLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	h.until("online", func() bool { return h.a.Conn().Status().State == conn.Online })
-	h.a.SetAppearance(1)
 	h.a.Go("/home")
 	h.until("guide", h.has("还没有特别关注的项目"))
 	h.settle(time.Second)
@@ -145,9 +138,6 @@ func TestHomeLive(t *testing.T) {
 	h.settle(3 * time.Second)
 	t.Logf("alerts: %q", h.texts("骤", "回归", "无崩溃用户率", "一切正常"))
 	h.shot("home-light.png")
-	h.a.SetAppearance(2)
-	h.settle(time.Second)
-	h.shot("home-dark.png")
 	// A card's arrow opens the project's 概览.
 	h.click("打开 " + stars[0] + " 的概览")
 	h.until("overview", func() bool { return h.a.Router().Path() == "/overview" })

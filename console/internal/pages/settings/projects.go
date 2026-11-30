@@ -144,7 +144,7 @@ func (p *projectsTab) view(c *ui.Context) {
 						cell(c, projectWidths[4], when(pr.CreatedMs, pc.TZ()), true)
 						ui.Row(c).Width(projectWidths[5]).Shrink(0).Justify(ui.End).AlignItems(ui.Center).Children(func() {
 							if sel != nil && pr.Slug == sel.Slug {
-								tag(c, "查看中", c.Theme().Accent)
+								tag(c, "查看中", style.AccentInk)
 							} else if ui.Button(c, "查看").Label("查看 " + pr.Slug).Clicked() {
 								p.sel = pr.Slug
 							}

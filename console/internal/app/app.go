@@ -60,7 +60,6 @@ type App struct {
 	refreshGen int
 	frame      int
 	now        time.Time
-	appearance int // the last applied, to tell OnTheme
 
 	toasts []string
 	clips  []string
@@ -75,9 +74,6 @@ type App struct {
 
 	switcher switcherState
 
-	// OnTheme follows the appearance outside the view (the title bar:
-	// mygo.Theme.SetSource); desktop.go sets it.
-	OnTheme func(appearance int)
 	// OnStateChange, if set, hears every state change of the current
 	// server's connection, as the menu enabling 断开连接.
 	OnStateChange func(conn.State)
@@ -101,7 +97,7 @@ func New(o Options) *App {
 	if o.Config == nil {
 		o.Config = &MemConfig{}
 	}
-	a := &App{opts: o, pages: o.Pages, sess: map[string]*session{}, appearance: -1}
+	a := &App{opts: o, pages: o.Pages, sess: map[string]*session{}}
 	cfg, err := o.Config.Load()
 	if err != nil {
 		log.Printf("hachi-console: config: %v", err)
@@ -258,17 +254,6 @@ func (a *App) Refresh() {
 
 // SetProject switches the current server's project.
 func (a *App) SetProject(slug string) { a.cur.SetProject(slug) }
-
-// SetAppearance chooses follow-the-system (0), light (1) or dark (2).
-func (a *App) SetAppearance(i int) {
-	if i < 0 || i >= len(nav.AppearanceLabels) {
-		return
-	}
-	a.cfg.Appearance = i
-}
-
-// Appearance is the current choice.
-func (a *App) Appearance() int { return a.cfg.Appearance }
 
 // Disconnect forgets the current server's device token (an admin device
 // revokes itself first); its pair page shows, the others stay.
@@ -517,24 +502,7 @@ func (x serversAPI) Repairing() bool { return x.a.cur.repair }
 
 // View builds the window.
 func (a *App) View(c *ui.Context) {
-	// hachi's own themes; 跟随系统 takes the system's side of them.
-	dark := c.Theme().Dark
-	switch a.cfg.Appearance {
-	case 1:
-		dark = false
-	case 2:
-		dark = true
-	}
-	c.SetTheme(style.For(dark))
-	if a.cfg.Appearance != a.appearance {
-		if a.appearance >= 0 {
-			a.saveConfig()
-		}
-		a.appearance = a.cfg.Appearance
-		if a.OnTheme != nil {
-			a.OnTheme(a.appearance)
-		}
-	}
+	c.SetTheme(style.Light())
 	a.frame++
 	a.now = c.Now()
 	for _, s := range a.clips {

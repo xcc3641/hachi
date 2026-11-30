@@ -303,7 +303,7 @@ func (s *session) scopeFilter(c *ui.Context, p *nav.Page) {
 					txt.FontWeight(600)
 				}
 				if active {
-					ui.Icon(c, kit.IconCheck).Size(kit.IconSM, kit.IconSM).TextColor(t.Accent).Shrink(0)
+					ui.Icon(c, kit.IconCheck).Size(kit.IconSM, kit.IconSM).TextColor(style.AccentInk).Shrink(0)
 				}
 			})
 		}

@@ -129,8 +129,8 @@ func (s *state) header(c *ui.Context, rangeLabel string) {
 		remove := -1
 		for i, ch := range s.chips {
 			ui.Row(c.Key("chip-" + ch.Text())).Gap(4).Padding(3, 4, 3, 10).Radius(12).AlignItems(ui.Center).
-				Background(t.Accent.Alpha(0.12)).Transition(style.TransitionChip()).Children(func() {
-				ui.Text(c, ch.Text()).SingleLine().MaxWidth(320).FontSize(12).TextColor(t.Text)
+				Background(style.AccentSubtle).Border(1, style.AccentBorder).Transition(style.TransitionChip()).Children(func() {
+				ui.Text(c, ch.Text()).SingleLine().MaxWidth(320).FontSize(12).FontWeight(500).TextColor(style.AccentInkStrong)
 				if ui.Button(c, "✕").Label("移除过滤 " + ch.Text()).Clicked() {
 					remove = i
 				}
@@ -164,7 +164,7 @@ func (s *state) onboarding(c *ui.Context) {
 			ui.Text(c, "这个项目还没有网站数据").FontWeight(650).FontSize(16)
 			ui.Text(c, "在网站的 <head> 里加这一行（website id 用 hachi admin key create --kind umami 登记）：").
 				FontSize(12).TextColor(t.TextMuted)
-			ui.Box(c).Padding(10, 14).Radius(8).Background(t.Text.Alpha(0.05)).Children(func() {
+			ui.Box(c).Padding(10, 14).Radius(8).Background(style.CodeBg).Border(1, style.Hairline(t)).Children(func() {
 				ui.Text(c, snippet).Font("monospace").FontSize(12).Selectable()
 			})
 			if ui.Button(c, "复制代码").Clicked() {
@@ -192,9 +192,9 @@ func (s *state) stats(c *ui.Context, r *api.WebResponse) {
 	}{
 		{kit.IconEye, pal.Color(0)},
 		{kit.IconMetricUsers, pal.Color(1)},
-		{kit.IconClick, pal.Color(2)},
-		{kit.IconBounce, pal.Color(3)},
-		{kit.IconClock, pal.Color(5)},
+		{kit.IconClick, pal.Muted},
+		{kit.IconBounce, pal.Muted},
+		{kit.IconClock, pal.Muted},
 	}
 	ui.Row(c).Gap(12).AlignItems(ui.Stretch).Wrap().Children(func() {
 		for i, st := range Stats(r.Summary, r.Previous) {
@@ -334,16 +334,20 @@ func (s *state) rankRow(c *ui.Context, kind api.WebRanking, row Row, share float
 	el := ui.Column(c).Gap(6).Padding(6, 6).Radius(6).Cursor(ui.CursorPointer).Transition(style.TransitionHover()).Children(func() {
 		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 			if ic := Mark(kind, row); ic != nil {
-				ui.Icon(c, ic).Size(kit.IconSM, kit.IconSM).Shrink(0).TextColor(pal.Muted)
+				icCol := pal.Muted
+				if active {
+					icCol = style.AccentInk
+				}
+				ui.Icon(c, ic).Size(kit.IconSM, kit.IconSM).Shrink(0).TextColor(icCol)
 			}
-			ui.Text(c, label).SingleLine().Grow(1).Shrink(1).MinWidth(0).FontSize(12.5).TextColor(pal.Text)
+			lbl := ui.Text(c, label).SingleLine().Grow(1).Shrink(1).MinWidth(0).FontSize(12.5).TextColor(pal.Text)
+			if active {
+				lbl.FontWeight(600).TextColor(style.AccentInk)
+			}
 			ui.Text(c, widgets.FormatInt(float64(First(kind, row.WebRow)))).NoWrap().Width(60).Shrink(0).TextAlign(ui.End).FontSize(12).FontWeight(550).FontFeatures(style.Tnum).TextColor(pal.Text)
 			ui.Text(c, widgets.FormatInt(float64(row.Visitors))).NoWrap().Width(60).Shrink(0).TextAlign(ui.End).FontSize(12).FontFeatures(style.Tnum).TextColor(pal.Muted)
 		})
-		loA, hiA := float32(0.68), float32(0.95)
-		if pal.Dark {
-			loA, hiA = 0.76, 1.0
-		}
+		const loA, hiA float32 = 0.72, 0.96
 		ui.Box(c).FillWidth().Height(5).Radius(2.5).Background(pal.Track).Children(func() {
 			bar := ui.Box(c.Key("bar")).FillHeight().Radius(2.5).
 				Gradient(pal.Color(0).Alpha(loA), pal.Color(0).Alpha(hiA), 90)
@@ -355,7 +359,7 @@ func (s *state) rankRow(c *ui.Context, kind api.WebRanking, row Row, share float
 			}
 		})
 	}).Role(ui.RoleButton).Label("过滤 " + Title(kind) + " " + label).Tooltip(RowTip(kind, row))
-	if active || el.Hovered() {
+	if el.Hovered() {
 		el.Background(t.SurfaceHover)
 	}
 	if el.Clicked() && !active {

@@ -23,17 +23,17 @@ func ProjectAvatar(c *ui.Context, p api.Project, icon ui.ImageSource, size float
 		fs = size * 0.44
 	}
 	return ui.Box(c).Size(size, size).Radius(radius).Background(style.AvatarColor(p.Slug)).Center().Shrink(0).Children(func() {
-		ui.Text(c, letter).FontSize(fs).FontWeight(650).TextColor(ui.Hex("#ffffff")).SingleLine()
+		ui.Text(c, letter).FontSize(fs).FontWeight(650).TextColor(style.AccentText).SingleLine()
 	})
 }
 
 // StarButton is 特别关注 for a project: an outline star, filled in the
-// brand color once on. It reports a click.
+// Coral accent once on. It reports a click.
 func StarButton(c *ui.Context, on bool, slug string) bool {
 	t := c.Theme()
 	label, tip, ic, col := "特别关注 "+slug, "特别关注：放进「总览」", IconStar, t.TextMuted
 	if on {
-		label, tip, ic, col = "取消特别关注 "+slug, "取消特别关注", IconStarOn, style.Brand
+		label, tip, ic, col = "取消特别关注 "+slug, "取消特别关注", IconStarOn, style.Accent
 	}
 	b := ui.ButtonBase(c).Label(label).Tooltip(tip).Padding(4).Radius(style.RadiusChip).Center().Transition(style.TransitionHover())
 	if b.Hovered() {

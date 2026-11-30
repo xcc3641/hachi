@@ -48,7 +48,6 @@ func TestSourcesLive(t *testing.T) {
 	}
 	h.until("online", func() bool { return h.a.Conn().Status().State == conn.Online && h.tt.HasText("已连接") })
 	h.a.SetProject(project)
-	h.a.SetAppearance(1)
 
 	// 1. Overview, App by default: one 活跃用户 card, the crash blocks.
 	h.a.Go("/overview")

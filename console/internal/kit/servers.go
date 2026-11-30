@@ -7,13 +7,11 @@ import (
 
 	"github.com/xcc3641/hachi/console/internal/conn"
 	"github.com/xcc3641/hachi/console/internal/servers"
+	"github.com/xcc3641/hachi/console/internal/style"
 )
 
-// Brand is hachi's orange; 线上 is marked in it.
-var Brand = ui.Hex("#E8692E")
-
-// EnvBadge marks a server's environment: 线上 as brand text, 本地 muted
-// text (no pill, no band).
+// EnvBadge marks a server's environment: 线上 as AccentInk text (AA on light),
+// 本地 muted text (no pill, no band).
 func EnvBadge(c *ui.Context, e servers.Env) ui.Element {
 	t := c.Theme()
 	return envBadge(c, t, e)
@@ -30,7 +28,7 @@ func EnvBadgeFor(c *ui.Context, name string, e servers.Env) {
 
 func envBadge(c *ui.Context, t *ui.Theme, e servers.Env) ui.Element {
 	if e == servers.Production {
-		return ui.Text(c, e.Label()).FontSize(11).FontWeight(600).TextColor(Brand).SingleLine()
+		return ui.Text(c, e.Label()).FontSize(11).FontWeight(600).TextColor(style.AccentInk).SingleLine()
 	}
 	return ui.Text(c, e.Label()).FontSize(11).TextColor(t.TextMuted).SingleLine()
 }

@@ -200,10 +200,6 @@ func TestLive(t *testing.T) {
 	h.tt.Key(0, ui.KeyBackspace)
 	h.tt.Advance(time.Second)
 	h.wait("DEMO-1")
-	h.a.SetAppearance(2)
-	h.settle()
-	h.shot("m45-5-list-dark")
-	h.a.SetAppearance(1)
 
 	// 2. The detail of DEMO-1: the stack, all frames, a run opened.
 	h.a.Go("/issues/DEMO-1")
@@ -286,10 +282,6 @@ func TestLive(t *testing.T) {
 	h.wait("回归")
 	h.shot("m45-2-history")
 	h.click("堆栈")
-	h.a.SetAppearance(2)
-	h.settle()
-	h.shot("m45-5-issue-dark")
-	h.a.SetAppearance(1)
 
 	// 3. Resolve DEMO-2 in the next release, then unresolve.
 	h.a.Go("/issues/DEMO-2")

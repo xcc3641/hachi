@@ -9,6 +9,7 @@ import (
 	"github.com/egoist/mygo/ui"
 
 	"github.com/xcc3641/hachi/console/internal/kit"
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/pkg/api"
 	"github.com/xcc3641/hachi/pkg/api/client"
 )
@@ -213,7 +214,7 @@ func (k *tokensTab) secretView(c *ui.Context) {
 		ui.Icon(c, kit.IconIssues).Size(kit.IconSM, kit.IconSM).TextColor(t.Warning).Shrink(0)
 		ui.Text(c, "明文只显示这一次：现在复制并存好。关掉后再也看不到，丢了只能吊销重建。").FontSize(12).TextColor(t.Warning).Grow(1)
 	}).Role(ui.RoleAlert)
-	ui.Text(c, k.secret).Font("monospace").FontSize(12).Selectable().Padding(10).Radius(6).Background(t.Text.Alpha(0.05)).Label("token 明文")
+	ui.Text(c, k.secret).Font("monospace").FontSize(12).Selectable().Padding(10).Radius(6).Background(style.CodeBg).Label("token 明文")
 	ui.Row(c).Gap(8).Justify(ui.End).Children(func() {
 		copyButton(c, pc, "复制 token", k.secret, " token")
 		if ui.PrimaryButton(c, "我已保存").Clicked() {

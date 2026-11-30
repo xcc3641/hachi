@@ -19,7 +19,7 @@ func Popover(c *ui.Context, anchor ui.Element, open *bool, fn func()) ui.Element
 		panel.MinWidth(anchor.Bounds().W).
 			Margin(t.Space(1), 0, 0, 0).Padding(t.Space(1)).
 			Radius(t.Radius+2).Background(t.Background).Border(1, t.Border).
-			Shadow(0, 6, 20, 0, ui.RGBA(0, 0, 0, 0.18)).
+			Shadow(0, 6, 20, 0, style.ShadowPopover).
 			AttachedOrigin().Transition(style.TransitionPopover())
 		fn()
 	})
@@ -33,10 +33,10 @@ func Modal(c *ui.Context, open *bool, fn func()) ui.Element {
 	}
 	t := c.Theme()
 	return ui.DialogBase(c, open, func(back, panel ui.Element) {
-		back.Background(ui.RGBA(0, 0, 0, 0.4)).Transition(style.TransitionBackdrop())
+		back.Background(style.BackdropColor).Transition(style.TransitionBackdrop())
 		panel.Padding(t.Space(5)).Gap(t.Space(3)).Radius(t.Space(2.5)).
 			Background(t.Background).Border(1, style.Hairline(t)).
-			Shadow(0, 10, 30, 0, ui.RGBA(0, 0, 0, 0.3)).
+			Shadow(0, 10, 30, 0, style.ShadowModal).
 			Transition(style.TransitionModal())
 		fn()
 	})
