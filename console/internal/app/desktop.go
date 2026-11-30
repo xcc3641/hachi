@@ -84,22 +84,7 @@ func Run(pages nav.Registry, home string) error {
 	})
 	var win *mygo.Window
 	menu := a.menu()
-	themeSource := func(i int) mygo.ThemeSource {
-		switch i {
-		case 1:
-			return mygo.ThemeLight
-		case 2:
-			return mygo.ThemeDark
-		}
-		return mygo.ThemeSystem
-	}
-	mygo.Theme.SetSource(themeSource(a.Appearance()))
-	a.OnTheme = func(i int) {
-		mygo.Theme.SetSource(themeSource(i))
-		if it := menu.ItemByID(fmt.Sprintf("appearance-%d", i)); it != nil {
-			it.SetChecked(true)
-		}
-	}
+	mygo.Theme.SetSource(mygo.ThemeLight)
 	a.OnStateChange = func(s conn.State) {
 		if it := menu.ItemByID("disconnect"); it != nil {
 			it.SetEnabled(s.Paired())
@@ -199,7 +184,7 @@ func Run(pages nav.Registry, home string) error {
 // frame and a turn of the event loop.
 const selfTestTimeout = 15 * time.Second
 
-// menu is the menu bar: 视图 (refresh, appearance), 前往 (each sidebar
+// menu is the menu bar: 视图 (refresh), 前往 (each sidebar
 // page, ⌘1…), 连接 (disconnect), with the system's app, edit and window
 // menus. Clicks run on the main thread, as the view does.
 func (a *App) menu() *mygo.Menu {
@@ -217,13 +202,6 @@ func (a *App) menu() *mygo.Menu {
 	var items []*mygo.MenuItem
 	if runtime.GOOS == "darwin" {
 		items = append(items, &mygo.MenuItem{Role: mygo.RoleAppMenu})
-	}
-	appearance := []*mygo.MenuItem{}
-	for i, l := range nav.AppearanceLabels {
-		appearance = append(appearance, &mygo.MenuItem{
-			ID: fmt.Sprintf("appearance-%d", i), Label: l, Type: mygo.MenuItemRadio, Checked: a.Appearance() == i,
-			Click: click(func() { a.SetAppearance(i) }),
-		})
 	}
 	var goItems []*mygo.MenuItem
 	n := 0
@@ -252,15 +230,6 @@ func (a *App) menu() *mygo.Menu {
 		&mygo.MenuItem{Role: mygo.RoleEditMenu},
 		&mygo.MenuItem{Label: "视图", Submenu: []*mygo.MenuItem{
 			{Label: "刷新", Accelerator: "CmdOrCtrl+R", Click: click(a.Refresh)},
-			mygo.Separator(),
-			{Label: "外观", Submenu: appearance},
-			{Label: "切换浅色 / 深色", Accelerator: "CmdOrCtrl+Shift+L", Click: click(func() {
-				if a.Appearance() == 2 || (a.Appearance() == 0 && mygo.Theme.IsDark()) {
-					a.SetAppearance(1)
-				} else {
-					a.SetAppearance(2)
-				}
-			})},
 			mygo.Separator(),
 			{Role: mygo.RoleToggleFullScreen},
 		}},

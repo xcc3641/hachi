@@ -67,7 +67,6 @@ func TestWebLive(t *testing.T) {
 	}
 	h.until("online", func() bool { return h.a.Conn().Status().State == conn.Online && h.tt.HasText("已连接") })
 	h.a.SetProject(site)
-	h.a.SetAppearance(1)
 
 	// 1. The whole page.
 	h.a.Go("/web")
@@ -97,10 +96,6 @@ func TestWebLive(t *testing.T) {
 	t.Logf("countries CSV:\n%s", h.clipboardAfter("复制 国家/地区 CSV"))
 	t.Logf("devices CSV:\n%s", h.clipboardAfter("复制 设备 CSV"))
 	h.shot("web-utm-campaign-light.png")
-	h.a.SetAppearance(2)
-	h.settle(500 * time.Millisecond)
-	h.shot("web-overview-dark.png")
-	h.a.SetAppearance(1)
 
 	// 4. A project without web data.
 	h.a.SetProject(noWeb)
@@ -108,5 +103,4 @@ func TestWebLive(t *testing.T) {
 	h.settle(300 * time.Millisecond)
 	t.Logf("empty: %q", h.texts("script.js"))
 	h.shot("web-empty-light.png")
-	h.a.SetAppearance(0)
 }

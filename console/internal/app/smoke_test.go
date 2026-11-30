@@ -9,7 +9,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
@@ -112,23 +111,22 @@ func (s *memSecrets) Delete(k string) error {
 }
 
 type harness struct {
-	t    *testing.T
-	a    *App
-	tt   *ui.Tester
-	f    *fake
-	srv  *httptest.Server
-	sec  *memSecrets
-	cfg  *MemConfig
-	mu   sync.Mutex
-	q    []func()
-	dark bool
+	t   *testing.T
+	a   *App
+	tt  *ui.Tester
+	f   *fake
+	srv *httptest.Server
+	sec *memSecrets
+	cfg *MemConfig
+	mu  sync.Mutex
+	q   []func()
 }
 
 // newHarness starts an app against a fake server; paired puts its token
 // in the keychain first.
-func newHarness(t *testing.T, paired, dark bool) *harness {
+func newHarness(t *testing.T, paired bool) *harness {
 	t.Helper()
-	h := &harness{t: t, f: &fake{code: testCode}, sec: &memSecrets{m: map[string]string{}}, cfg: &MemConfig{}, dark: dark}
+	h := &harness{t: t, f: &fake{code: testCode}, sec: &memSecrets{m: map[string]string{}}, cfg: &MemConfig{}}
 	h.srv = httptest.NewServer(h.f)
 	t.Cleanup(h.srv.Close)
 	h.cfg.C.Server = h.srv.URL
@@ -141,7 +139,7 @@ func newHarness(t *testing.T, paired, dark bool) *harness {
 		h.q = append(h.q, fn)
 		h.mu.Unlock()
 	})
-	h.tt = ui.NewTesterWith(h.a.View, winW, winH, ui.TesterOptions{Dark: dark})
+	h.tt = ui.NewTesterWith(h.a.View, winW, winH, ui.TesterOptions{})
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	h.a.Start(ctx)
@@ -177,36 +175,34 @@ func (h *harness) hasText(s string) func() bool { return func() bool { return h.
 func (h *harness) state() conn.State { return h.a.Conn().Status().State }
 
 func TestPagesBuild(t *testing.T) {
-	for _, dark := range []bool{false, true} {
-		h := newHarness(t, true, dark)
-		h.until("online", func() bool { return h.state() == conn.Online && h.tt.HasText("已连接") })
-		h.until("projects", func() bool { return len(h.a.cur.projectList()) == 2 })
-		for _, p := range pages.All {
-			if p.ID == "pair" {
-				continue
-			}
-			path, want := p.Pattern(), p.Title
-			if p.ID == "issue" {
-				path, want = "/issues/DEMO-1", "DEMO-1"
-			}
-			t.Run(fmt.Sprintf("%s/dark=%v", p.ID, dark), func(t *testing.T) {
-				h.a.Go(path)
-				h.until(path, h.hasText(want))
-				if h.a.cur.router.Path() != path {
-					t.Errorf("router at %q", h.a.cur.router.Path())
-				}
-			})
+	h := newHarness(t, true)
+	h.until("online", func() bool { return h.state() == conn.Online && h.tt.HasText("已连接") })
+	h.until("projects", func() bool { return len(h.a.cur.projectList()) == 2 })
+	for _, p := range pages.All {
+		if p.ID == "pair" {
+			continue
 		}
-		// The overview's requests reached the server.
-		h.a.Go("/overview")
-		h.until("server version", h.hasText("0.1.0-smoke"))
-		h.until("role", h.hasText("admin（全部）"))
-		shot(t, h, fmt.Sprintf("main-overview-%s.png", theme(dark)))
+		path, want := p.Pattern(), p.Title
+		if p.ID == "issue" {
+			path, want = "/issues/DEMO-1", "DEMO-1"
+		}
+		t.Run(p.ID, func(t *testing.T) {
+			h.a.Go(path)
+			h.until(path, h.hasText(want))
+			if h.a.cur.router.Path() != path {
+				t.Errorf("router at %q", h.a.cur.router.Path())
+			}
+		})
 	}
+	// The overview's requests reached the server.
+	h.a.Go("/overview")
+	h.until("server version", h.hasText("0.1.0-smoke"))
+	h.until("role", h.hasText("admin（全部）"))
+	shot(t, h, "main-overview-light.png")
 }
 
 func TestPairForm(t *testing.T) {
-	h := newHarness(t, false, false)
+	h := newHarness(t, false)
 	h.until("pair page", h.hasText(pairHint))
 	// The address: select what is there and type ours.
 	if err := h.tt.Click("服务器地址"); err != nil {
@@ -246,7 +242,7 @@ func TestPairForm(t *testing.T) {
 }
 
 func TestRevokedAndDisconnect(t *testing.T) {
-	h := newHarness(t, true, false)
+	h := newHarness(t, true)
 	h.until("online", h.hasText("已连接"))
 	h.f.mu.Lock()
 	h.f.revoked = true
@@ -277,7 +273,7 @@ func TestRevokedAndDisconnect(t *testing.T) {
 }
 
 func TestOffline(t *testing.T) {
-	h := newHarness(t, true, false)
+	h := newHarness(t, true)
 	h.srv.Close()
 	h.until("offline banner", func() bool { return h.state() == conn.Offline && h.tt.HasText("离线") })
 	if _, err := h.sec.Get(conn.TokenKey(h.srv.URL)); err != nil {
@@ -288,7 +284,7 @@ func TestOffline(t *testing.T) {
 
 func TestDeepLinks(t *testing.T) {
 	// Before pairing: the link waits, then opens.
-	h := newHarness(t, false, false)
+	h := newHarness(t, false)
 	h.a.OpenURL("hachi://pair?server=" + h.srv.URL + "&code=k7qx-4m9p")
 	h.a.OpenURL("hachi://issue/DEMO-1")
 	h.until("pair page with the link", h.hasText("配对后打开 /issues/DEMO-1"))
@@ -306,27 +302,6 @@ func TestDeepLinks(t *testing.T) {
 	h.until("unknown project toast", h.hasText("没有项目 nope，或这台设备看不到它"))
 	h.a.OpenURL("hachi://bogus/1")
 	h.until("bad link toast", h.hasText("打不开这个链接：hachi://bogus/1"))
-}
-
-func TestAppearance(t *testing.T) {
-	h := newHarness(t, true, false)
-	var got []int
-	h.a.OnTheme = func(i int) { got = append(got, i) }
-	h.until("online", h.hasText("已连接"))
-	h.a.SetAppearance(2)
-	h.tt.Frame()
-	h.a.SetAppearance(0)
-	h.tt.Frame()
-	if len(got) < 2 || got[len(got)-2] != 2 || got[len(got)-1] != 0 || h.cfg.C.Appearance != 0 {
-		t.Errorf("OnTheme heard %v, config %d", got, h.cfg.C.Appearance)
-	}
-}
-
-func theme(dark bool) string {
-	if dark {
-		return "dark"
-	}
-	return "light"
 }
 
 // shot writes the frame to HACHI_CONSOLE_SHOTS, at 2x.

@@ -13,7 +13,7 @@ func TestMigrateConfig(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := Migrate(old)
-	if c.Server != "" || c.Project != "" || c.Range != "" || c.Appearance != 2 {
+	if c.Server != "" || c.Project != "" || c.Range != "" {
 		t.Fatalf("old fields kept: %+v", c)
 	}
 	cur := c.Cur()

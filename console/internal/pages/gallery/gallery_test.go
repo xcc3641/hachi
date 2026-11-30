@@ -19,14 +19,12 @@ import (
 )
 
 func TestTabsBuild(t *testing.T) {
-	for _, dark := range []bool{false, true} {
-		g := NewState()
-		tt := ui.NewTesterWith(func(c *ui.Context) { g.view(c, nil) }, 1100, 800, ui.TesterOptions{Dark: dark})
-		for i := range Tabs {
-			g.tab = i
-			tt.Frame()
-			tt.Frame()
-		}
+	g := NewState()
+	tt := ui.NewTesterWith(func(c *ui.Context) { g.view(c, nil) }, 1100, 800, ui.TesterOptions{})
+	for i := range Tabs {
+		g.tab = i
+		tt.Frame()
+		tt.Frame()
 	}
 }
 
@@ -82,38 +80,33 @@ func TestShots(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, s := range Samples {
-		for _, dark := range []bool{false, true} {
-			st := NewState()
-			w := s.Width
-			if w == 0 {
-				w = 960
-			}
-			tt := ui.NewTesterWith(func(c *ui.Context) { shotFrame(c, s, st) }, w, s.Height, ui.TesterOptions{Dark: dark})
-			tt.Frame()
-			tt.Frame()
-			tt.Advance(500 * time.Millisecond)
-			if s.HoverLabel != "" {
-				r, ok := tt.Find(s.HoverLabel)
-				if !ok {
-					t.Fatalf("%s: no %q", s.ID, s.HoverLabel)
-				}
-				tt.Move(r.X+r.W*s.HoverX, r.Y+r.H*s.HoverY)
-				tt.Frame()
-				tt.Advance(250 * time.Millisecond)
-			}
-			tt.SetScale(2)
-			name := s.ID + "-light.png"
-			if dark {
-				name = s.ID + "-dark.png"
-			}
-			f, err := os.Create(filepath.Join(dir, name))
-			if err != nil {
-				t.Fatal(err)
-			}
-			if err := png.Encode(f, tt.Image()); err != nil {
-				t.Fatal(err)
-			}
-			f.Close()
+		st := NewState()
+		w := s.Width
+		if w == 0 {
+			w = 960
 		}
+		tt := ui.NewTesterWith(func(c *ui.Context) { shotFrame(c, s, st) }, w, s.Height, ui.TesterOptions{})
+		tt.Frame()
+		tt.Frame()
+		tt.Advance(500 * time.Millisecond)
+		if s.HoverLabel != "" {
+			r, ok := tt.Find(s.HoverLabel)
+			if !ok {
+				t.Fatalf("%s: no %q", s.ID, s.HoverLabel)
+			}
+			tt.Move(r.X+r.W*s.HoverX, r.Y+r.H*s.HoverY)
+			tt.Frame()
+			tt.Advance(250 * time.Millisecond)
+		}
+		tt.SetScale(2)
+		name := s.ID + "-light.png"
+		f, err := os.Create(filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := png.Encode(f, tt.Image()); err != nil {
+			t.Fatal(err)
+		}
+		f.Close()
 	}
 }

@@ -48,9 +48,6 @@ func (g Group) Title() string {
 	return ""
 }
 
-// AppearanceLabels are the theme choices: follow the system, light, dark.
-var AppearanceLabels = []string{"跟随系统", "浅色", "深色"}
-
 // View builds a page, every frame. A page's state lives in the closure
 // Build returned.
 type View func(c *ui.Context)
@@ -132,10 +129,6 @@ type PageContext interface {
 	RefreshGen() int          // bumped by the refresh button / ⌘R
 	Param(name string) string // a {name} of the page's Path
 	Query() url.Values        // the page's query (pair: ?server=&code=)
-	// Appearance is the theme choice, an index of AppearanceLabels; the
-	// shell applies it each frame, so pages read colors from c.Theme()
-	// and widgets.PaletteFor(c.Theme()).
-	Appearance() *int
 
 	Go(path string)         // push a page: "/trends", "/issues/CLIPAPP-26"
 	OpenIssue(ref string)   // Go("/issues/<ref>")

@@ -1,7 +1,7 @@
 // Package settings is the settings page (M4-6): projects and their ingest
 // keys, paired devices and pair codes, CLI and upload tokens, alert rules,
-// the ingest status, and the connection (server, appearance, system
-// notifications, disconnect).
+// the ingest status, and the connection (server, system notifications,
+// disconnect).
 //
 // Management needs an admin device: for member and viewer devices the
 // admin-only parts are not asked for and say so, and a 403 the server

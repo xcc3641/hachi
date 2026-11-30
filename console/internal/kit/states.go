@@ -203,8 +203,26 @@ func Dot(c *ui.Context, color ui.Color) ui.Element {
 	return d.Background(d.AnimateColor("dot", color, style.AnimMicro()))
 }
 
-// Chip is a small semantic label on a quiet tinted fill.
+// Chip is a small semantic label on a quiet tinted fill. When passed a theme
+// semantic color (Accent, Danger, Warning, Success, Info), it upgrades to the
+// matching high-contrast ink and subtle fill token so small text keeps AA
+// contrast on light surfaces.
 func Chip(c *ui.Context, text string, color ui.Color) ui.Element {
-	return ui.Text(c, text).FontSize(style.SizeTiny).FontWeight(600).Padding(1, 6).Radius(4).
-		TextColor(color).Background(color.Alpha(0.10)).SingleLine()
+	fg, bg := color, color.Alpha(0.10)
+	switch color {
+	case style.Accent, style.AccentInk, style.AccentInkStrong:
+		fg, bg = style.AccentInkStrong, style.AccentSubtle
+	case style.Danger:
+		fg, bg = style.Danger, style.DangerSubtle
+	case style.Warning:
+		fg, bg = style.Warning, style.WarningSubtle
+	case style.Success:
+		fg, bg = style.Success, style.SuccessSubtle
+	case style.Info:
+		fg, bg = style.Info, style.InfoSubtle
+	case style.TextMuted:
+		fg, bg = style.TextMuted, style.MutedSubtle
+	}
+	return ui.Text(c, text).FontSize(style.SizeTiny).FontWeight(600).Padding(2, 7).Radius(style.RadiusChip).
+		TextColor(fg).Background(bg).SingleLine()
 }

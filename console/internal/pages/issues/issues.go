@@ -419,7 +419,7 @@ func (s *list) tableView(c *ui.Context) {
 	}
 }
 
-// ToneColor is a tone in the current theme.
+// ToneColor is a tone's high-contrast ink color in the current theme.
 func ToneColor(c *ui.Context, tone Tone) ui.Color {
 	t := c.Theme()
 	switch tone {
@@ -432,7 +432,21 @@ func ToneColor(c *ui.Context, tone Tone) ui.Color {
 	case ToneMuted:
 		return t.TextMuted
 	}
-	return t.Accent
+	return style.AccentInkStrong
+}
+
+func toneColors(c *ui.Context, tone Tone) (fg, bg ui.Color) {
+	switch tone {
+	case ToneDanger:
+		return style.Danger, style.DangerSubtle
+	case ToneWarning:
+		return style.Warning, style.WarningSubtle
+	case ToneSuccess:
+		return style.Success, style.SuccessSubtle
+	case ToneMuted:
+		return style.TextMuted, style.MutedSubtle
+	}
+	return style.AccentInkStrong, style.AccentSubtle
 }
 
 // Pill is a small rounded badge in a tone.
@@ -441,12 +455,13 @@ func Pill(c *ui.Context, label string, tone Tone) ui.Element { return PillOn(c, 
 // PillOn is a Pill on a selected table row: in the accent's text color,
 // which every tone lacks contrast against.
 func PillOn(c *ui.Context, label string, tone Tone, selected bool) ui.Element {
-	col := ToneColor(c, tone)
+	fg, bg := toneColors(c, tone)
 	if selected {
-		col = c.Theme().AccentText
+		fg = c.Theme().AccentText
+		bg = fg.Alpha(0.18)
 	}
-	return ui.Row(c).Gap(5).Padding(2, 7).Radius(style.RadiusChip).AlignItems(ui.Center).Background(col.Alpha(0.1)).Shrink(0).Children(func() {
-		ui.Box(c).Size(6, 6).Radius(3).Background(col)
-		ui.Text(c, label).NoWrap().FontSize(11).FontWeight(600).TextColor(col)
+	return ui.Row(c).Gap(5).Padding(2, 7).Radius(style.RadiusChip).AlignItems(ui.Center).Background(bg).Shrink(0).Children(func() {
+		ui.Box(c).Size(6, 6).Radius(3).Background(fg)
+		ui.Text(c, label).NoWrap().FontSize(11).FontWeight(600).TextColor(fg)
 	})
 }

@@ -90,7 +90,7 @@ func ProjectSwitcher(c *ui.Context, projects []api.Project, slug *string, open *
 		}
 	}
 	btn := ui.ButtonBase(c).Label("项目").Padding(6, 8).Gap(10).AlignItems(ui.Center).Radius(style.RadiusControl).
-		Background(t.Background).Border(1, style.Hairline(t)).Shadow(0, 1, 2, 0, ui.RGBA(0, 0, 0, 0.04)).
+		Background(t.Background).Border(1, style.Hairline(t)).Shadow(0, 1, 2, 0, style.ShadowControl).
 		Transition(style.TransitionHover())
 	if btn.Hovered() || *open {
 		btn.Background(t.SurfaceHover)
@@ -123,7 +123,7 @@ func ProjectSwitcher(c *ui.Context, projects []api.Project, slug *string, open *
 						ui.Text(c, projectName(p)).FontSize(style.SizeBody).SingleLine().Grow(1).MinWidth(0)
 						ui.Text(c, p.Slug).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine()
 						if slugP == cur.Slug {
-							ui.Icon(c, IconCheck).Size(14, 14).TextColor(t.Accent)
+							ui.Icon(c, IconCheck).Size(14, 14).TextColor(style.AccentInk)
 						} else {
 							ui.Box(c).Size(14, 14)
 						}

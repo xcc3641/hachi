@@ -150,10 +150,6 @@ func TestLive(t *testing.T) {
 	h.until("custom", h.hasText("开始日期"))
 	shot(t, h, "6-custom-range-light.png")
 	h.click("7 天")
-	h.a.SetAppearance(2)
-	h.tt.Frame()
-	shot(t, h, "6-overview-dark.png")
-	h.a.SetAppearance(0)
 
 	// 5a. A deep link while the app runs.
 	h.a.OpenURL("hachi://issue/DEMO-1")

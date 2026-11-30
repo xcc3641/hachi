@@ -112,8 +112,11 @@ func Breadcrumbs(c *ui.Context, bs []api.Breadcrumb, tz *time.Location) {
 	ui.Column(c).Selectable().Children(func() {
 		for i, b := range bs {
 			col := issues.ToneColor(c, issues.LevelTone(b.Level))
-			if b.Level == "" || b.Level == api.LevelInfo || b.Level == api.LevelDebug {
-				col = t.Accent
+			switch b.Level {
+			case api.LevelInfo:
+				col = style.Info
+			case "", api.LevelDebug:
+				col = t.TextMuted
 			}
 			ui.Row(c.Key(i)).Gap(10).AlignItems(ui.Stretch).Children(func() {
 				ui.Text(c, time.UnixMilli(b.TS).In(tz).Format("01-02 15:04:05")).Font("monospace").FontSize(11).TextColor(t.TextMuted).Width(96).Shrink(0).Padding(3, 0)
