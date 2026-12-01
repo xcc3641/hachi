@@ -76,7 +76,7 @@ func build(pc nav.PageContext) nav.View {
 }
 
 var columns = []ui.TableColumn{
-	{Title: "用户", ID: "id", Width: 170, MinWidth: 100},
+	{Title: "用户", ID: "id", Width: 196, MinWidth: 120},
 	{Title: "已识别", ID: "identified", Width: 64, MinWidth: 50},
 	{Title: "首次活跃", ID: "first", Width: 130, MinWidth: 90},
 	{Title: "最近活跃", ID: "last", Width: 110, MinWidth: 80},
@@ -150,7 +150,12 @@ func (s *state) tableView(c *ui.Context, items []api.Person) {
 		}
 		switch col {
 		case 0:
-			ui.Text(c, p.DistinctID).SingleLine().Font("monospace").FontSize(12)
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+				if p.DistinctID != "" {
+					kit.UserAvatar(c, p.DistinctID, 20)
+				}
+				ui.Text(c, p.DistinctID).SingleLine().Font("monospace").FontSize(12)
+			})
 		case 1:
 			if p.Identified {
 				ui.Text(c, "是").SingleLine()

@@ -149,7 +149,10 @@ func (s *state) profile(c *ui.Context) {
 	t := c.Theme()
 	tz := s.pc.TZ()
 	kit.Card(c, func() {
-		ui.Text(c, s.id).FontWeight(650).FontSize(16).Font("monospace").Selectable()
+		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
+			kit.UserAvatar(c, s.id, 32)
+			ui.Text(c, s.id).FontWeight(650).FontSize(16).Font("monospace").Selectable().Grow(1).MinWidth(0)
+		})
 		s.person.View(c, func(p *api.Person) {
 			if p.DistinctID != s.id {
 				ui.Text(c, "这是 "+p.DistinctID+" 的匿名 id").FontSize(12).TextColor(t.TextMuted)
@@ -184,9 +187,12 @@ func (s *state) profile(c *ui.Context) {
 		if len(p.Aliases) == 0 {
 			ui.Text(c, "没有归并进来的匿名 id").FontSize(12).TextColor(t.TextMuted)
 		}
-		ui.Column(c).Gap(2).Selectable().Children(func() {
+		ui.Column(c).Gap(4).Selectable().Children(func() {
 			for i, a := range p.Aliases {
-				ui.Text(c.Key(i), a).Font("monospace").FontSize(12)
+				ui.Row(c.Key(i)).Gap(6).AlignItems(ui.Center).Children(func() {
+					kit.UserAvatar(c, a, 16)
+					ui.Text(c, a).Font("monospace").FontSize(12)
+				})
 			}
 		})
 	}).Label("别名")

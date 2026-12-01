@@ -241,8 +241,8 @@ func sparks(c *ui.Context, _ *State) {
 var tableColumns = []ui.TableColumn{
 	{Title: "时间", Width: 220, MinWidth: 120},
 	{Title: "事件", Width: 130, MinWidth: 80},
-	{Title: "用户", Width: 110, MinWidth: 80},
-	{Title: "平台", Width: 80, MinWidth: 60},
+	{Title: "用户", Width: 132, MinWidth: 96},
+	{Title: "平台", Width: 94, MinWidth: 64},
 	{Title: "版本", Width: 100, MinWidth: 60},
 	{Title: "属性", MinWidth: 120},
 }
@@ -275,7 +275,10 @@ func (g *State) tableTab(c *ui.Context) {
 			case 1:
 				ui.Text(c, e.Name).SingleLine()
 			case 2:
-				ui.Text(c, e.User).SingleLine().Font(mono).FontSize(12)
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					kit.UserAvatar(c, e.User, 18)
+					ui.Text(c, e.User).SingleLine().Font(mono).FontSize(12)
+				})
 			case 3:
 				muted := t.TextMuted
 				if row == g.tableRow {

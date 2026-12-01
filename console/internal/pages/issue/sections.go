@@ -31,7 +31,17 @@ func (s *State) detailTab(c *ui.Context, ev *api.CrashEvent) {
 			ui.Column(c).Gap(4).Children(func() {
 				section(c, "用户")
 				ui.Column(c).Gap(2).Selectable().Children(func() {
-					kv(c, "distinct_id", orDash(ev.DistinctID))
+					if ev.DistinctID != "" {
+						ui.Row(c).Gap(12).Padding(2, 0).AlignItems(ui.Center).Children(func() {
+							kvKey(c, "distinct_id")
+							ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).Shrink(1).MinWidth(0).Children(func() {
+								kit.UserAvatar(c, ev.DistinctID, 18)
+								ui.Text(c, ev.DistinctID).FontSize(12).Font("monospace").Grow(1).Shrink(1).MinWidth(0).MaxLines(1)
+							})
+						})
+					} else {
+						kv(c, "distinct_id", "—")
+					}
 					kv(c, "session_id", orDash(ev.SessionID))
 				})
 			})

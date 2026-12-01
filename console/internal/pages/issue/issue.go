@@ -493,8 +493,9 @@ func (s *State) timelineTab(c *ui.Context, ev *api.CrashEvent) {
 		return
 	}
 	ui.Row(c).Gap(16).AlignItems(ui.Center).Children(func() {
-		ui.Row(c).Gap(6).AlignItems(ui.Baseline).Children(func() {
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, "用户").FontSize(12).TextColor(t.TextMuted)
+			kit.UserAvatar(c, who, 18)
 			ui.Text(c, who).Font("monospace").FontSize(12).Selectable()
 		})
 		if ev.SessionID != "" {
