@@ -548,7 +548,14 @@ func (s *state) usersChart(c *ui.Context) {
 func (s *state) eventsChart(c *ui.Context) {
 	half(c, "事件量图", func() {
 		s.events.View(c, func(v trend) {
-			d := widgets.FromTrends(*v.V, s.pc.TZ()).Bars(true)
+			r := *v.V
+			r.Series = slices.Clone(r.Series)
+			for i := range r.Series {
+				if b := r.Series[i].Breakdown; b != "" && b != "$other" {
+					r.Series[i].Breakdown = kit.PlatformBreakdownLabel(b)
+				}
+			}
+			d := widgets.FromTrends(r, s.pc.TZ()).Bars(true)
 			d.Title = "事件量 · 按平台"
 			d.Icon = kit.IconChartColumn
 			widgets.BarChart(c, &s.bars, d)

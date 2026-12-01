@@ -54,6 +54,8 @@ func (s *State) detailTab(c *ui.Context, ev *api.CrashEvent) {
 							shown := v
 							if (strings.EqualFold(k, "country") || k == "geo.country_code") && v != "" {
 								shown = kit.CountryLabel(v)
+							} else if (strings.EqualFold(k, "platform") || strings.EqualFold(k, "os.name")) && v != "" {
+								shown = kit.PlatformLabel(v)
 							}
 							kvKey(c, k)
 							ui.Text(c, shown).FontSize(12).Font("monospace").Grow(1).Shrink(1).MinWidth(0).MaxLines(1)

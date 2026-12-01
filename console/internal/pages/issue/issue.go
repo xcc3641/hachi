@@ -120,7 +120,11 @@ func (s *State) header(c *ui.Context, is *api.Issue) {
 			issues.Pill(c, label, tone)
 			issues.Pill(c, string(is.Level), issues.LevelTone(is.Level))
 			if is.Platform != "" {
-				ui.Text(c, is.Platform).FontSize(12).TextColor(t.TextMuted)
+				pm := kit.LookupPlatform(is.Platform)
+				ui.Row(c).Gap(5).AlignItems(ui.Center).Shrink(0).Children(func() {
+					ui.Icon(c, pm.Icon).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted).Shrink(0)
+					ui.Text(c, pm.Label).FontSize(12).TextColor(t.TextMuted)
+				})
 			}
 			ui.Spacer(c)
 			if s.busy {

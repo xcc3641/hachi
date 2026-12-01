@@ -277,7 +277,15 @@ func (g *State) tableTab(c *ui.Context) {
 			case 2:
 				ui.Text(c, e.User).SingleLine().Font(mono).FontSize(12)
 			case 3:
-				ui.Text(c, e.Platform).SingleLine()
+				muted := t.TextMuted
+				if row == g.tableRow {
+					muted = t.AccentText
+				}
+				pm := kit.LookupPlatform(e.Platform)
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					ui.Icon(c, pm.Icon).Size(kit.IconSM, kit.IconSM).TextColor(muted).Shrink(0)
+					ui.Text(c, pm.Label).SingleLine()
+				})
 			case 4:
 				ui.Text(c, e.Version).SingleLine()
 			case 5:

@@ -291,7 +291,15 @@ func (s *state) row(c *ui.Context, r anakit.TimelineRow) {
 		ui.Text(c, "事件").FontSize(11).TextColor(t.TextMuted).Width(40).Shrink(0)
 		ui.Text(c, e.Name).SingleLine().Width(140).Shrink(0)
 		ui.Text(c, anakit.PropSummary(e.Props, 4, 24, 110)).SingleLine().Font("monospace").FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
-		ui.Text(c, join(e.Platform, e.AppVersion)).FontSize(11).TextColor(t.TextMuted).NoWrap().Shrink(0)
+		if e.Platform != "" {
+			pm := kit.LookupPlatform(e.Platform)
+			ui.Row(c).Gap(5).AlignItems(ui.Center).Shrink(0).Children(func() {
+				ui.Icon(c, pm.Icon).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted).Shrink(0)
+				ui.Text(c, join(pm.Label, e.AppVersion)).FontSize(11).TextColor(t.TextMuted).NoWrap().Shrink(0)
+			})
+		} else if e.AppVersion != "" {
+			ui.Text(c, e.AppVersion).FontSize(11).TextColor(t.TextMuted).NoWrap().Shrink(0)
+		}
 	})
 }
 
