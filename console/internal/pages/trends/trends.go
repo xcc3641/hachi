@@ -225,8 +225,14 @@ func (s *state) controls(c *ui.Context, span time.Duration) {
 
 func (s *state) chartView(c *ui.Context, sp spec, r *api.TrendsResponse) {
 	tz := s.pc.TZ()
+	pal := widgets.PaletteFor(c.Theme())
 	bd := filterbar.ParseProp(sp.Breakdown)
 	d := widgets.FromTrends(formatBreakdown(*r, bd), tz)
+	if bd.Kind == api.PropColumn && bd.Name == api.ColumnPlatform && len(sp.Events) <= 1 {
+		for i := range d.Series {
+			d.Series[i].Color = kit.PlatformColor(d.Series[i].Name, pal.Muted)
+		}
+	}
 	if sp.Measure == api.MeasurePerUser {
 		d.Kind = widgets.Decimal
 	}

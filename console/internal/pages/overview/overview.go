@@ -563,27 +563,41 @@ func (s *state) usersChart(c *ui.Context) {
 		kit.CardHeader(c, kit.IconMetricUsers, title, right)
 
 		if mode == 0 {
+			pal := widgets.PaletteFor(c.Theme())
 			s.usersByPlatform.View(c, func(v trend) {
 				norm := NormalizePlatformTrends(v.V, true)
 				d := widgets.FromTrends(norm, s.pc.TZ())
+				for i := range d.Series {
+					d.Series[i].Color = kit.PlatformColor(d.Series[i].Name, pal.Muted)
+				}
 				d.Area = true
 				widgets.LineChart(c, &s.platLine, d)
 			})
 			return
 		}
 
+		pal := widgets.PaletteFor(c.Theme())
 		s.users.View(c, func(v trend) {
 			d := widgets.FromTrends(*v.V, s.pc.TZ())
 			d.Area = true
 			if src == nav.SourceAll {
 				for i := range d.Series {
-					d.Series[i].Name = nav.SourceLabel(api.Source(d.Series[i].Name)) // the breakdown value
+					srcVal := api.Source(d.Series[i].Name)
+					d.Series[i].Name = nav.SourceLabel(srcVal) // the breakdown value
+					if srcVal == api.SourceWeb {
+						d.Series[i].Color = kit.PlatformColor("web", pal.Muted)
+					} else {
+						d.Series[i].Color = pal.Color(0)
+					}
 				}
 				widgets.LineChart(c, &s.line, d)
 				return
 			}
 			if len(d.Series) > 0 {
 				d.Series[0].Name = "活跃用户"
+				if src == api.SourceWeb {
+					d.Series[0].Color = kit.PlatformColor("web", pal.Muted)
+				}
 			}
 			if pv, ok := s.usersPrev.Value(); ok && pv.V != nil && s.usersPrev.Phase() != kit.Failed {
 				p := widgets.FromTrends(*pv.V, s.pc.TZ())
@@ -628,7 +642,7 @@ func (s *state) usersPlatformCard(c *ui.Context) {
 					Label: kit.PlatformLabel("web"),
 					Users: split.WebTotal,
 					Share: 1,
-				}, pal.Color(0), "官网活跃", true)
+				}, kit.PlatformColor("web", pal.Muted), "官网活跃", true)
 
 			case nav.SourceAll:
 				kit.CardHeader(c, kit.IconMetricUsers, "平台分布", nil)
@@ -646,8 +660,8 @@ func (s *state) usersPlatformCard(c *ui.Context) {
 						ui.Text(c, "这段时间暂无 App 活跃用户").FontSize(style.SizeSmall).TextColor(pal.Muted).Padding(4, 6)
 					} else {
 						ui.Column(c).Gap(2).Children(func() {
-							for i, row := range split.App {
-								platformRow(c.Key("app-"+row.Label), row, pal.ColorFor(i, row.Label), "App 活跃", true)
+							for _, row := range split.App {
+								platformRow(c.Key("app-"+row.Label), row, kit.PlatformColor(row.Raw, pal.Muted), "App 活跃", true)
 							}
 						})
 						if split.AppOverlap > 0 {
@@ -672,7 +686,7 @@ func (s *state) usersPlatformCard(c *ui.Context) {
 							Label: kit.PlatformLabel("web"),
 							Users: split.WebTotal,
 							Share: 1,
-						}, pal.Color(1), "官网独立访客", false)
+						}, kit.PlatformColor("web", pal.Muted), "官网独立访客", false)
 					}
 				})
 
@@ -690,8 +704,8 @@ func (s *state) usersPlatformCard(c *ui.Context) {
 					return
 				}
 				ui.Column(c).Gap(4).Children(func() {
-					for i, row := range split.App {
-						platformRow(c.Key(row.Label), row, pal.ColorFor(i, row.Label), "App 活跃", true)
+					for _, row := range split.App {
+						platformRow(c.Key(row.Label), row, kit.PlatformColor(row.Raw, pal.Muted), "App 活跃", true)
 					}
 					if split.AppOverlap > 0 {
 						ui.Text(c, "跨端用户计入各自平台，总计已去重").
@@ -739,6 +753,7 @@ func platformRow(c *ui.Context, row PlatformRow, col ui.Color, scope string, sho
 }
 
 func (s *state) eventsChart(c *ui.Context) {
+	pal := widgets.PaletteFor(c.Theme())
 	half(c, "事件量图", func() {
 		s.events.View(c, func(v trend) {
 			r := *v.V
@@ -749,6 +764,9 @@ func (s *state) eventsChart(c *ui.Context) {
 				}
 			}
 			d := widgets.FromTrends(r, s.pc.TZ()).Bars(true)
+			for i := range d.Series {
+				d.Series[i].Color = kit.PlatformColor(d.Series[i].Name, pal.Muted)
+			}
 			d.Title = "事件量 · 按平台"
 			d.Icon = kit.IconChartColumn
 			widgets.BarChart(c, &s.bars, d)

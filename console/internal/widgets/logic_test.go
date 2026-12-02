@@ -561,6 +561,11 @@ func TestRampContrast(t *testing.T) {
 	if p.ColorFor(3, "其他") != p.Muted || p.ColorFor(3, "app_open · 其他") != p.Muted || p.ColorFor(3, "x") != p.Series[3] {
 		t.Error("ColorFor")
 	}
+	if p.SeriesColor(0, Series{Name: "Android", Color: p.Series[2]}) != p.Series[2] ||
+		p.SeriesColor(0, Series{Name: "Android"}) != p.Series[0] ||
+		p.SeriesColor(0, Series{Name: "其他"}) != p.Muted {
+		t.Error("SeriesColor")
+	}
 	if seqIndex(math.NaN(), 9) != 0 || seqIndex(2, 9) != 8 || seqIndex(0.5, 9) != 4 {
 		t.Error("seqIndex")
 	}

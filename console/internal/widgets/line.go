@@ -68,7 +68,7 @@ func LineChart(c *ui.Context, s *LineState, d LineData) ui.Element {
 			legend = func() {
 				items := make([]LegendItem, 0, len(d.Series)+1)
 				for k, se := range d.Series {
-					items = append(items, LegendItem{Name: se.Name, Color: pal.ColorFor(k, d.Series[k].Name), Hidden: !visible(k)})
+					items = append(items, LegendItem{Name: se.Name, Color: pal.SeriesColor(k, se), Hidden: !visible(k)})
 				}
 				if hasCmp {
 					items = append(items, LegendItem{Name: cmpName, Color: pal.Muted, Dashed: true, Hidden: !showCmp})
@@ -227,7 +227,7 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 					}
 					cmpCol := pal.Muted.Alpha(0.68)
 					if len(d.Series) > 1 {
-						cmpCol = pal.ColorFor(k, d.Series[k].Name).Alpha(0.5)
+						cmpCol = pal.SeriesColor(k, d.Series[k]).Alpha(0.5)
 					}
 					p.StrokePath(chart.Line(r, xs, s.cmpYs[k], curve).Cap(ui.RoundCap).Join(ui.RoundJoin).Dash(0, 4, 4), 1.5, cmpCol)
 				}
@@ -236,7 +236,7 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 				if !visible(k) {
 					continue
 				}
-				col := pal.ColorFor(k, d.Series[k].Name)
+				col := pal.SeriesColor(k, d.Series[k])
 				if d.Area {
 					topA := areaAlpha(visCount)
 					p.FillPathGradient(
@@ -263,7 +263,7 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 			if math.IsNaN(v) {
 				continue
 			}
-			col := pal.ColorFor(k, d.Series[k].Name)
+			col := pal.SeriesColor(k, d.Series[k])
 			chart.Point(c, hoverX, s.ys[k][i], 16, 16).Radius(8).Background(col.Alpha(0.2)).PassThrough()
 			chart.Point(c, hoverX, s.ys[k][i], 9, 9).Radius(4.5).Background(col).
 				Border(2, pal.Plot).PassThrough()
@@ -280,10 +280,10 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 		})
 		rows := make([]tipRow, 0, 2*len(vals))
 		for _, v := range vals {
-			rows = append(rows, tipRow{Color: pal.ColorFor(v.k, d.Series[v.k].Name), Name: d.Series[v.k].Name, Value: d.Kind.Full(v.v)})
+			rows = append(rows, tipRow{Color: pal.SeriesColor(v.k, d.Series[v.k]), Name: d.Series[v.k].Name, Value: d.Kind.Full(v.v)})
 			if showCmp && v.k < len(d.Compare) {
 				if cv := d.Compare[v.k].at(i); !math.IsNaN(cv) {
-					rows = append(rows, tipRow{Color: pal.ColorFor(v.k, d.Series[v.k].Name), Dashed: true, Name: cmpName, Value: d.Kind.Full(cv)})
+					rows = append(rows, tipRow{Color: pal.SeriesColor(v.k, d.Series[v.k]), Dashed: true, Name: cmpName, Value: d.Kind.Full(cv)})
 				}
 			}
 		}
