@@ -745,7 +745,7 @@ func (s *session) topBar(c *ui.Context) {
 		if _, loaded := s.projects.Value(); loaded {
 			s.scopeFilter(c, cur)
 		}
-		if !global && kit.RangePicker(c, &s.rng, a.now) {
+		if (!global || (cur != nil && cur.ShowRange)) && kit.RangePicker(c, &s.rng, a.now) {
 			if it := s.item(); it != nil && s.rng.Preset != nav.Custom && string(s.rng.Preset) != it.Range {
 				it.Range = string(s.rng.Preset)
 				a.saveConfig()

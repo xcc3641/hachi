@@ -194,3 +194,22 @@ func TestFilterHasActiveAndReset(t *testing.T) {
 		t.Fatalf("Reset() = %+v, want cleared filter keeping Variant=ja", r)
 	}
 }
+
+func TestProjectForIssue(t *testing.T) {
+	ps := []api.Project{
+		{ID: 1, Slug: "demo", Name: "Demo App"},
+		{ID: 2, Slug: "bare"},
+	}
+	if p, name := ProjectForIssue("demo", ps); p.ID != 1 || name != "Demo App" {
+		t.Errorf("known: %+v %q", p, name)
+	}
+	if p, name := ProjectForIssue("bare", ps); p.ID != 2 || name != "bare" {
+		t.Errorf("nameless: %+v %q", p, name)
+	}
+	if p, name := ProjectForIssue("unknown", ps); p.Slug != "unknown" || name != "unknown" {
+		t.Errorf("unknown: %+v %q", p, name)
+	}
+	if req := (Filter{}).Request("", 10, 20, ""); req.Project != "" {
+		t.Errorf("all-projects request project = %q, want empty", req.Project)
+	}
+}

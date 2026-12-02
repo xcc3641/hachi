@@ -32,7 +32,24 @@ var Page = nav.Page{
 	Links:   []string{"project/{project}/issues"},
 	Sources: nav.SourcesCrash,
 	Build: func(pc nav.PageContext) nav.View {
-		s := newList(pc)
+		s := newList(pc, false)
+		return s.view
+	},
+}
+
+// AllPage is the cross-project issue inbox placed under 总览 in the sidebar:
+// it queries GET /v1/issues with project="" (all projects visible to the token),
+// shows a project badge column, and switches to the issue's project on click.
+var AllPage = nav.Page{
+	ID:        "all-issues",
+	Title:     "全部 Issues",
+	Icon:      kit.IconIssues,
+	Group:     nav.GroupHome,
+	Global:    true,
+	ShowRange: true,
+	Links:     []string{"issues"},
+	Build: func(pc nav.PageContext) nav.View {
+		s := newList(pc, true)
 		return s.view
 	},
 }
@@ -45,10 +62,12 @@ func CanChange(pc nav.PageContext) bool {
 
 // list is the page's state.
 type list struct {
-	pc     nav.PageContext
-	filter Filter
-	search string // the search box, applied to filter.Query after SearchDelay
-	edited time.Time
+	pc          nav.PageContext
+	allProjects bool
+	projectSlug string // optional project filter when allProjects is true ("" = all)
+	filter      Filter
+	search      string // the search box, applied to filter.Query after SearchDelay
+	edited      time.Time
 
 	first *kit.Resource[*api.IssueListResponse]
 	base  *api.IssueListResponse // the first page the rows start from
@@ -63,8 +82,8 @@ type list struct {
 	busy   bool // a bulk change is running
 }
 
-func newList(pc nav.PageContext) *list {
-	s := &list{pc: pc, cursor: -1, picked: map[int64]bool{}}
+func newList(pc nav.PageContext, allProjects bool) *list {
+	s := &list{pc: pc, allProjects: allProjects, cursor: -1, picked: map[int64]bool{}}
 	s.first = &kit.Resource[*api.IssueListResponse]{
 		EmptyText: "这个范围内没有 issue",
 		Empty:     func(r *api.IssueListResponse) bool { return len(r.Issues) == 0 },
@@ -86,26 +105,45 @@ func newList(pc nav.PageContext) *list {
 
 func (s *list) request(cursor string) api.IssueListRequest {
 	from, to := s.pc.Range().Ms(time.Now(), s.pc.TZ())
-	return s.filter.Request(s.pc.Project().Slug, from, to, cursor)
+	proj := s.projectSlug
+	if !s.allProjects {
+		proj = s.pc.Project().Slug
+	}
+	return s.filter.Request(proj, from, to, cursor)
+}
+
+func (s *list) openIssue(is api.Issue) {
+	if s.allProjects && is.Project != "" {
+		s.pc.SetProject(is.Project)
+	}
+	s.pc.OpenIssue(is.ShortID)
 }
 
 func (s *list) view(c *ui.Context) {
 	pc := s.pc
-	if pc.Project() == nil {
+	if !s.allProjects && pc.Project() == nil {
 		kit.EmptyState(c, "没有项目")
 		return
 	}
-	s.filter.Variant = pc.Variant()
-	if r, ok := takePending(); ok {
-		s.filter = Filter{Release: r, Variant: pc.Variant()}
-		s.search = ""
+	if !s.allProjects {
+		s.filter.Variant = pc.Variant()
+		if r, ok := takePending(); ok {
+			s.filter = Filter{Release: r, Variant: pc.Variant()}
+			s.search = ""
+		}
+	} else {
+		s.filter.Variant = ""
 	}
 	s.debounce(c)
 	req := s.request("")
 	s.first.Fetch = func(ctx context.Context, cl *client.Client) (*api.IssueListResponse, error) {
 		return cl.Issues(ctx, req)
 	}
-	s.first.Use(c, pc, pc.Project().Slug, pc.Range().Key(), s.filter.Key())
+	scopeKey := "all:" + s.projectSlug
+	if !s.allProjects {
+		scopeKey = pc.Project().Slug
+	}
+	s.first.Use(c, pc, scopeKey, pc.Range().Key(), s.filter.Key())
 	if v, ok := s.first.Value(); ok && v != s.base {
 		s.base, s.rows, s.next, s.more = v, append([]api.Issue(nil), v.Issues...), v.NextCursor, false
 		s.gen++
@@ -187,14 +225,42 @@ func (s *list) filterBar(c *ui.Context) {
 		}
 	})
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+		if s.allProjects {
+			opts := []string{"全部项目"}
+			slugs := []string{""}
+			curLabel := "全部项目"
+			for _, p := range s.pc.Projects() {
+				if p.Disabled {
+					continue
+				}
+				lbl := p.Name
+				if lbl == "" {
+					lbl = p.Slug
+				}
+				opts = append(opts, lbl)
+				slugs = append(slugs, p.Slug)
+				if p.Slug == s.projectSlug {
+					curLabel = lbl
+				}
+			}
+			if ui.Select(c, &curLabel, opts).Label("项目").Width(148).Changed() {
+				for i, l := range opts {
+					if l == curLabel {
+						s.projectSlug = slugs[i]
+						break
+					}
+				}
+			}
+		}
 		if ui.SearchField(c, &s.search).Placeholder("搜索标题、culprit、短 ID").Label("搜索 issue").Grow(1).MinWidth(180).Changed() {
 			s.edited = c.Now()
 		}
 		ui.TextInput(c, &s.filter.Environment).Placeholder("环境").Label("环境").Width(132)
 		ui.TextInput(c, &s.filter.Release).Placeholder("版本（release，完整串）").Label("版本").Width(200)
-		if s.filter.HasActive(s.search) && ui.Button(c, "重置筛选").Clicked() {
+		if (s.filter.HasActive(s.search) || (s.allProjects && s.projectSlug != "")) && ui.Button(c, "重置筛选").Clicked() {
 			s.filter = s.filter.Reset()
 			s.search = ""
+			s.projectSlug = ""
 		}
 	})
 }
@@ -251,7 +317,7 @@ func (s *list) actionBar(c *ui.Context) {
 				s.pc.Toast("已复制 " + link)
 			}
 			if ui.PrimaryButton(c, "打开").Clicked() {
-				s.pc.OpenIssue(cur.ShortID)
+				s.openIssue(*cur)
 			}
 		}
 	})
@@ -360,6 +426,9 @@ func (s *list) columns() []ui.TableColumn {
 		{Title: "最近出现", Width: 86, MinWidth: 68},
 		{Title: "版本", Width: 150, MinWidth: 90},
 	}
+	if s.allProjects {
+		cols = append([]ui.TableColumn{{Title: "项目", Width: 126, MinWidth: 88}}, cols...)
+	}
 	if CanChange(s.pc) {
 		cols = append([]ui.TableColumn{{Title: "", ID: "pick", Width: 34, Fixed: true}}, cols...)
 	}
@@ -371,6 +440,7 @@ func (s *list) tableView(c *ui.Context) {
 	now := c.Now()
 	tz := s.pc.TZ()
 	can := CanChange(s.pc)
+	projects := s.pc.Projects()
 	s.table.Selected = &s.cursor
 	cols := s.columns()
 	tbl := ui.Table(c, &s.table, cols, len(s.rows), func(row, col int) {
@@ -388,6 +458,21 @@ func (s *list) tableView(c *ui.Context) {
 		muted := t.TextMuted
 		if row == s.cursor {
 			muted = t.AccentText
+		}
+		if s.allProjects {
+			if col == 0 {
+				proj, name := ProjectForIssue(is.Project, projects)
+				cell := ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).MinWidth(0).Cursor(ui.CursorPointer).Tooltip(is.Project)
+				cell.Children(func() {
+					kit.ProjectAvatar(c, proj, s.pc.ProjectIcon(is.Project), 18)
+					ui.Text(c, name).SingleLine().FontSize(12).FontWeight(500).MinWidth(0)
+				})
+				if cell.Clicked() {
+					s.openIssue(is)
+				}
+				return
+			}
+			col--
 		}
 		cell := ui.Column(c).Grow(1).MinWidth(0).Cursor(ui.CursorPointer)
 		if col == 5 || col == 6 {
@@ -439,12 +524,12 @@ func (s *list) tableView(c *ui.Context) {
 			}
 		})
 		if cell.Clicked() {
-			s.pc.OpenIssue(is.ShortID)
+			s.openIssue(is)
 		}
 	}).Grow(1).Label("issue 列表")
 	if tbl.Submitted() {
 		if cur := s.current(); cur != nil {
-			s.pc.OpenIssue(cur.ShortID)
+			s.openIssue(*cur)
 		}
 	}
 	if s.next != "" && len(s.rows) > 0 {

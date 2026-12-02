@@ -25,6 +25,7 @@ import (
 // All is the registry the app runs with.
 var All = nav.Registry{
 	home.Page,
+	issues.AllPage,
 	overview.Page,
 	trends.Page,
 	funnel.Page,

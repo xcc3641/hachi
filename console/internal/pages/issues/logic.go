@@ -224,6 +224,21 @@ func (f Filter) Reset() Filter {
 	return Filter{Variant: f.Variant}
 }
 
+// ProjectForIssue resolves an issue's project slug against the loaded project
+// list and returns the matching Project (synthesizing a slug-only fallback)
+// along with its display name.
+func ProjectForIssue(slug string, projects []api.Project) (api.Project, string) {
+	for _, p := range projects {
+		if p.Slug == slug {
+			if p.Name != "" {
+				return p, p.Name
+			}
+			return p, p.Slug
+		}
+	}
+	return api.Project{Slug: slug, Name: slug}, slug
+}
+
 // SearchDelay is the search box's debounce.
 const SearchDelay = 350 * time.Millisecond
 
