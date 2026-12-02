@@ -43,6 +43,7 @@ type state struct {
 	pc nav.PageContext
 
 	users, usersPrev   kit.Resource[trend]
+	usersByPlatform    kit.Resource[trend]
 	events, eventsPrev kit.Resource[trend]
 	top                kit.Resource[trend]
 	countries          kit.Resource[trend]
@@ -52,8 +53,10 @@ type state struct {
 	server             kit.Resource[serverAt]
 	me                 kit.Resource[*api.Me]
 
-	line widgets.LineState
-	bars widgets.BarState
+	userChartMode int
+	line          widgets.LineState
+	platLine      widgets.LineState
+	bars          widgets.BarState
 }
 
 // serverAt is /v1/server with this Mac's clock when it answered.
@@ -64,7 +67,7 @@ type serverAt struct {
 
 func build(pc nav.PageContext) nav.View {
 	s := &state{pc: pc}
-	for _, r := range []*kit.Resource[trend]{&s.users, &s.usersPrev, &s.events, &s.eventsPrev, &s.top, &s.countries} {
+	for _, r := range []*kit.Resource[trend]{&s.users, &s.usersPrev, &s.usersByPlatform, &s.events, &s.eventsPrev, &s.top, &s.countries} {
 		r.Poll = poll
 	}
 	s.issues.Poll, s.crash.Poll, s.ingest.Poll = poll, poll, poll
@@ -122,6 +125,7 @@ func (s *state) use(c *ui.Context, p *api.Project) {
 	trends(&s.users, false, users)
 	trends(&s.usersPrev, true, users)
 	byPlatform := &api.PropRef{Kind: api.PropColumn, Name: api.ColumnPlatform}
+	trends(&s.usersByPlatform, false, api.TrendsRequest{Series: all, Measure: api.MeasureUniqueUsers, Interval: iv, Breakdown: byPlatform, Limit: 10})
 	trends(&s.events, false, api.TrendsRequest{Series: all, Measure: api.MeasureCount, Interval: iv, Breakdown: byPlatform, Limit: 6})
 	trends(&s.eventsPrev, true, api.TrendsRequest{Series: all, Measure: api.MeasureCount, Interval: iv})
 	byName := &api.PropRef{Kind: api.PropColumn, Name: api.ColumnName}
@@ -162,24 +166,25 @@ func (s *state) view(c *ui.Context) {
 
 			ui.Row(c).Gap(16).AlignItems(ui.Stretch).Children(func() {
 				s.usersChart(c)
+				s.usersPlatformCard(c)
+			})
+
+			ui.Row(c).Gap(16).AlignItems(ui.Stretch).Children(func() {
 				s.eventsChart(c)
+				s.topEvents(c)
 			})
 
 			if p.Settings.GeoEnabled {
-				ui.Row(c).Gap(16).AlignItems(ui.Stretch).Children(func() {
-					s.topEvents(c)
-					s.countryDistribution(c).Grow(1).Basis(0).MinWidth(0)
-				})
 				if pc.Source() != api.SourceWeb {
-					s.recentIssuesFull(c)
+					ui.Row(c).Gap(16).AlignItems(ui.Stretch).Children(func() {
+						s.countryDistribution(c).Grow(1).Basis(0).MinWidth(0)
+						s.recentIssues(c)
+					})
+				} else {
+					s.countryDistribution(c)
 				}
 			} else if pc.Source() != api.SourceWeb {
-				ui.Row(c).Gap(16).AlignItems(ui.Stretch).Children(func() {
-					s.topEvents(c)
-					s.recentIssues(c)
-				})
-			} else {
-				s.topEvents(c)
+				s.recentIssuesFull(c)
 			}
 		}
 		s.systemFooter(c)
@@ -519,20 +524,67 @@ func half(c *ui.Context, label string, fn func()) {
 }
 
 func (s *state) usersChart(c *ui.Context) {
-	half(c, "活跃用户图", func() {
+	src := s.pc.Source()
+	// Under 全部, offer App 平台 vs 按来源 only when App has data; a Web-only
+	// project falls straight through to 按来源 so the chart is never blank.
+	hasAppPlatforms := true
+	if src == nav.SourceAll {
+		if pv, ok := s.usersByPlatform.Value(); ok && pv.V != nil {
+			hasAppPlatforms = len(NormalizePlatformTrends(pv.V, true).Series) > 0
+		}
+	}
+	canSplit := src == api.SourceApp || (src == nav.SourceAll && hasAppPlatforms)
+	mode := s.userChartMode
+	if !canSplit {
+		mode = 1
+	}
+
+	kit.Card(c, func() {
+		title := "活跃用户"
+		var right func()
+		switch {
+		case src == api.SourceApp:
+			if mode == 0 {
+				title = "活跃用户 · 按平台"
+			}
+			right = func() {
+				ui.Segmented(c, &s.userChartMode, "按平台", "总计").Label("活跃用户视图")
+			}
+		case src == nav.SourceAll && hasAppPlatforms:
+			if mode == 0 {
+				title = "App 活跃用户 · 按平台"
+			}
+			right = func() {
+				ui.Segmented(c, &s.userChartMode, "App 平台", "按来源").Label("活跃用户视图")
+			}
+		case src == nav.SourceAll && !hasAppPlatforms:
+			title = "官网活跃用户"
+		}
+		kit.CardHeader(c, kit.IconMetricUsers, title, right)
+
+		if mode == 0 {
+			s.usersByPlatform.View(c, func(v trend) {
+				norm := NormalizePlatformTrends(v.V, true)
+				d := widgets.FromTrends(norm, s.pc.TZ())
+				d.Area = true
+				widgets.LineChart(c, &s.platLine, d)
+			})
+			return
+		}
+
 		s.users.View(c, func(v trend) {
 			d := widgets.FromTrends(*v.V, s.pc.TZ())
-			d.Title = "活跃用户"
-			d.Icon = kit.IconMetricUsers
 			d.Area = true
-			if s.pc.Source() == nav.SourceAll {
+			if src == nav.SourceAll {
 				for i := range d.Series {
 					d.Series[i].Name = nav.SourceLabel(api.Source(d.Series[i].Name)) // the breakdown value
 				}
 				widgets.LineChart(c, &s.line, d)
 				return
 			}
-			d.Series[0].Name = "活跃用户"
+			if len(d.Series) > 0 {
+				d.Series[0].Name = "活跃用户"
+			}
 			if pv, ok := s.usersPrev.Value(); ok && pv.V != nil && s.usersPrev.Phase() != kit.Failed {
 				p := widgets.FromTrends(*pv.V, s.pc.TZ())
 				if len(p.Series) > 0 {
@@ -541,6 +593,147 @@ func (s *state) usersChart(c *ui.Context) {
 				d = d.WithCompare(p)
 			}
 			widgets.LineChart(c, &s.line, d)
+		})
+	}).Grow(3).Basis(0).MinWidth(0).Label("活跃用户图")
+}
+
+func (s *state) usersPlatformCard(c *ui.Context) {
+	t := c.Theme()
+	pal := widgets.PaletteFor(t)
+	src := s.pc.Source()
+
+	kit.Card(c, func() {
+		var overall *api.TrendsResponse
+		if uv, ok := s.users.Value(); ok && uv.V != nil {
+			overall = uv.V
+		}
+		s.usersByPlatform.View(c, func(v trend) {
+			split := BuildPlatformSplit(v.V, overall, src)
+			switch src {
+			case api.SourceWeb:
+				var right func()
+				if split.HasWeb {
+					right = func() {
+						ui.Text(c, "去重 "+widgets.FormatInt(split.WebTotal)+" 人").
+							FontSize(style.SizeTiny).FontFeatures(style.Tnum).TextColor(pal.Muted).NoWrap()
+					}
+				}
+				kit.CardHeader(c, kit.IconGlobe, "平台分布", right)
+				if !split.HasWeb {
+					kit.CompactEmptyState(c, kit.IconGlobe, "这段时间没有官网活跃访客")
+					return
+				}
+				platformRow(c.Key("web"), PlatformRow{
+					Raw:   "web",
+					Label: kit.PlatformLabel("web"),
+					Users: split.WebTotal,
+					Share: 1,
+				}, pal.Color(0), "官网活跃", true)
+
+			case nav.SourceAll:
+				kit.CardHeader(c, kit.IconMetricUsers, "平台分布", nil)
+				ui.Column(c).Gap(8).Children(func() {
+					// App section (never mixed with Web).
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+						ui.Icon(c, kit.SourceIcon(api.SourceApp)).Size(kit.IconSM, kit.IconSM).TextColor(pal.Muted).Shrink(0)
+						ui.Text(c, "App").FontSize(style.SizeSmall).FontWeight(600).TextColor(pal.Text).Grow(1).MinWidth(0)
+						if split.AppTotal > 0 {
+							ui.Text(c, "去重 "+widgets.FormatInt(split.AppTotal)+" 人").
+								FontSize(style.SizeTiny).FontFeatures(style.Tnum).TextColor(pal.Muted).NoWrap()
+						}
+					})
+					if len(split.App) == 0 {
+						ui.Text(c, "这段时间暂无 App 活跃用户").FontSize(style.SizeSmall).TextColor(pal.Muted).Padding(4, 6)
+					} else {
+						ui.Column(c).Gap(2).Children(func() {
+							for i, row := range split.App {
+								platformRow(c.Key("app-"+row.Label), row, pal.ColorFor(i, row.Label), "App 活跃", true)
+							}
+						})
+						if split.AppOverlap > 0 {
+							ui.Text(c, "跨端用户计入各自平台，App 总计已去重").
+								FontSize(style.SizeTiny).TextColor(pal.Muted).Padding(0, 6)
+						}
+					}
+
+					ui.Box(c).Height(1).Background(style.Hairline(t))
+
+					// Web section (independent visitors, separate denominator).
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+						ui.Icon(c, kit.SourceIcon(api.SourceWeb)).Size(kit.IconSM, kit.IconSM).TextColor(pal.Muted).Shrink(0)
+						ui.Text(c, "官网").FontSize(style.SizeSmall).FontWeight(600).TextColor(pal.Text).Grow(1).MinWidth(0)
+						ui.Text(c, "独立统计").FontSize(style.SizeTiny).TextColor(pal.Muted).NoWrap()
+					})
+					if !split.HasWeb {
+						ui.Text(c, "这段时间暂无官网活跃访客").FontSize(style.SizeSmall).TextColor(pal.Muted).Padding(4, 6)
+					} else {
+						platformRow(c.Key("web"), PlatformRow{
+							Raw:   "web",
+							Label: kit.PlatformLabel("web"),
+							Users: split.WebTotal,
+							Share: 1,
+						}, pal.Color(1), "官网独立访客", false)
+					}
+				})
+
+			default: // api.SourceApp
+				var right func()
+				if split.AppTotal > 0 {
+					right = func() {
+						ui.Text(c, "去重 "+widgets.FormatInt(split.AppTotal)+" 人").
+							FontSize(style.SizeTiny).FontFeatures(style.Tnum).TextColor(pal.Muted).NoWrap()
+					}
+				}
+				kit.CardHeader(c, kit.IconMetricUsers, "平台分布", right)
+				if len(split.App) == 0 {
+					kit.CompactEmptyState(c, kit.IconMetricUsers, "这段时间没有活跃用户数据")
+					return
+				}
+				ui.Column(c).Gap(4).Children(func() {
+					for i, row := range split.App {
+						platformRow(c.Key(row.Label), row, pal.ColorFor(i, row.Label), "App 活跃", true)
+					}
+					if split.AppOverlap > 0 {
+						ui.Text(c, "跨端用户计入各自平台，总计已去重").
+							FontSize(style.SizeTiny).TextColor(pal.Muted).Padding(2, 6, 0, 6)
+					}
+				})
+			}
+		})
+	}).Grow(2).Basis(0).MinWidth(280).Label("活跃用户平台分布")
+}
+
+// platformRow renders one platform's range-unique user count, optional share,
+// and a restrained horizontal bar matching the line chart's series color.
+func platformRow(c *ui.Context, row PlatformRow, col ui.Color, scope string, showShare bool) {
+	pal := widgets.PaletteFor(c.Theme())
+	shareText := FormatShare(row.Share)
+	tip := fmt.Sprintf("%s：%s 人（占%s %s）", row.Label, widgets.FormatInt(row.Users), scope, shareText)
+	if !showShare {
+		tip = fmt.Sprintf("%s：%s 人（%s，不与 App 合并）", row.Label, widgets.FormatInt(row.Users), scope)
+	}
+	el := ui.Column(c).Gap(6).Padding(6, 6).Radius(6).Transition(style.TransitionHover())
+	if el.Hovered() {
+		el.Background(pal.Text.Alpha(0.04))
+	}
+	el.Tooltip(tip).Label(tip).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Icon(c, kit.PlatformIcon(row.Raw)).Size(kit.IconSM, kit.IconSM).TextColor(pal.Muted).Shrink(0)
+			ui.Text(c, row.Label).SingleLine().Grow(1).MinWidth(0).FontSize(12.5).TextColor(pal.Text)
+			ui.Text(c, widgets.FormatInt(row.Users)).NoWrap().Shrink(0).TextAlign(ui.End).
+				FontSize(12.5).FontWeight(600).FontFeatures(style.Tnum).TextColor(pal.Text)
+			if showShare {
+				ui.Text(c, shareText).NoWrap().Width(46).Shrink(0).TextAlign(ui.End).
+					FontSize(12).FontFeatures(style.Tnum).TextColor(pal.Muted)
+			}
+		})
+		ui.Box(c).FillWidth().Height(5).Radius(2.5).Background(pal.Track).Children(func() {
+			bar := ui.Box(c.Key("bar")).FillHeight().Radius(2.5).Background(col)
+			if pct := float32(row.Share * 100); pct > 0 {
+				bar.WidthPercent(pct).MinWidth(2)
+			} else {
+				bar.Width(0)
+			}
 		})
 	})
 }
