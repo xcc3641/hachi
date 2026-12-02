@@ -64,6 +64,7 @@ const (
 	PathQuerySQL       = "/v1/query/sql"
 	PathQueryCrashFree = "/v1/query/crash-free"
 	PathQueryWeb       = "/v1/query/web" // added in M7
+	PathHomeSummary    = "/v1/home/summary"
 	PathPerson         = "/v1/persons/{id}"
 	PathPersonTimeline = "/v1/persons/{id}/timeline"
 	PathMetaEventNames = "/v1/meta/event-names"
@@ -154,6 +155,7 @@ var Routes = []Route{
 	{mPost, PathQuerySQL, AuthToken, RoleAdmin},
 	{mPost, PathQueryCrashFree, AuthToken, RoleViewer},
 	{mPost, PathQueryWeb, AuthToken, RoleViewer},
+	{mGet, PathHomeSummary, AuthToken, RoleViewer},
 	{mGet, PathPerson, AuthToken, RoleViewer},
 	{mGet, PathPersonTimeline, AuthToken, RoleViewer},
 	{mGet, PathMetaEventNames, AuthToken, RoleViewer},

@@ -87,6 +87,7 @@
 | `POST /v1/query/sql` | `token` | `admin` |
 | `POST /v1/query/crash-free` | `token` | `viewer` |
 | `POST /v1/query/web` | `token` | `viewer` |
+| `GET /v1/home/summary` | `token` | `viewer` |
 | `GET /v1/persons/{id}` | `token` | `viewer` |
 | `GET /v1/persons/{id}/timeline` | `token` | `viewer` |
 | `GET /v1/meta/event-names` | `token` | `viewer` |
@@ -543,6 +544,8 @@ curl -sS -i -X POST https://hachi.example.com/v1/batch \
 
 补充（M4-1，只增）：一个人在每个做过起始事件的桶里都进该桶的批次（不是「首次」）。只扫 `[from_ms, to_ms)`：超出范围最后一个桶、或桶起点晚于服务端当前时间的格子不出现（不是 0）；起点晚于当前时间的批次也不出现。
 
+补充（只增）：可选 `breakdown` 与 `limit`（默认 10，上限 50），目前支持 `{"kind":"column","name":"platform"}`（其他属性回 400 `invalid_request`）。传入 `breakdown` 时，响应仍保留总体 `cohorts`，并在 `breakdowns` 里按人数降序返回各分组的 `{breakdown, cohorts}`（空值归为 `$not_set`，超出 `limit` 的归为 `$other`）。
+
 <!-- sample: retention.request -->
 ```json
 {
@@ -991,6 +994,92 @@ GET /v1/meta/property-keys?project=clipapp&kind=event&event=export_done&limit=10
 }
 ```
 
+### 5.12 `GET /v1/home/summary`
+
+总览聚合接口：一次返回多个项目的今日 / 7 天 / 30 天去重活跃（DAU / WAU / MAU）、近 15 天日活序列（`days_ms` 与 `daily` 一一对应，今日在最后）、App 平台分布（按平台 DAU / WAU / MAU，不含 Web）、近 7 天新 issue / 回归数与最新版本无崩溃率。参数：`projects`（逗号分隔的项目 slug；空 = token 可见的全部启用项目，含范围外项目回 403）、`tz`（IANA 时区，默认 `Asia/Tokyo`）。默认排除内部测试用户（`$internal = true`）。
+
+<!-- sample: home_summary.query -->
+```http
+GET /v1/home/summary?projects=clipapp&tz=Asia%2FTokyo
+```
+
+<!-- sample: home_summary.response -->
+```json
+{
+  "tz": "Asia/Tokyo",
+  "now_ms": 1795748400000,
+  "days_ms": [
+    1794505200000,
+    1794591600000,
+    1794678000000,
+    1794764400000,
+    1794850800000,
+    1794937200000,
+    1795023600000,
+    1795110000000,
+    1795196400000,
+    1795282800000,
+    1795369200000,
+    1795455600000,
+    1795542000000,
+    1795628400000,
+    1795714800000
+  ],
+  "projects": [
+    {
+      "project": "clipapp",
+      "sources": [
+        {
+          "source": "app",
+          "dau": 420,
+          "wau": 1520,
+          "mau": 4810,
+          "daily": [
+            390,
+            405,
+            412,
+            398,
+            410,
+            425,
+            430,
+            415,
+            408,
+            418,
+            422,
+            435,
+            440,
+            438,
+            420
+          ],
+          "platforms": [
+            {
+              "platform": "ios",
+              "dau": 280,
+              "wau": 980,
+              "mau": 3100
+            },
+            {
+              "platform": "android",
+              "dau": 140,
+              "wau": 540,
+              "mau": 1710
+            }
+          ]
+        }
+      ],
+      "crash": {
+        "new_7d": 3,
+        "new_24h": 1,
+        "regressed_7d": 1,
+        "regressed_24h": 0,
+        "latest_version": "1.5.1 (27)",
+        "crash_free_rate": 0.996
+      }
+    }
+  ]
+}
+```
+
 ## 6. 崩溃
 
 鉴权：设备 / CLI token。读 `viewer`，改状态 `member`。
@@ -999,7 +1088,7 @@ issue 状态 `status`：`unresolved`、`resolved`、`ignored`、`regressed`（cr
 
 ### 6.1 `GET /v1/issues`
 
-参数：`project`（空 = token 能看的所有项目）、`status`（某个状态或 `all`；默认 `unresolved`，含 `regressed`）、`sort`（`last_seen` 默认 / `first_seen` / `count` / `user_count`）、`query`（标题 / culprit 子串，或一个完整短 ID）、`environment`、`release`（这个版本里出现过）、`level`（这一级及更严重）、`from_ms` / `to_ms`（`last_seen` 落在 `[from_ms, to_ms)`）、`cursor`、`limit`。`query` 也匹配短 ID 子串。
+参数：`project`（空 = token 能看的所有项目）、`status`（某个状态或 `all`；默认 `unresolved`，含 `regressed`）、`sort`（`last_seen` 默认 / `first_seen` / `count` / `user_count`）、`query`（标题 / culprit 子串，或一个完整短 ID）、`environment`、`release`（这个版本里出现过）、`variant`、`platform`（按平台或 OS 筛选，如 `ios` / `android` / `macos` / `flutter`，大小写不敏感，匹配 issue 平台或事件 `os` / `platform`）、`unhandled_only`（布尔，`true` 时仅返回含未捕获异常 `mechanism.handled = false` 事件的 issue）、`level`（这一级及更严重）、`from_ms` / `to_ms`（`last_seen` 落在 `[from_ms, to_ms)`）、`cursor`、`limit`。`query` 也匹配短 ID 子串。
 
 <!-- sample: issues.query -->
 ```http

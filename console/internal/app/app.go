@@ -73,6 +73,7 @@ type App struct {
 	snap   []snapEntry
 
 	switcher switcherState
+	palette  paletteState
 
 	// OnStateChange, if set, hears every state change of the current
 	// server's connection, as the menu enabling 断开连接.
@@ -520,6 +521,7 @@ func (a *App) View(c *ui.Context) {
 	}
 	s := a.cur
 	st := s.conn.Status()
+	a.handleShortcuts(c, st)
 	t := c.Theme()
 	ui.Column(c).Fill().Background(style.Canvas(t)).Children(func() {
 		ui.Column(c.Key("server:" + s.id)).Grow(1).Children(func() {
@@ -534,6 +536,7 @@ func (a *App) View(c *ui.Context) {
 		})
 	})
 	a.addDialog(c)
+	a.paletteDialog(c)
 	for _, ss := range a.sess {
 		ss.stopUnseen(a.frame)
 	}

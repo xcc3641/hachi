@@ -22,6 +22,7 @@ func init() {
 	queryVerbs["retention"] = queryRetention
 	queryVerbs["persons"] = queryPersons
 	queryVerbs["crash-free"] = queryCrashFree
+	queryVerbs["home"] = queryHome
 	register("persons", "one person over HTTP: show <id>, timeline <id>", func(args []string) int {
 		return personsMain(osEnv(), args)
 	})
@@ -187,6 +188,8 @@ func queryRetention(e *cliEnv, args []string) int {
 	ret := fl.String("return", "", "return event (default: any event)")
 	interval := fl.String("interval", "day", "day | week")
 	periods := fl.Int("periods", 0, "periods after the cohort (default 7 days / 8 weeks, max 60)")
+	by := fl.String("by", "", "break down by a property (currently: platform)")
+	limit := fl.Int("limit", 0, "breakdown values to keep (default 10, max 50)")
 	var cflt commonFilter
 	cflt.register(fl, "14d")
 	if _, ok := parseArgs(e, fl, args); !ok {
@@ -199,6 +202,14 @@ func queryRetention(e *cliEnv, args []string) int {
 	if *start == "" {
 		return e.fail(cf.json, usagef("--start is required"))
 	}
+	var bd *api.PropRef
+	if *by != "" {
+		p, err := parseProp(*by)
+		if err != nil {
+			return e.fail(cf.json, err)
+		}
+		bd = &p
+	}
 	f, loc, err := cflt.filter(e.now(), iv)
 	if err != nil {
 		return e.fail(cf.json, err)
@@ -208,7 +219,7 @@ func queryRetention(e *cliEnv, args []string) int {
 		return e.fail(cf.json, err)
 	}
 	f.Project = c.project
-	resp, err := c.c.Retention(e.ctx(), api.RetentionRequest{Filter: f, StartEvent: *start, ReturnEvent: *ret, Interval: iv, Periods: *periods})
+	resp, err := c.c.Retention(e.ctx(), api.RetentionRequest{Filter: f, StartEvent: *start, ReturnEvent: *ret, Interval: iv, Periods: *periods, Breakdown: bd, Limit: *limit})
 	if err != nil {
 		return e.fail(cf.json, err)
 	}
@@ -220,31 +231,43 @@ func queryRetention(e *cliEnv, args []string) int {
 }
 
 func printRetention(e *cliEnv, r *api.RetentionResponse, loc *time.Location) {
-	n := 0
-	for _, c := range r.Cohorts {
-		n = max(n, len(c.Retained))
-	}
-	header := []string{"cohort", "users"}
-	unit := "d"
-	if r.Interval == api.IntervalWeek {
-		unit = "w"
-	}
-	for k := 0; k < n; k++ {
-		header = append(header, unit+strconv.Itoa(k))
-	}
-	rows := make([][]string, len(r.Cohorts))
-	for i, c := range r.Cohorts {
-		row := []string{bucketLabel(c.StartMs, api.IntervalDay, loc), strconv.FormatInt(c.Users, 10)}
-		for k := 0; k < n; k++ {
-			cell := ""
-			if k < len(c.Retained) {
-				cell = strconv.FormatInt(c.Retained[k], 10) + " (" + pct(c.Retained[k], c.Users) + ")"
-			}
-			row = append(row, cell)
+	printTable := func(cohorts []api.RetentionCohort) {
+		n := 0
+		for _, c := range cohorts {
+			n = max(n, len(c.Retained))
 		}
-		rows[i] = row
+		header := []string{"cohort", "users"}
+		unit := "d"
+		if r.Interval == api.IntervalWeek {
+			unit = "w"
+		}
+		for k := 0; k < n; k++ {
+			header = append(header, unit+strconv.Itoa(k))
+		}
+		rows := make([][]string, len(cohorts))
+		for i, c := range cohorts {
+			row := []string{bucketLabel(c.StartMs, api.IntervalDay, loc), strconv.FormatInt(c.Users, 10)}
+			for k := 0; k < n; k++ {
+				cell := ""
+				if k < len(c.Retained) {
+					cell = strconv.FormatInt(c.Retained[k], 10) + " (" + pct(c.Retained[k], c.Users) + ")"
+				}
+				row = append(row, cell)
+			}
+			rows[i] = row
+		}
+		e.table(header, rows)
 	}
-	e.table(header, rows)
+	if len(r.Breakdowns) == 0 {
+		printTable(r.Cohorts)
+		return
+	}
+	fmt.Fprintln(e.stdout, "(all)")
+	printTable(r.Cohorts)
+	for _, g := range r.Breakdowns {
+		fmt.Fprintf(e.stdout, "\n%s\n", g.Breakdown)
+		printTable(g.Cohorts)
+	}
 }
 
 // --- persons ---
@@ -497,4 +520,67 @@ func printTimeline(e *cliEnv, r *api.TimelineResponse, loc *time.Location) {
 	if r.NextCursor != "" {
 		fmt.Fprintf(e.stdout, "\nnext page: --cursor %s\n", r.NextCursor)
 	}
+}
+
+// --- home summary ---
+
+func queryHome(e *cliEnv, args []string) int {
+	fl := flag.NewFlagSet("hachi query home", flag.ContinueOnError)
+	var cf connFlags
+	cf.register(fl, false)
+	projects := fl.String("projects", "", "comma-separated project slugs (empty = all visible enabled projects)")
+	tz := fl.String("tz", "", "IANA time zone (default Asia/Tokyo)")
+	if _, ok := parseArgs(e, fl, args); !ok {
+		return exitUsage
+	}
+	tzName, _, err := tzOf(*tz)
+	if err != nil {
+		return e.fail(cf.json, err)
+	}
+	c, err := e.connect(cf, false)
+	if err != nil {
+		return e.fail(cf.json, err)
+	}
+	resp, err := c.c.HomeSummary(e.ctx(), api.HomeSummaryRequest{Projects: strings.TrimSpace(*projects), TZ: tzName})
+	if err != nil {
+		return e.fail(cf.json, err)
+	}
+	if cf.json {
+		return e.printJSON(resp)
+	}
+	printHomeSummary(e, resp)
+	return exitOK
+}
+
+func printHomeSummary(e *cliEnv, r *api.HomeSummaryResponse) {
+	var rows [][]string
+	for _, p := range r.Projects {
+		crashCol := "-"
+		if p.Crash != nil {
+			cf := "-"
+			if p.Crash.CrashFreeRate != nil {
+				cf = strconv.FormatFloat(100*(*p.Crash.CrashFreeRate), 'f', 2, 64) + "%"
+			}
+			crashCol = fmt.Sprintf("new:%d reg:%d cf:%s", p.Crash.New7, p.Crash.Regressed7, cf)
+			if p.Crash.LatestVersion != "" {
+				crashCol += " (" + p.Crash.LatestVersion + ")"
+			}
+		}
+		for i, s := range p.Sources {
+			var plats []string
+			for _, pl := range s.Platforms {
+				plats = append(plats, fmt.Sprintf("%s:%d/%d/%d", pl.Platform, pl.DAU, pl.WAU, pl.MAU))
+			}
+			cStr := ""
+			if i == 0 {
+				cStr = crashCol
+			}
+			rows = append(rows, []string{
+				p.Project, string(s.Source),
+				strconv.FormatInt(s.DAU, 10), strconv.FormatInt(s.WAU, 10), strconv.FormatInt(s.MAU, 10),
+				orDash(strings.Join(plats, ", ")), cStr,
+			})
+		}
+	}
+	e.table([]string{"project", "source", "dau", "wau", "mau", "platforms (d/w/m)", "crash_7d"}, rows)
 }

@@ -34,12 +34,12 @@ func TestNormalizeIssueRef(t *testing.T) {
 }
 
 func TestIssueListRequest(t *testing.T) {
-	req, err := issueListRequest(fixedNow, tokyo, issueListFlags{status: "open", sort: "users", level: "ERROR", from: "2026-11-01", to: "2026-11-02", query: " boom ", limit: 10})
+	req, err := issueListRequest(fixedNow, tokyo, issueListFlags{status: "open", sort: "users", level: "ERROR", platform: " ios ", unhandledOnly: true, from: "2026-11-01", to: "2026-11-02", query: " boom ", limit: 10})
 	if err != nil {
 		t.Fatal(err)
 	}
 	from := time.Date(2026, 11, 1, 0, 0, 0, 0, tokyo).UnixMilli()
-	if req.Status != "unresolved" || req.Sort != api.SortUserCount || req.Level != api.LevelError || req.FromMs != from ||
+	if req.Status != "unresolved" || req.Sort != api.SortUserCount || req.Level != api.LevelError || req.Platform != "ios" || !req.UnhandledOnly || req.FromMs != from ||
 		req.ToMs != from+2*86400000 || req.Query != "boom" || req.Limit != 10 {
 		t.Errorf("%+v", req)
 	}

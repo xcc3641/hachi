@@ -745,13 +745,21 @@ func (s *session) topBar(c *ui.Context) {
 		if _, loaded := s.projects.Value(); loaded {
 			s.scopeFilter(c, cur)
 		}
-		if !global && kit.RangePicker(c, &s.rng, a.now) {
+		if (!global || (cur != nil && cur.ShowRange)) && kit.RangePicker(c, &s.rng, a.now) {
 			if it := s.item(); it != nil && s.rng.Preset != nav.Custom && string(s.rng.Preset) != it.Range {
 				it.Range = string(s.rng.Preset)
 				a.saveConfig()
 			}
 		}
 		ui.Row(c).Gap(style.S2).AlignItems(ui.Center).Shrink(0).Children(func() {
+			if ui.Button(c, "").Label("快速跳转").Tooltip("命令面板 ⌘K").Children(func() {
+				ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
+					ui.Icon(c, kit.IconZap).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted).Shrink(0)
+					ui.Text(c, "⌘K").FontSize(style.SizeTiny).Font("monospace").TextColor(t.TextMuted).NoWrap()
+				})
+			}).Clicked() {
+				a.TogglePalette()
+			}
 			if ui.Button(c, "").Label("刷新").Tooltip("刷新 ⌘R").Children(func() { ui.Icon(c, kit.IconRefresh).Size(kit.IconMD, kit.IconMD) }).Clicked() {
 				a.Refresh()
 			}

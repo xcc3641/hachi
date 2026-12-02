@@ -79,9 +79,9 @@ func TestFilterRequest(t *testing.T) {
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("default: %+v, want %+v", got, want)
 	}
-	f := Filter{Status: 2, Level: 2, Sort: 2, Environment: " production ", Release: "com.a@1.0.0+1", Query: "  StateError "}
+	f := Filter{Status: 2, Level: 2, Platform: 1, Sort: 2, UnhandledOnly: true, Environment: " production ", Release: "com.a@1.0.0+1", Query: "  StateError "}
 	got = f.Request("demo", 1, 2, "c_1")
-	want = api.IssueListRequest{Project: "demo", Status: "resolved", Level: api.LevelError, Sort: api.SortCount,
+	want = api.IssueListRequest{Project: "demo", Status: "resolved", Level: api.LevelError, Platform: "ios", Sort: api.SortCount, UnhandledOnly: true,
 		Environment: "production", Release: "com.a@1.0.0+1", Query: "StateError", FromMs: 1, ToMs: 2, Cursor: "c_1", Limit: PageSize}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("filtered: %+v, want %+v", got, want)
@@ -94,6 +94,9 @@ func TestFilterRequest(t *testing.T) {
 	}
 	if (Filter{}).Key() == (Filter{Query: "x"}).Key() {
 		t.Error("Key ignores the query")
+	}
+	if (Filter{}).Key() == (Filter{Platform: 1}).Key() || (Filter{}).Key() == (Filter{UnhandledOnly: true}).Key() {
+		t.Error("Key ignores platform or unhandled_only")
 	}
 }
 
@@ -169,8 +172,16 @@ func TestFilterHasActiveAndReset(t *testing.T) {
 	if !f.HasActive("crash") {
 		t.Fatal("non-empty search box should count as active")
 	}
+	if !(Filter{Platform: 1}).HasActive("") {
+		t.Fatal("non-default platform should be active")
+	}
+	if !(Filter{UnhandledOnly: true}).HasActive("") {
+		t.Fatal("unhandled_only should be active")
+	}
 	f.Status = 2
 	f.Level = 1
+	f.Platform = 2
+	f.UnhandledOnly = true
 	f.Sort = 2
 	f.Environment = "production"
 	f.Release = "com.example.demo@2.7.2+42"
@@ -181,5 +192,24 @@ func TestFilterHasActiveAndReset(t *testing.T) {
 	r := f.Reset()
 	if r.HasActive("") || r.Variant != "ja" {
 		t.Fatalf("Reset() = %+v, want cleared filter keeping Variant=ja", r)
+	}
+}
+
+func TestProjectForIssue(t *testing.T) {
+	ps := []api.Project{
+		{ID: 1, Slug: "demo", Name: "Demo App"},
+		{ID: 2, Slug: "bare"},
+	}
+	if p, name := ProjectForIssue("demo", ps); p.ID != 1 || name != "Demo App" {
+		t.Errorf("known: %+v %q", p, name)
+	}
+	if p, name := ProjectForIssue("bare", ps); p.ID != 2 || name != "bare" {
+		t.Errorf("nameless: %+v %q", p, name)
+	}
+	if p, name := ProjectForIssue("unknown", ps); p.Slug != "unknown" || name != "unknown" {
+		t.Errorf("unknown: %+v %q", p, name)
+	}
+	if req := (Filter{}).Request("", 10, 20, ""); req.Project != "" {
+		t.Errorf("all-projects request project = %q, want empty", req.Project)
 	}
 }

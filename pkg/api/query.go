@@ -125,6 +125,8 @@ type RetentionRequest struct {
 	ReturnEvent string   `json:"return_event,omitempty"` // empty = any event
 	Interval    Interval `json:"interval"`               // day | week
 	Periods     int      `json:"periods,omitempty"`      // default 7 (day) / 8 (week), max 60
+	Breakdown   *PropRef `json:"breakdown,omitempty"`    // optional; currently supports column "platform"
+	Limit       int      `json:"limit,omitempty"`        // top N breakdown values, default 10, max 50
 }
 
 type RetentionCohort struct {
@@ -135,9 +137,15 @@ type RetentionCohort struct {
 	Retained []int64 `json:"retained"`
 }
 
+type RetentionGroup struct {
+	Breakdown string            `json:"breakdown"`
+	Cohorts   []RetentionCohort `json:"cohorts"`
+}
+
 type RetentionResponse struct {
-	Interval Interval          `json:"interval"`
-	Cohorts  []RetentionCohort `json:"cohorts"`
+	Interval   Interval          `json:"interval"`
+	Cohorts    []RetentionCohort `json:"cohorts"`
+	Breakdowns []RetentionGroup  `json:"breakdowns,omitempty"`
 }
 
 // --- events: POST /v1/query/events ---

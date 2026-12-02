@@ -8,6 +8,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/xcc3641/hachi/console/internal/nav"
 	"github.com/xcc3641/hachi/console/internal/pages/internal/anakit"
 	"github.com/xcc3641/hachi/console/internal/pages/internal/filterbar"
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/console/internal/widgets"
 	"github.com/xcc3641/hachi/pkg/api"
 	"github.com/xcc3641/hachi/pkg/api/client"
@@ -40,6 +42,7 @@ var (
 type spec struct {
 	Start, Return string
 	Interval      api.Interval
+	ByPlatform    bool
 	Bar           filterbar.State
 }
 
@@ -47,8 +50,9 @@ func (s spec) key() string {
 	b, _ := json.Marshal(struct {
 		S, R string
 		I    api.Interval
+		P    bool
 		F    string
-	}{s.Start, s.Return, s.Interval, s.Bar.Key()})
+	}{s.Start, s.Return, s.Interval, s.ByPlatform, s.Bar.Key()})
 	return string(b)
 }
 
@@ -60,10 +64,13 @@ type state struct {
 
 	start, ret string
 	anyReturn  bool
+	byPlatform bool
 	interval   int
+	groupIdx   int // 0 = 全部, 1.. = breakdown index + 1
 	bar        filterbar.State
 	deb        filterbar.Debounced[spec]
 	res        kit.Resource[answer]
+	cmpLine    widgets.LineState
 	line       widgets.LineState
 }
 
@@ -77,7 +84,7 @@ func build(pc nav.PageContext) nav.View {
 }
 
 func (s *state) spec() spec {
-	sp := spec{Start: strings.TrimSpace(s.start), Interval: intervals[s.interval], Bar: s.bar.Clone()}
+	sp := spec{Start: strings.TrimSpace(s.start), Interval: intervals[s.interval], ByPlatform: s.byPlatform, Bar: s.bar.Clone()}
 	switch {
 	case s.anyReturn:
 		sp.Return = ""
@@ -106,10 +113,15 @@ func (s *state) view(c *ui.Context) {
 	if sp.Start != "" {
 		s.res.Fetch = filterbar.Keyed(key, func(ctx context.Context, cl *client.Client) (*api.RetentionResponse, error) {
 			f, t := rng.Ms(time.Now(), tz)
-			r, err := cl.Retention(ctx, api.RetentionRequest{
+			req := api.RetentionRequest{
 				Filter: sp.Bar.Filter(slug, f, t, tz.String()), StartEvent: sp.Start, ReturnEvent: sp.Return,
 				Interval: sp.Interval, Periods: anakit.RetentionPeriods(time.Duration(t-f)*time.Millisecond, sp.Interval),
-			})
+			}
+			if sp.ByPlatform {
+				req.Breakdown = &api.PropRef{Kind: api.PropColumn, Name: api.ColumnPlatform}
+				req.Limit = 6
+			}
+			r, err := cl.Retention(ctx, req)
 			if err != nil {
 				return nil, err
 			}
@@ -124,26 +136,98 @@ func (s *state) view(c *ui.Context) {
 			kit.Card(c, func() { kit.EmptyState(c, "选一个起始事件") })
 			return
 		}
+		if v, ok := s.res.Value(); ok && v.V != nil && len(v.V.Breakdowns) > 0 && (v.Key == key || s.res.Err() == nil) {
+			s.platformCompare(c, v.V, tz)
+		}
 		kit.Card(c, func() {
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 				ret := sp.Return
 				if ret == "" {
 					ret = "任意事件"
 				}
 				filterbar.Title(c, sp.Start+" → "+ret+" · "+intervalLabels[s.interval]).Grow(1)
+				if v, ok := s.res.Value(); ok && v.V != nil && len(v.V.Breakdowns) > 0 {
+					opts := make([]string, 0, len(v.V.Breakdowns)+1)
+					opts = append(opts, "全部")
+					for _, g := range v.V.Breakdowns {
+						opts = append(opts, kit.PlatformBreakdownLabel(g.Breakdown))
+					}
+					if s.groupIdx >= len(opts) {
+						s.groupIdx = 0
+					}
+					ui.Segmented(c, &s.groupIdx, opts...).Label("留存分组")
+				} else {
+					s.groupIdx = 0
+				}
 				if v, ok := s.res.Value(); ok {
 					filterbar.Took(c, v.Took, s.res.Loading())
 				}
 			})
 			filterbar.View(c, &s.res, key, func(a answer) {
-				d := widgets.FromRetention(*a.V, tz)
+				active := s.activeResponse(*a.V)
+				d := widgets.FromRetention(active, tz)
 				ui.ScrollHorizontal(c).Children(func() { widgets.RetentionGrid(c, d) })
 			})
 		}).Label("留存表")
 		if v, ok := s.res.Value(); ok && v.V != nil && len(v.V.Cohorts) > 0 && (v.Key == key || s.res.Err() == nil) {
-			s.dayN(c, v.V)
+			active := s.activeResponse(*v.V)
+			s.dayN(c, &active)
 		}
 	})
+}
+
+func (s *state) activeResponse(r api.RetentionResponse) api.RetentionResponse {
+	if s.groupIdx > 0 && s.groupIdx-1 < len(r.Breakdowns) {
+		return api.RetentionResponse{Interval: r.Interval, Cohorts: r.Breakdowns[s.groupIdx-1].Cohorts}
+	}
+	return r
+}
+
+func (s *state) platformCompare(c *ui.Context, r *api.RetentionResponse, tz *time.Location) {
+	t := c.Theme()
+	unit := "天"
+	if r.Interval == api.IntervalWeek {
+		unit = "周"
+	}
+	labels, series, sums := anakit.RetentionBreakdownCurves(*r, tz, unit, kit.PlatformBreakdownLabel, func(raw string) ui.Color {
+		return kit.PlatformColor(raw, t.TextMuted)
+	})
+	if len(series) == 0 {
+		return
+	}
+	kit.Card(c, func() {
+		ui.Row(c).Gap(style.S4).AlignItems(ui.Center).Wrap().Children(func() {
+			for i, sm := range sums {
+				pm := kit.LookupPlatform(sm.Raw)
+				col := kit.PlatformColor(sm.Raw, t.TextMuted)
+				var parts []string
+				for _, k := range []int{1, 7, 14} {
+					if k < len(sm.Average) && !math.IsNaN(sm.Average[k]) {
+						parts = append(parts, fmt.Sprintf("第 %d %s %s", k, unit, widgets.Percent.Full(sm.Average[k])))
+					}
+				}
+				if len(parts) == 0 && len(sm.Average) > 0 && !math.IsNaN(sm.Average[0]) {
+					parts = append(parts, fmt.Sprintf("第 0 %s %s", unit, widgets.Percent.Full(sm.Average[0])))
+				}
+				ui.Row(c.Key(i)).Gap(6).AlignItems(ui.Center).Children(func() {
+					ui.Box(c).Size(8, 8).Radius(4).Background(col).Shrink(0)
+					ui.Icon(c, pm.Icon).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted).Shrink(0)
+					ui.Text(c, sm.Label).FontSize(style.SizeSmall).FontWeight(600).NoWrap()
+					ui.Text(c, fmt.Sprintf("%s 人", widgets.FormatInt(float64(sm.Users)))).FontSize(style.SizeTiny).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap()
+					if len(parts) > 0 {
+						ui.Text(c, "· "+strings.Join(parts, " · ")).FontSize(style.SizeTiny).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap()
+					}
+				})
+			}
+		})
+		widgets.LineChart(c, &s.cmpLine, widgets.LineData{
+			Title:  "按平台留存曲线对比（加权平均）",
+			X:      widgets.Axis{Labels: labels},
+			Series: series,
+			Kind:   widgets.Percent,
+			Height: 210,
+		})
+	}).Label("按平台留存对比")
 }
 
 func (s *state) controls(c *ui.Context) {
@@ -157,6 +241,7 @@ func (s *state) controls(c *ui.Context) {
 				filterbar.EventPicker(c, &s.meta, &s.ret, "选择回访事件", "同起始事件")
 			}
 			ui.Checkbox(c, &s.anyReturn, "任意事件算回访")
+			ui.Checkbox(c, &s.byPlatform, "按平台对比")
 			ui.Spacer(c)
 			ui.Segmented(c, &s.interval, intervalLabels...).Label("留存粒度")
 		})

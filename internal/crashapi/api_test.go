@@ -254,6 +254,60 @@ func TestIssueList(t *testing.T) {
 	}
 }
 
+func TestIssueListPlatformAndUnhandled(t *testing.T) {
+	e := newEnv(t)
+	h := func(n int) time.Time { return now.Add(-time.Duration(n) * time.Hour) }
+	i1 := e.issue(e.demo, seed{num: 1, title: "Flutter iOS unhandled", last: h(1)})
+	i2 := e.issue(e.demo, seed{num: 2, title: "Flutter Android handled", last: h(2)})
+	i3 := e.issue(e.demo, seed{num: 3, title: "Cocoa macOS unhandled", last: h(3)})
+	i4 := e.issue(e.demo, seed{num: 4, title: "Direct iOS platform no events", last: h(4)})
+	e.exec(`UPDATE issues SET platform = 'dart' WHERE id IN ($1, $2)`, i1, i2)
+	e.exec(`UPDATE issues SET platform = 'cocoa' WHERE id = $1`, i3)
+	e.exec(`UPDATE issues SET platform = 'ios' WHERE id = $1`, i4)
+
+	insertEv := func(issueID int64, eventID, platform, osName string, payload string) {
+		e.exec(`INSERT INTO crash_events (project_id, event_id, ts, issue_id, environment, level, platform, os, distinct_id, payload)
+			VALUES ($1, $2::uuid, $3, $4, 'production', 'error', $5, NULLIF($6,''), 'u-1', $7::jsonb)`,
+			e.demo.ID, eventID, h(1), issueID, platform, osName, payload)
+	}
+	insertEv(i1, "11111111111111111111111111111111", "dart", "iOS",
+		`{"exception":{"values":[{"type":"StateError","value":"boom","mechanism":{"type":"onError","handled":false}}]}}`)
+	insertEv(i2, "22222222222222222222222222222222", "dart", "Android",
+		`{"exception":{"values":[{"type":"FormatException","value":"caught","mechanism":{"type":"generic","handled":true}}]}}`)
+	insertEv(i3, "33333333333333333333333333333333", "cocoa", "Mac OS X",
+		`{"exception":[{"type":"NSException","value":"crash","mechanism":{"type":"mach","handled":false}}]}`)
+
+	c := e.client(e.viewer)
+	list := func(req api.IssueListRequest) []string {
+		t.Helper()
+		req.Project = "demo"
+		r, err := c.Issues(e.ctx, req)
+		if err != nil {
+			t.Fatalf("%+v: %v", req, err)
+		}
+		return shortIDs(r.Issues)
+	}
+	cases := []struct {
+		name string
+		req  api.IssueListRequest
+		want []string
+	}{
+		{"platform ios matches os iOS and issues.platform ios", api.IssueListRequest{Platform: "ios"}, []string{"DEMO-1", "DEMO-4"}},
+		{"platform android matches os Android", api.IssueListRequest{Platform: "android"}, []string{"DEMO-2"}},
+		{"platform macos matches Mac OS X not ios", api.IssueListRequest{Platform: "macos"}, []string{"DEMO-3"}},
+		{"platform cocoa matches exact Sentry platform", api.IssueListRequest{Platform: "cocoa"}, []string{"DEMO-3"}},
+		{"platform dart matches both Flutter issues", api.IssueListRequest{Platform: "dart"}, []string{"DEMO-1", "DEMO-2"}},
+		{"unhandled_only matches handled=false in values and array form", api.IssueListRequest{UnhandledOnly: true}, []string{"DEMO-1", "DEMO-3"}},
+		{"ios + unhandled_only", api.IssueListRequest{Platform: "ios", UnhandledOnly: true}, []string{"DEMO-1"}},
+		{"android + unhandled_only none", api.IssueListRequest{Platform: "android", UnhandledOnly: true}, nil},
+	}
+	for _, cs := range cases {
+		if got := list(cs.req); !slices.Equal(got, cs.want) {
+			t.Errorf("%s: got %v, want %v", cs.name, got, cs.want)
+		}
+	}
+}
+
 func TestIssueRefAndDetail(t *testing.T) {
 	e := newEnv(t)
 	id := e.issue(e.demo, seed{num: 26, title: "StateError: closed", count: 3, users: 1})

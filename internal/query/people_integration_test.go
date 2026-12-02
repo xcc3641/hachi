@@ -136,13 +136,13 @@ func TestPeopleIntegration(t *testing.T) {
 
 	// --- retention data (project 12): app_open → app_open by day.
 	insertP(t, conn, fpRetention, []pev{
-		{ts: "2026-11-10T01:00:00Z", name: "app_open", user: "r1"}, // UTC 10, 11, 13 / Tokyo 10, 11, 13
-		{ts: "2026-11-11T01:00:00Z", name: "app_open", user: "r1"},
-		{ts: "2026-11-13T01:00:00Z", name: "app_open", user: "r1"},
-		{ts: "2026-11-10T20:00:00Z", name: "app_open", user: "r2"}, // UTC 10, 11 / Tokyo 11, 12
-		{ts: "2026-11-11T20:00:00Z", name: "app_open", user: "r2"},
-		{ts: "2026-11-11T16:00:00Z", name: "app_open", user: "r3"}, // UTC 11, 12 / Tokyo 12, 12
-		{ts: "2026-11-12T10:00:00Z", name: "app_open", user: "r3"},
+		{ts: "2026-11-10T01:00:00Z", name: "app_open", user: "r1", platform: "ios"}, // UTC 10, 11, 13 / Tokyo 10, 11, 13
+		{ts: "2026-11-11T01:00:00Z", name: "app_open", user: "r1", platform: "ios"},
+		{ts: "2026-11-13T01:00:00Z", name: "app_open", user: "r1", platform: "ios"},
+		{ts: "2026-11-10T20:00:00Z", name: "app_open", user: "r2", platform: "android"}, // UTC 10, 11 / Tokyo 11, 12
+		{ts: "2026-11-11T20:00:00Z", name: "app_open", user: "r2", platform: "android"},
+		{ts: "2026-11-11T16:00:00Z", name: "app_open", user: "r3", platform: "android"}, // UTC 11, 12 / Tokyo 12, 12
+		{ts: "2026-11-12T10:00:00Z", name: "app_open", user: "r3", platform: "android"},
 	})
 
 	// --- crash-free data (project 14).
@@ -301,6 +301,46 @@ func TestPeopleIntegration(t *testing.T) {
 		// Tokyo: 10 = {r1}: d1 r1, d3 r1; 11 = {r1 r2}: d1 r2, d2 r1; 12 = {r2 r3}; 13 = {r1}.
 		if got, want := run("Asia/Tokyo"), "11-10:1[1 1 0 1] 11-11:2[2 1 1] 11-12:2[2 0] 11-13:1[1]"; got != want {
 			t.Errorf("Tokyo\n got %s\nwant %s", got, want)
+		}
+
+		// Breakdown by platform (UTC): android has 2 distinct starters (r2, r3), ios has 1 (r1).
+		utc, _ := time.LoadLocation("UTC")
+		fUTC := api.Filter{Project: "p", TZ: "UTC", FromMs: time.Date(2026, 11, 10, 0, 0, 0, 0, utc).UnixMilli(), ToMs: time.Date(2026, 11, 15, 0, 0, 0, 0, utc).UnixMilli()}
+		bd := &api.PropRef{Kind: api.PropColumn, Name: api.ColumnPlatform}
+		resp, err := h.Retention(ctx, fpRetention, api.RetentionRequest{Filter: fUTC, StartEvent: "app_open", ReturnEvent: "app_open", Interval: api.IntervalDay, Periods: 4, Breakdown: bd})
+		if err != nil {
+			t.Fatal(err)
+		}
+		fmtCohorts := func(cs []api.RetentionCohort) string {
+			var parts []string
+			for _, c := range cs {
+				parts = append(parts, fmt.Sprintf("%s:%d%v", time.UnixMilli(c.StartMs).In(utc).Format("01-02"), c.Users, c.Retained))
+			}
+			return strings.Join(parts, " ")
+		}
+		if got, want := fmtCohorts(resp.Cohorts), "11-10:2[2 2 0 1] 11-11:3[3 1 1] 11-12:1[1 0] 11-13:1[1]"; got != want {
+			t.Errorf("breakdown overall\n got %s\nwant %s", got, want)
+		}
+		if len(resp.Breakdowns) != 2 || resp.Breakdowns[0].Breakdown != "android" || resp.Breakdowns[1].Breakdown != "ios" {
+			t.Fatalf("breakdown groups: %+v", resp.Breakdowns)
+		}
+		if got, want := fmtCohorts(resp.Breakdowns[0].Cohorts), "11-10:1[1 1 0 0] 11-11:2[2 1 0] 11-12:1[1 0] 11-13:0[0]"; got != want {
+			t.Errorf("android\n got %s\nwant %s", got, want)
+		}
+		if got, want := fmtCohorts(resp.Breakdowns[1].Cohorts), "11-10:1[1 1 0 1] 11-11:1[1 0 1] 11-12:0[0 0] 11-13:1[1]"; got != want {
+			t.Errorf("ios\n got %s\nwant %s", got, want)
+		}
+		// Limit 1 folds ios into $other.
+		lim, err := h.Retention(ctx, fpRetention, api.RetentionRequest{Filter: fUTC, StartEvent: "app_open", ReturnEvent: "app_open", Interval: api.IntervalDay, Periods: 4, Breakdown: bd, Limit: 1})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(lim.Breakdowns) != 2 || lim.Breakdowns[0].Breakdown != "android" || lim.Breakdowns[1].Breakdown != "$other" {
+			t.Errorf("limit 1 breakdowns: %+v", lim.Breakdowns)
+		}
+		// Unsupported breakdown rejected with invalid_request.
+		if _, err := h.Retention(ctx, fpRetention, api.RetentionRequest{Filter: fUTC, StartEvent: "app_open", Interval: api.IntervalDay, Breakdown: &api.PropRef{Kind: api.PropColumn, Name: api.ColumnCountry}}); err == nil {
+			t.Error("expected error for unsupported retention breakdown")
 		}
 	})
 

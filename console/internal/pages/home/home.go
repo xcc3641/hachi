@@ -40,34 +40,14 @@ var Page = nav.Page{
 
 const poll = time.Minute
 
-// summary is what a card shows, read by fetch.
-type summary struct {
-	sources []SourceStat
-	crash   *Crash // nil for a project without an App
-	alerts  []Alert
-}
-
-type card struct {
-	res kit.Resource[*summary]
-}
-
 type state struct {
-	pc    nav.PageContext
-	cards map[string]*card
+	pc  nav.PageContext
+	res kit.Resource[map[string]*CardSummary]
 }
 
 func build(pc nav.PageContext) nav.View {
-	s := &state{pc: pc, cards: map[string]*card{}}
+	s := &state{pc: pc, res: kit.Resource[map[string]*CardSummary]{Poll: poll}}
 	return s.view
-}
-
-func (s *state) card(slug string) *card {
-	cd := s.cards[slug]
-	if cd == nil {
-		cd = &card{res: kit.Resource[*summary]{Poll: poll}}
-		s.cards[slug] = cd
-	}
-	return cd
 }
 
 // starredProjects are the starred projects the token sees, in the order
@@ -94,6 +74,8 @@ func (s *state) view(c *ui.Context) {
 			s.guide(c)
 			return
 		}
+		s.use(c, projects)
+		cards, hasCards := s.res.Value()
 		by := map[string]api.Project{}
 		var slugs []string
 		alertProjects := 0
@@ -101,15 +83,18 @@ func (s *state) view(c *ui.Context) {
 		for _, p := range projects {
 			by[p.Slug] = p
 			slugs = append(slugs, p.Slug)
-			s.use(c, p)
-			if v, ok := s.card(p.Slug).res.Value(); ok && len(v.alerts) > 0 {
-				alertProjects++
-				worstAll = max(worstAll, Worst(v.alerts))
+			if hasCards {
+				if v := cards[p.Slug]; v != nil && len(v.Alerts) > 0 {
+					alertProjects++
+					worstAll = max(worstAll, Worst(v.Alerts))
+				}
 			}
 		}
 		order := Order(slugs, func(slug string) Level {
-			if v, ok := s.card(slug).res.Value(); ok {
-				return Worst(v.alerts)
+			if hasCards {
+				if v := cards[slug]; v != nil {
+					return Worst(v.Alerts)
+				}
 			}
 			return Fine
 		})
@@ -130,30 +115,73 @@ func (s *state) view(c *ui.Context) {
 			}
 			ui.Text(c, "今日按 "+pc.TZ().String()+" 计").FontSize(style.SizeTiny).TextColor(t.TextMuted).NoWrap()
 		})
+		if err := s.res.Err(); err != nil && !s.res.Loading() && !hasCards {
+			kit.ErrorLine(c.Key("home-err"), err, s.res.Refresh)
+		}
 		ui.Row(c).Gap(style.S4).Wrap().AlignItems(ui.Stretch).Children(func() {
 			for _, slug := range order {
-				s.cardView(c.Key("card-"+slug), by[slug])
+				var v *CardSummary
+				if hasCards {
+					v = cards[slug]
+				}
+				s.cardView(c.Key("card-"+slug), by[slug], v)
 			}
 		})
 	})
 }
 
-// use starts the card's request.
-func (s *state) use(c *ui.Context, p api.Project) {
+// use loads every starred project (plus App siblings) in one GET /v1/home/summary
+// request, falling back to legacy per-project requests on older servers (404).
+func (s *state) use(c *ui.Context, starred []api.Project) {
 	pc := s.pc
-	sibs := Siblings(p.Slug, pc.Projects())
+	all := pc.Projects()
 	tz := pc.TZ()
-	cd := s.card(p.Slug)
-	cd.res.Fetch = func(ctx context.Context, cl *client.Client) (*summary, error) {
-		return fetch(ctx, cl, p, sibs, tz, time.Now())
+	slugs := HomeQuerySlugs(starred, all)
+	var srcParts []string
+	for _, p := range starred {
+		srcParts = append(srcParts, p.Slug+"="+fmt.Sprint(p.Sources))
 	}
-	cd.res.Use(c, pc, p.Slug, strings.Join(sibs, ","), tz.String(), fmt.Sprint(p.Sources))
+	s.res.Fetch = func(ctx context.Context, cl *client.Client) (map[string]*CardSummary, error) {
+		return fetchAll(ctx, cl, starred, all, slugs, tz, time.Now())
+	}
+	s.res.Use(c, pc, strings.Join(slugs, ","), strings.Join(srcParts, ";"), tz.String())
 }
 
-// fetch reads a card: daily and 7-day people by source, the siblings'
-// App people, the issues of the last 7 days and the latest version's
-// crash-free users.
-func fetch(ctx context.Context, cl *client.Client, p api.Project, sibs []string, tz *time.Location, now time.Time) (*summary, error) {
+func fetchAll(ctx context.Context, cl *client.Client, starred, all []api.Project, slugs []string, tz *time.Location, now time.Time) (map[string]*CardSummary, error) {
+	resp, err := cl.HomeSummary(ctx, api.HomeSummaryRequest{
+		Projects: strings.Join(slugs, ","),
+		TZ:       tz.String(),
+	})
+	if err == nil {
+		bySlug := make(map[string]api.HomeProjectSummary, len(resp.Projects))
+		for _, hp := range resp.Projects {
+			bySlug[hp.Project] = hp
+		}
+		out := make(map[string]*CardSummary, len(starred))
+		for _, p := range starred {
+			if cs := CardSummaryFromHome(p, Siblings(p.Slug, all), bySlug); cs != nil {
+				out[p.Slug] = cs
+			}
+		}
+		return out, nil
+	}
+	if !client.IsCode(err, api.CodeNotFound) {
+		return nil, err
+	}
+	// Fallback for older servers that do not expose GET /v1/home/summary yet.
+	out := make(map[string]*CardSummary, len(starred))
+	for _, p := range starred {
+		cs, ferr := fetchLegacy(ctx, cl, p, Siblings(p.Slug, all), tz, now)
+		if ferr != nil {
+			return nil, ferr
+		}
+		out[p.Slug] = cs
+	}
+	return out, nil
+}
+
+// fetchLegacy reads one card against an older server without /v1/home/summary.
+func fetchLegacy(ctx context.Context, cl *client.Client, p api.Project, sibs []string, tz *time.Location, now time.Time) (*CardSummary, error) {
 	days := DayStarts(now, tz)
 	bySource := &api.PropRef{Kind: api.PropColumn, Name: api.ColumnSource}
 	people := func(slug string, src api.Source, from int64) (*api.TrendsResponse, error) {
@@ -203,7 +231,7 @@ func fetch(ctx context.Context, cl *client.Client, p api.Project, sibs []string,
 	if err != nil {
 		return nil, err
 	}
-	out := &summary{}
+	out := &CardSummary{}
 	app := false
 	for _, src := range srcs {
 		st := own[src]
@@ -220,7 +248,7 @@ func fetch(ctx context.Context, cl *client.Client, p api.Project, sibs []string,
 				st.Add(os, sib)
 			}
 		}
-		out.sources = append(out.sources, st)
+		out.Sources = append(out.Sources, st)
 	}
 	if app {
 		cr := &Crash{Rate: math.NaN()}
@@ -240,23 +268,22 @@ func fetch(ctx context.Context, cl *client.Client, p api.Project, sibs []string,
 				cr.Rate = *r.CrashFreeRate
 			}
 		}
-		out.crash = cr
+		out.Crash = cr
 	}
-	out.alerts = Alerts(out.sources, out.crash)
+	out.Alerts = Alerts(out.Sources, out.Crash)
 	return out, nil
 }
 
 // --- the view ---
 
-func (s *state) cardView(c *ui.Context, p api.Project) {
+func (s *state) cardView(c *ui.Context, p api.Project, v *CardSummary) {
 	pc := s.pc
 	t := c.Theme()
-	cd := s.card(p.Slug)
 	open := func() {
 		pc.SetProject(p.Slug)
 		pc.Go("/overview")
 	}
-	box := style.Card(t, ui.Column(c).Padding(style.S5).Gap(style.S4).MinWidth(296).Basis(308).Grow(1))
+	box := style.Card(t, ui.Column(c).Padding(style.S5).Gap(style.S4).MinWidth(308).Basis(336).Grow(1))
 	box.Label(p.Name + " 特别关注卡片").Children(func() {
 		ui.Row(c).Gap(style.S2).AlignItems(ui.Center).Children(func() {
 			head := ui.ButtonBase(c).Label("打开 " + p.Slug + " 的概览").Tooltip("打开概览").
@@ -285,35 +312,34 @@ func (s *state) cardView(c *ui.Context, p api.Project) {
 				pc.SetStarred(p.Slug, false)
 			}
 		})
-		v, ok := cd.res.Value()
 		switch {
-		case !ok && cd.res.Err() != nil && !cd.res.Loading():
-			kit.ErrorLine(c.Key("card-err"), cd.res.Err(), cd.res.Refresh)
+		case v == nil && s.res.Err() != nil && !s.res.Loading():
+			kit.ErrorLine(c.Key("card-err"), s.res.Err(), s.res.Refresh)
 			return
-		case !ok:
+		case v == nil:
 			cardSkeleton(c.Key("card-skel"))
 			return
 		}
 		ui.Column(c.Key("card-body")).Gap(style.S4).Transition(style.TransitionReveal()).Children(func() {
-			if err := cd.res.Err(); err != nil && !cd.res.Loading() {
-				kit.ErrorLine(c, err, cd.res.Refresh)
+			if err := s.res.Err(); err != nil && !s.res.Loading() {
+				kit.ErrorLine(c, err, s.res.Refresh)
 			}
 			ui.Row(c).Gap(style.S4).AlignItems(ui.Stretch).Children(func() {
-				compact := len(v.sources) > 1
-				for i, st := range v.sources {
+				compact := len(v.Sources) > 1
+				for i, st := range v.Sources {
 					if i > 0 {
 						ui.Box(c).Width(1).Background(style.Hairline(t))
 					}
 					sourceBlock(c, st, compact)
 				}
 			})
-			if v.crash != nil {
+			if v.Crash != nil {
 				hairline(c)
-				crashRow(c, *v.crash)
+				crashRow(c, *v.Crash)
 			}
-			extra := extraAlerts(v.alerts, v.crash != nil)
+			extra := extraAlerts(v.Alerts, v.Crash != nil)
 			switch {
-			case len(v.alerts) == 0:
+			case len(v.Alerts) == 0:
 				hairline(c)
 				alertList(c, nil)
 			case len(extra) > 0:
@@ -386,24 +412,81 @@ func sourceBlock(c *ui.Context, st SourceStat, compact bool) {
 					TextColor(dc).NoWrap().Tooltip("昨日比上周同日").Shrink(0)
 			}
 		})
-		ui.Row(c).Gap(5).AlignItems(ui.Baseline).Children(func() {
-			ui.Text(c, count(st.Today)).FontSize(numSize).FontWeight(700).LetterSpacing(-0.6).FontFeatures(style.Tnum).NoWrap()
-			ui.Text(c, "今日").FontSize(style.SizeTiny).TextColor(t.TextMuted)
-		})
-		sub := "7 天 " + count(st.Week)
-		if len(st.Merged) > 0 {
-			sub += " · 含 " + strings.Join(st.Merged, "、")
+		if compact {
+			ui.Row(c).Gap(5).AlignItems(ui.Baseline).Children(func() {
+				ui.Text(c, count(st.Today)).FontSize(22).FontWeight(700).LetterSpacing(-0.5).FontFeatures(style.Tnum).NoWrap()
+				ui.Text(c, "DAU").FontSize(10.5).TextColor(t.TextMuted).NoWrap().Tooltip("今日去重活跃")
+			})
+			subParts := []string{"WAU " + count(st.Week)}
+			if !math.IsNaN(st.Month) {
+				subParts = append(subParts, "MAU "+count(st.Month))
+			}
+			subLine := strings.Join(subParts, " · ")
+			ui.Text(c, subLine).FontSize(style.SizeTiny).FontFeatures(style.Tnum).TextColor(t.TextMuted).SingleLine().MinWidth(0).Tooltip(subLine)
+		} else {
+			ui.Row(c).Gap(style.S4).AlignItems(ui.End).Children(func() {
+				ui.Column(c).Gap(1).Shrink(0).Children(func() {
+					ui.Text(c, count(st.Today)).FontSize(numSize).FontWeight(700).LetterSpacing(-0.6).FontFeatures(style.Tnum).NoWrap()
+					ui.Text(c, "DAU").FontSize(10.5).TextColor(t.TextMuted).NoWrap().Tooltip("今日去重活跃")
+				})
+				ui.Column(c).Gap(1).Grow(1).Basis(0).MinWidth(0).Children(func() {
+					ui.Text(c, count(st.Week)).FontSize(15).FontWeight(650).FontFeatures(style.Tnum).SingleLine()
+					ui.Text(c, "WAU").FontSize(10.5).TextColor(t.TextMuted).SingleLine().Tooltip("近 7 天去重活跃")
+				})
+				if !math.IsNaN(st.Month) {
+					ui.Column(c).Gap(1).Grow(1).Basis(0).MinWidth(0).Children(func() {
+						ui.Text(c, count(st.Month)).FontSize(15).FontWeight(650).FontFeatures(style.Tnum).SingleLine()
+						ui.Text(c, "MAU").FontSize(10.5).TextColor(t.TextMuted).SingleLine().Tooltip("近 30 天去重活跃")
+					})
+				}
+			})
 		}
-		ui.Text(c, sub).FontSize(style.SizeTiny).FontFeatures(style.Tnum).TextColor(t.TextMuted).SingleLine().MinWidth(0).
-			Tooltip(sub)
+		if len(st.Merged) > 0 {
+			sub := "含 " + strings.Join(st.Merged, "、")
+			ui.Text(c, sub).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine().MinWidth(0).Tooltip(sub)
+		}
 		if len(st.Daily) > 1 {
 			widgets.Sparkline(c, st.Daily, col, 0, 28)
 		}
-		if st.Source == api.SourceApp {
-			if line, tip := PlatformSummary(st.Platforms, 2); line != "" {
+		if st.Source == api.SourceApp && len(st.Platforms) > 0 {
+			if HasPlatformBreakdownMetrics(st.Platforms) {
+				platformActiveList(c, st.Platforms, compact)
+			} else if line, tip := PlatformSummary(st.Platforms, 2); line != "" {
 				ui.Text(c, line).FontSize(style.SizeTiny).FontFeatures(style.Tnum).TextColor(t.TextMuted).SingleLine().MinWidth(0).
 					Tooltip(tip)
 			}
+		}
+	})
+}
+
+// platformActiveList renders compact per-platform DAU / WAU / MAU rows under
+// the App sparkline using kit's canonical platform icons and Coral colors.
+func platformActiveList(c *ui.Context, shares []PlatformShare, compact bool) {
+	t := c.Theme()
+	maxRows := 3
+	if compact {
+		maxRows = 2
+	}
+	shown := shares
+	if len(shown) > maxRows {
+		shown = shares[:maxRows]
+	}
+	ui.Column(c).Gap(4).Margin(2, 0, 0, 0).Children(func() {
+		for i, p := range shown {
+			pm := kit.LookupPlatform(p.Raw)
+			pCol := kit.PlatformColor(p.Raw, t.TextMuted)
+			tip := fmt.Sprintf("%s · 今日 %s · 7 天 %s（%.1f%%）· 30 天 %s",
+				p.Label, count(p.DAU), count(p.WAU), p.Share*100, count(p.MAU))
+			ui.Row(c.Key(i)).Gap(6).AlignItems(ui.Center).Tooltip(tip).Children(func() {
+				ui.Box(c).Size(6, 6).Radius(3).Background(pCol).Shrink(0)
+				ui.Icon(c, pm.Icon).Size(12, 12).TextColor(t.TextMuted).Shrink(0)
+				ui.Text(c, p.Label).FontSize(style.SizeTiny).FontWeight(500).SingleLine().Grow(1).MinWidth(0)
+				ui.Text(c, fmt.Sprintf("%s / %s / %s", count(p.DAU), count(p.WAU), count(p.MAU))).
+					FontSize(style.SizeTiny).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap().Shrink(0)
+			})
+		}
+		if len(shares) > len(shown) {
+			ui.Text(c, fmt.Sprintf("另有 %d 个平台", len(shares)-len(shown))).FontSize(10.5).TextColor(t.TextMuted).SingleLine()
 		}
 	})
 }

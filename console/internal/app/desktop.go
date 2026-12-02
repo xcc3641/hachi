@@ -203,18 +203,24 @@ func (a *App) menu() *mygo.Menu {
 	if runtime.GOOS == "darwin" {
 		items = append(items, &mygo.MenuItem{Role: mygo.RoleAppMenu})
 	}
-	var goItems []*mygo.MenuItem
-	n := 0
+	goItems := []*mygo.MenuItem{
+		{Label: "快速跳转…", Accelerator: "CmdOrCtrl+K", Click: click(a.TogglePalette)},
+		mygo.Separator(),
+	}
+	scMap := map[string]string{}
+	for i, p := range ShortcutPages(a.pages, a.opts.Dev) {
+		scMap[p.ID] = fmt.Sprintf("CmdOrCtrl+%d", i+1)
+	}
 	for _, g := range nav.Groups {
 		for i := range a.pages {
 			p := &a.pages[i]
 			if p.Group != g || (g == nav.GroupDev && !a.opts.Dev) {
 				continue
 			}
-			it := &mygo.MenuItem{Label: p.Title, Click: click(func() { a.Go(p.Pattern()) })}
-			if n < 9 && g != nav.GroupAdmin {
-				n++
-				it.Accelerator = fmt.Sprintf("CmdOrCtrl+%d", n)
+			path := p.Pattern()
+			it := &mygo.MenuItem{Label: p.Title, Click: click(func() { a.Go(path) })}
+			if acc, ok := scMap[p.ID]; ok {
+				it.Accelerator = acc
 			}
 			if p.ID == "settings" {
 				it.Accelerator = "CmdOrCtrl+,"

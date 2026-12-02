@@ -174,6 +174,13 @@ func (h *Handler) issueList(ctx context.Context, req api.IssueListRequest) (api.
 	if req.Variant != "" {
 		where = append(where, "EXISTS (SELECT 1 FROM crash_events e WHERE e.project_id = i.project_id AND e.issue_id = i.id AND e.variant = "+arg(req.Variant)+")")
 	}
+	if ps := PlatformMatches(req.Platform); len(ps) > 0 {
+		p := arg(ps)
+		where = append(where, fmt.Sprintf("(LOWER(COALESCE(i.platform, '')) = ANY(%[1]s) OR EXISTS (SELECT 1 FROM crash_events e WHERE e.project_id = i.project_id AND e.issue_id = i.id AND (LOWER(COALESCE(e.os, '')) = ANY(%[1]s) OR LOWER(COALESCE(e.platform, '')) = ANY(%[1]s))))", p))
+	}
+	if req.UnhandledOnly {
+		where = append(where, `EXISTS (SELECT 1 FROM crash_events e WHERE e.project_id = i.project_id AND e.issue_id = i.id AND (jsonb_path_exists(e.payload, '$.exception.values[*].mechanism.handled ? (@ == false)') OR jsonb_path_exists(e.payload, '$.exception[*].mechanism.handled ? (@ == false)')))`)
+	}
 	if req.FromMs > 0 {
 		where = append(where, "i.last_seen >= to_timestamp("+arg(float64(req.FromMs))+"::float8 / 1000)")
 	}

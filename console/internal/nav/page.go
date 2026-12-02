@@ -74,8 +74,10 @@ type Page struct {
 	// PageContext.Source.
 	Sources Sources
 	// Global marks a page that is not about the current project (总览,
-	// 设置): the top bar shows no star and no time range for it.
-	Global bool
+	// 全部 Issues, 设置): the top bar shows no star and no time range for it
+	// unless ShowRange is set.
+	Global    bool
+	ShowRange bool
 	// Build makes one instance of the page, once per path (an issue page
 	// per ref), the first time it shows.
 	Build func(pc PageContext) View

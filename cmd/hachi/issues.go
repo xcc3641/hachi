@@ -121,8 +121,9 @@ func levelOf(s string) (api.Level, error) {
 
 // issueListFlags are the flags of `issues list`.
 type issueListFlags struct {
-	status, level, env, release, query, sort, cursor, from, to string
-	limit                                                      int
+	status, level, env, release, platform, query, sort, cursor, from, to string
+	unhandledOnly                                                        bool
+	limit                                                                int
 }
 
 // issueListRequest builds the request from flags (pure, tested).
@@ -154,7 +155,8 @@ func issueListRequest(now time.Time, loc *time.Location, f issueListFlags) (api.
 	if req.FromMs > 0 && req.ToMs > 0 && req.ToMs <= req.FromMs {
 		return req, usagef("--to must be after --from")
 	}
-	req.Environment, req.Release, req.Query, req.Cursor, req.Limit = f.env, f.release, strings.TrimSpace(f.query), f.cursor, f.limit
+	req.Environment, req.Release, req.Platform, req.UnhandledOnly = f.env, f.release, strings.TrimSpace(f.platform), f.unhandledOnly
+	req.Query, req.Cursor, req.Limit = strings.TrimSpace(f.query), f.cursor, f.limit
 	return req, nil
 }
 
@@ -174,6 +176,8 @@ func issuesList(e *cliEnv, args []string) int {
 	fl.StringVar(&f.level, "level", "", "this level or more severe: fatal | error | warning | info | debug")
 	fl.StringVar(&f.env, "env", "", "environment that has events of the issue")
 	fl.StringVar(&f.release, "release", "", "release that has events of the issue")
+	fl.StringVar(&f.platform, "platform", "", "platform or OS (ios, android, macos, flutter, …)")
+	fl.BoolVar(&f.unhandledOnly, "unhandled-only", false, "only issues with unhandled exceptions (mechanism.handled = false)")
 	fl.StringVar(&f.query, "query", "", "substring of title, culprit or short ID")
 	fl.StringVar(&f.sort, "sort", "last_seen", "last_seen | first_seen | count | users")
 	fl.StringVar(&f.from, "from", "", "last seen at or after (30d, 2026-11-01, …)")

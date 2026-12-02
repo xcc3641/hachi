@@ -38,6 +38,7 @@ var samples = map[string]sampleSpec{
 	"property_keys":     {"GET " + PathMetaPropKeys, ptr[PropertyKeysRequest](), ptr[PropertyKeysResponse]()},
 	"crash_free":        {"POST " + PathQueryCrashFree, ptr[CrashFreeRequest](), ptr[CrashFreeResponse]()},
 	"web":               {"POST " + PathQueryWeb, ptr[WebRequest](), ptr[WebResponse]()},
+	"home_summary":      {"GET " + PathHomeSummary, ptr[HomeSummaryRequest](), ptr[HomeSummaryResponse]()},
 	"issues":            {"GET " + PathIssues, ptr[IssueListRequest](), ptr[IssueListResponse]()},
 	"issue":             {"GET " + PathIssue, nil, ptr[Issue]()},
 	"issue_patch":       {"PATCH " + PathIssue, ptr[IssuePatch](), ptr[Issue]()},

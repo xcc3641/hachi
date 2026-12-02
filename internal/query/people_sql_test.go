@@ -108,8 +108,8 @@ func TestRetentionAssemble(t *testing.T) {
 	}
 	b := func(i int) int64 { return tFrom + int64(i)*day }
 	resp, aerr := pl.assemble([]retentionRow{
-		{0, b(0), 0, 10}, {1, b(0), b(0), 10}, {1, b(0), b(1), 4}, {1, b(0), b(2), 3}, {1, b(0), b(5), 9}, // b(5) is past periods: dropped
-		{0, b(3), 0, 2}, {1, b(3), b(4), 1},
+		{Kind: 0, C: b(0), N: 10}, {Kind: 1, C: b(0), RB: b(0), N: 10}, {Kind: 1, C: b(0), RB: b(1), N: 4}, {Kind: 1, C: b(0), RB: b(2), N: 3}, {Kind: 1, C: b(0), RB: b(5), N: 9}, // b(5) is past periods: dropped
+		{Kind: 0, C: b(3), N: 2}, {Kind: 1, C: b(3), RB: b(4), N: 1},
 	})
 	if aerr != nil {
 		t.Fatal(aerr)
@@ -121,7 +121,7 @@ func TestRetentionAssemble(t *testing.T) {
 	if want := "0:10/10,4,3 1:0/0,0,0 2:0/0,0,0 3:2/0,1 4:0/0 "; got != want {
 		t.Errorf("cohorts %q, want %q", got, want)
 	}
-	if _, aerr := pl.assemble([]retentionRow{{0, 12345, 0, 1}}); aerr == nil {
+	if _, aerr := pl.assemble([]retentionRow{{Kind: 0, C: 12345, N: 1}}); aerr == nil {
 		t.Error("foreign bucket accepted")
 	}
 }

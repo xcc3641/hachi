@@ -140,39 +140,60 @@ var Sorts = []struct {
 	{"用户数", api.SortUserCount},
 }
 
+// Platforms of the filter bar: "" is all platforms.
+var Platforms = []struct {
+	Label string
+	Value string
+}{
+	{"全部平台", ""},
+	{"iOS", "ios"},
+	{"Android", "android"},
+	{"macOS", "macos"},
+	{"Web", "web"},
+	{"Flutter", "flutter"},
+	{"Windows", "windows"},
+	{"Linux", "linux"},
+}
+
 // PageSize is how many issues a page of the list asks for.
 const PageSize = 50
 
 // Filter is the list's filter bar.
 type Filter struct {
-	Status      int // index of Statuses
-	Level       int // index of Levels
-	Sort        int // index of Sorts
-	Environment string
-	Release     string
-	Query       string // the applied search, after the debounce
-	Variant     string // the top bar's App variant (D34), copied in each frame
+	Status        int // index of Statuses
+	Level         int // index of Levels
+	Platform      int // index of Platforms
+	Sort          int // index of Sorts
+	UnhandledOnly bool
+	Environment   string
+	Release       string
+	Query         string // the applied search, after the debounce
+	Variant       string // the top bar's App variant (D34), copied in each frame
 }
 
 // Request is the filter as GET /v1/issues for a project and the top
 // bar's [from, to).
 func (f Filter) Request(project string, fromMs, toMs int64, cursor string) api.IssueListRequest {
 	r := api.IssueListRequest{
-		Project:     project,
-		Query:       strings.TrimSpace(f.Query),
-		Environment: strings.TrimSpace(f.Environment),
-		Release:     strings.TrimSpace(f.Release),
-		Variant:     f.Variant,
-		FromMs:      fromMs,
-		ToMs:        toMs,
-		Cursor:      cursor,
-		Limit:       PageSize,
+		Project:       project,
+		Query:         strings.TrimSpace(f.Query),
+		Environment:   strings.TrimSpace(f.Environment),
+		Release:       strings.TrimSpace(f.Release),
+		Variant:       f.Variant,
+		UnhandledOnly: f.UnhandledOnly,
+		FromMs:        fromMs,
+		ToMs:          toMs,
+		Cursor:        cursor,
+		Limit:         PageSize,
 	}
 	if f.Status >= 0 && f.Status < len(Statuses) {
 		r.Status = Statuses[f.Status].Value
 	}
 	if f.Level >= 0 && f.Level < len(Levels) {
 		r.Level = Levels[f.Level].Value
+	}
+	if f.Platform >= 0 && f.Platform < len(Platforms) {
+		r.Platform = Platforms[f.Platform].Value
 	}
 	if f.Sort >= 0 && f.Sort < len(Sorts) {
 		r.Sort = Sorts[f.Sort].Value
@@ -185,13 +206,13 @@ func (f Filter) Request(project string, fromMs, toMs int64, cursor string) api.I
 
 // Key is what the first page depends on, for kit.Resource.Use.
 func (f Filter) Key() string {
-	return fmt.Sprintf("%d|%d|%d|%s|%s|%s|%s", f.Status, f.Level, f.Sort, f.Environment, f.Release, f.Query, f.Variant)
+	return fmt.Sprintf("%d|%d|%d|%d|%t|%s|%s|%s|%s", f.Status, f.Level, f.Platform, f.Sort, f.UnhandledOnly, f.Environment, f.Release, f.Query, f.Variant)
 }
 
 // HasActive reports whether any user-controlled filter diverges from the
-// default view (unresolved, all levels, newest first, empty search/env/release).
+// default view (unresolved, all levels/platforms, newest first, empty search/env/release).
 func (f Filter) HasActive(search string) bool {
-	return f.Status != 0 || f.Level != 0 || f.Sort != 0 ||
+	return f.Status != 0 || f.Level != 0 || f.Platform != 0 || f.Sort != 0 || f.UnhandledOnly ||
 		strings.TrimSpace(search) != "" ||
 		strings.TrimSpace(f.Query) != "" ||
 		strings.TrimSpace(f.Environment) != "" ||
@@ -201,6 +222,21 @@ func (f Filter) HasActive(search string) bool {
 // Reset clears every user-controlled filter while keeping the top bar's Variant.
 func (f Filter) Reset() Filter {
 	return Filter{Variant: f.Variant}
+}
+
+// ProjectForIssue resolves an issue's project slug against the loaded project
+// list and returns the matching Project (synthesizing a slug-only fallback)
+// along with its display name.
+func ProjectForIssue(slug string, projects []api.Project) (api.Project, string) {
+	for _, p := range projects {
+		if p.Slug == slug {
+			if p.Name != "" {
+				return p, p.Name
+			}
+			return p, p.Slug
+		}
+	}
+	return api.Project{Slug: slug, Name: slug}, slug
 }
 
 // SearchDelay is the search box's debounce.
