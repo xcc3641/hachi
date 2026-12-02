@@ -154,6 +154,18 @@ func (s *list) filterBar(c *ui.Context) {
 				}
 			}
 		}
+		plat := Platforms[s.filter.Platform].Label
+		pl := make([]string, len(Platforms))
+		for i, p := range Platforms {
+			pl[i] = p.Label
+		}
+		if ui.Select(c, &plat, pl).Label("平台").Width(112).Changed() {
+			for i, l := range pl {
+				if l == plat {
+					s.filter.Platform = i
+				}
+			}
+		}
 		sort := Sorts[s.filter.Sort].Label
 		sl := make([]string, len(Sorts))
 		for i, so := range Sorts {
@@ -166,6 +178,7 @@ func (s *list) filterBar(c *ui.Context) {
 				}
 			}
 		}
+		ui.Checkbox(c, &s.filter.UnhandledOnly, "只看未捕获")
 		ui.Spacer(c)
 		if s.first.Loading() {
 			ui.Spinner(c)

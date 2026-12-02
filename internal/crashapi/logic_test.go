@@ -200,3 +200,21 @@ func TestMapEventSymbolication(t *testing.T) {
 		t.Errorf("addr %q", fs[1].InstructionAddr)
 	}
 }
+
+func TestPlatformMatches(t *testing.T) {
+	if got := PlatformMatches("  "); got != nil {
+		t.Errorf("blank: %v", got)
+	}
+	if got := PlatformMatches("iOS"); !reflect.DeepEqual(got, []string{"ios", "ipados", "iphoneos", "iphone os", "ipad os"}) {
+		t.Errorf("ios: %v", got)
+	}
+	if got := PlatformMatches("Mac OS X"); !reflect.DeepEqual(got, []string{"macos", "mac os", "mac os x", "os x", "darwin"}) {
+		t.Errorf("macos: %v", got)
+	}
+	if got := PlatformMatches("Android"); !reflect.DeepEqual(got, []string{"android", "android os"}) {
+		t.Errorf("android: %v", got)
+	}
+	if got := PlatformMatches("Flutter"); !reflect.DeepEqual(got, []string{"flutter"}) {
+		t.Errorf("flutter: %v", got)
+	}
+}

@@ -103,9 +103,11 @@ type IssueListRequest struct {
 	Sort        IssueSort `json:"sort,omitempty"`
 	Query       string    `json:"query,omitempty"` // substring of title / culprit, or an exact short ID
 	Environment string    `json:"environment,omitempty"`
-	Release     string    `json:"release,omitempty"` // issues with events in this release
-	Variant     string    `json:"variant,omitempty"` // issues with events of this App variant (D34)
-	Level       Level     `json:"level,omitempty"`   // this level or more severe
+	Release       string    `json:"release,omitempty"`        // issues with events in this release
+	Variant       string    `json:"variant,omitempty"`        // issues with events of this App variant (D34)
+	Platform      string    `json:"platform,omitempty"`       // issues on this platform / OS (e.g. ios, android, macos, flutter)
+	UnhandledOnly bool      `json:"unhandled_only,omitempty"` // only issues with at least one unhandled exception event
+	Level         Level     `json:"level,omitempty"`          // this level or more severe
 	FromMs      int64     `json:"from_ms,omitempty"` // last_seen >= from_ms
 	ToMs        int64     `json:"to_ms,omitempty"`   // last_seen < to_ms
 	Cursor      string    `json:"cursor,omitempty"`

@@ -999,7 +999,7 @@ issue 状态 `status`：`unresolved`、`resolved`、`ignored`、`regressed`（cr
 
 ### 6.1 `GET /v1/issues`
 
-参数：`project`（空 = token 能看的所有项目）、`status`（某个状态或 `all`；默认 `unresolved`，含 `regressed`）、`sort`（`last_seen` 默认 / `first_seen` / `count` / `user_count`）、`query`（标题 / culprit 子串，或一个完整短 ID）、`environment`、`release`（这个版本里出现过）、`level`（这一级及更严重）、`from_ms` / `to_ms`（`last_seen` 落在 `[from_ms, to_ms)`）、`cursor`、`limit`。`query` 也匹配短 ID 子串。
+参数：`project`（空 = token 能看的所有项目）、`status`（某个状态或 `all`；默认 `unresolved`，含 `regressed`）、`sort`（`last_seen` 默认 / `first_seen` / `count` / `user_count`）、`query`（标题 / culprit 子串，或一个完整短 ID）、`environment`、`release`（这个版本里出现过）、`variant`、`platform`（按平台或 OS 筛选，如 `ios` / `android` / `macos` / `flutter`，大小写不敏感，匹配 issue 平台或事件 `os` / `platform`）、`unhandled_only`（布尔，`true` 时仅返回含未捕获异常 `mechanism.handled = false` 事件的 issue）、`level`（这一级及更严重）、`from_ms` / `to_ms`（`last_seen` 落在 `[from_ms, to_ms)`）、`cursor`、`limit`。`query` 也匹配短 ID 子串。
 
 <!-- sample: issues.query -->
 ```http

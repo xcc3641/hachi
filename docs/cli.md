@@ -89,7 +89,7 @@ SQL 作为一个参数，或者不给 / 给 `-` 时从 stdin 读（≤ 1MiB）�
 
 | 命令 | 接口 | 例子 |
 |---|---|---|
-| `hachi issues list` | `GET /v1/issues` | `--status unresolved\|regressed\|resolved\|ignored\|all`（默认 unresolved，含回归）`--level error --env production --release <r> --query <子串> --sort last_seen\|first_seen\|count\|users --from 7d --to … --limit 50 --cursor …` |
+| `hachi issues list` | `GET /v1/issues` | `--status unresolved\|regressed\|resolved\|ignored\|all`（默认 unresolved，含回归）`--level error --env production --release <r> --platform ios --unhandled-only --query <子串> --sort last_seen\|first_seen\|count\|users --from 7d --to … --limit 50 --cursor …` |
 | `hachi issues show <ref>` | `GET /v1/issues/{ref}` + 最近事件 | `hachi issues show DEMO-1 --frames 5`：状态、次数、用户数、首末版本、最近事件的异常 + 前 N 个 in-app 帧、`hachi://issue/…` |
 | `hachi issues history <ref>` | `GET /v1/issues/{ref}`（`history`） | 状态变化、回归、谁改的 |
 | `hachi issues events <ref>` | `GET /v1/issues/{ref}/events` | `--env --release --limit --cursor` |

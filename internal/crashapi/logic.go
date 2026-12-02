@@ -149,6 +149,32 @@ func likePattern(s string) string {
 	return "%" + r.Replace(s) + "%"
 }
 
+// PlatformMatches expands a platform filter value into the lower-case
+// platform / OS names it matches against issues.platform, crash_events.platform
+// and crash_events.os. Empty input returns nil (no filter).
+func PlatformMatches(raw string) []string {
+	p := strings.ToLower(strings.Join(strings.Fields(strings.TrimSpace(raw)), " "))
+	if p == "" {
+		return nil
+	}
+	switch p {
+	case "ios", "iphoneos", "iphone os", "ipados", "ipad os":
+		return []string{"ios", "ipados", "iphoneos", "iphone os", "ipad os"}
+	case "android", "android os":
+		return []string{"android", "android os"}
+	case "macos", "mac os", "mac os x", "os x", "darwin":
+		return []string{"macos", "mac os", "mac os x", "os x", "darwin"}
+	case "web", "browser":
+		return []string{"web", "browser", "javascript"}
+	case "windows", "win", "win32", "windows nt":
+		return []string{"windows", "win", "win32", "windows nt"}
+	case "linux", "gnu/linux":
+		return []string{"linux", "gnu/linux"}
+	default:
+		return []string{p}
+	}
+}
+
 // ResolveRequestFor turns a normalized patch into grouping's request.
 func ResolveRequestFor(c api.IssueChange, nowMs int64) (grouping.ResolveRequest, error) {
 	a, err := grouping.ActionFor(grouping.Status(c.Status), c.ResolvedInRelease, c.InNextRelease)
