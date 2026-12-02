@@ -126,7 +126,7 @@ func Breadcrumbs(c *ui.Context, bs []api.Breadcrumb, tz *time.Location) {
 			col := issues.ToneColor(c, issues.LevelTone(b.Level))
 			switch b.Level {
 			case api.LevelInfo:
-				col = style.Info
+				col = style.InfoOf(t)
 			case "", api.LevelDebug:
 				col = t.TextMuted
 			}

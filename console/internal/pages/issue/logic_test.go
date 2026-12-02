@@ -140,3 +140,36 @@ func TestHistory(t *testing.T) {
 		t.Error("EventIndex")
 	}
 }
+
+func TestExtractSnapshotAndReprocess(t *testing.T) {
+	unhandled := false
+	ev := api.CrashEvent{
+		Release:     "com.example.app@2.7.2+42",
+		Environment: "production",
+		Tags:        map[string]string{"country": "JP", "device.model": "iPhone 16 Pro"},
+		Contexts: map[string]json.RawMessage{
+			"device": json.RawMessage(`{"name":"iPhone 16 Pro","model":"iPhone17,1"}`),
+			"os":     json.RawMessage(`{"name":"iOS","version":"18.2"}`),
+		},
+		Exceptions: []api.Exception{{Mechanism: &api.Mechanism{Handled: &unhandled}}},
+		Breadcrumbs: []api.Breadcrumb{
+			{Message: "step 1"},
+			{Message: "step 2"},
+			{Message: "step 3"},
+			{Message: "step 4"},
+		},
+	}
+	snap := ExtractSnapshot(ev)
+	if snap.Device != "iPhone 16 Pro" || snap.OS != "iOS 18.2" || snap.Release != "2.7.2+42" || snap.Country != "JP" {
+		t.Errorf("snapshot fields = %+v", snap)
+	}
+	if snap.Handled == nil || *snap.Handled {
+		t.Errorf("expected unhandled=false, got %v", snap.Handled)
+	}
+	if len(snap.RecentCrumbs) != 3 || snap.RecentCrumbs[0].Message != "step 2" || snap.RecentCrumbs[2].Message != "step 4" {
+		t.Errorf("recent crumbs = %+v", snap.RecentCrumbs)
+	}
+	if got := ReprocessCommand("clipapp"); got != "hachi admin reprocess --project clipapp" {
+		t.Errorf("ReprocessCommand = %q", got)
+	}
+}

@@ -324,24 +324,33 @@ func LatestRelease(rels []api.Release, issueLast string) string {
 	return issueLast
 }
 
-// pendingRelease is a release filter another page asked the list to
-// open with (OpenWithRelease); the list takes it once.
-var pendingRelease *string
+// pendingFilter is an initial filter another page asked the list to open
+// with (OpenWithRelease / OpenWithStatus); the list takes it once.
+var pendingFilter *Filter
 
 // OpenWithRelease shows the issue list filtered to a release, from
 // another page (the releases page): the list's filter takes it on its
 // next frame.
 func OpenWithRelease(goTo func(string), release string) {
-	pendingRelease = &release
+	f := Filter{Release: release}
+	pendingFilter = &f
 	goTo("/issues")
 }
 
-// takePending is the release asked for, once.
-func takePending() (string, bool) {
-	if pendingRelease == nil {
-		return "", false
+// OpenWithStatus shows the issue list filtered to a specific status index
+// (e.g. 0 = 未解决, 1 = 回归) from another page (home / overview).
+func OpenWithStatus(goTo func(string), statusIdx int) {
+	f := Filter{Status: statusIdx}
+	pendingFilter = &f
+	goTo("/issues")
+}
+
+// takePendingFilter returns the pending filter asked for, once.
+func takePendingFilter() (Filter, bool) {
+	if pendingFilter == nil {
+		return Filter{}, false
 	}
-	r := *pendingRelease
-	pendingRelease = nil
-	return r, true
+	f := *pendingFilter
+	pendingFilter = nil
+	return f, true
 }

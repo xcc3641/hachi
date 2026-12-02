@@ -1,8 +1,8 @@
-// Package home is 总览: one card per starred project (特别关注) with the
-// few numbers to care about — App / Web active people today and over 7
-// days (never added up), new issues and regressions, the latest version's
-// crash-free users — and the alerts that call for a look. A click on a
-// card opens the project's 概览.
+// Package home is 总览: a 3-second morning briefing across every starred
+// project (特别关注), followed by a balanced grid of zero-truncation project
+// cards — App / Web active people today and over 7/30 days (never added up),
+// platform breakdown, clickable crash metrics that jump straight to filtered
+// issues or releases, and 1-click quick links.
 package home
 
 import (
@@ -16,6 +16,7 @@ import (
 
 	"github.com/xcc3641/hachi/console/internal/kit"
 	"github.com/xcc3641/hachi/console/internal/nav"
+	"github.com/xcc3641/hachi/console/internal/pages/issues"
 	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/console/internal/widgets"
 	"github.com/xcc3641/hachi/pkg/api"
@@ -78,17 +79,9 @@ func (s *state) view(c *ui.Context) {
 		cards, hasCards := s.res.Value()
 		by := map[string]api.Project{}
 		var slugs []string
-		alertProjects := 0
-		worstAll := Fine
 		for _, p := range projects {
 			by[p.Slug] = p
 			slugs = append(slugs, p.Slug)
-			if hasCards {
-				if v := cards[p.Slug]; v != nil && len(v.Alerts) > 0 {
-					alertProjects++
-					worstAll = max(worstAll, Worst(v.Alerts))
-				}
-			}
 		}
 		order := Order(slugs, func(slug string) Level {
 			if hasCards {
@@ -99,26 +92,31 @@ func (s *state) view(c *ui.Context) {
 			return Fine
 		})
 		t := c.Theme()
+
+		if hasCards {
+			b := BuildBriefing(projects, cards, order)
+			dotCol := t.Success
+			switch b.Level {
+			case Bad:
+				dotCol = t.Danger
+			case Warn:
+				dotCol = t.Warning
+			}
+			kit.InsightBar(c.Key("home-brief"), dotCol, b.Summary, b.ActionLabel, func() {
+				s.runBriefingAction(b)
+			})
+		}
+
 		ui.Row(c).Gap(style.S2).AlignItems(ui.Center).Children(func() {
 			ui.Text(c, fmt.Sprintf("特别关注 · %d 个项目", len(projects))).FontSize(style.SizeSmall).FontWeight(600).TextColor(t.TextMuted).SingleLine()
 			ui.Spacer(c)
-			if alertProjects > 0 {
-				col := t.Warning
-				if worstAll == Bad {
-					col = t.Danger
-				}
-				ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, kit.IconIssues).Size(kit.IconSM, kit.IconSM).TextColor(col).Shrink(0)
-					ui.Text(c, fmt.Sprintf("%d 个需关注", alertProjects)).FontSize(style.SizeTiny).FontWeight(600).TextColor(col).NoWrap()
-				})
-				ui.Text(c, "·").FontSize(style.SizeTiny).TextColor(t.TextMuted)
-			}
 			ui.Text(c, "今日按 "+pc.TZ().String()+" 计").FontSize(style.SizeTiny).TextColor(t.TextMuted).NoWrap()
 		})
 		if err := s.res.Err(); err != nil && !s.res.Loading() && !hasCards {
 			kit.ErrorLine(c.Key("home-err"), err, s.res.Refresh)
 		}
-		ui.Row(c).Gap(style.S4).Wrap().AlignItems(ui.Stretch).Children(func() {
+		cols := CardGridColumns(len(order))
+		ui.Grid(c).Columns(cols).Gap(style.S4).Children(func() {
 			for _, slug := range order {
 				var v *CardSummary
 				if hasCards {
@@ -128,6 +126,23 @@ func (s *state) view(c *ui.Context) {
 			}
 		})
 	})
+}
+
+func (s *state) runBriefingAction(b Briefing) {
+	pc := s.pc
+	if b.Target == TargetAllIssues || b.TargetSlug == "" {
+		pc.Go("/all-issues")
+		return
+	}
+	pc.SetProject(b.TargetSlug)
+	switch b.Target {
+	case TargetProjectRegressed:
+		issues.OpenWithStatus(pc.Go, 1) // 回归
+	case TargetProjectReleases:
+		pc.Go("/releases")
+	default:
+		issues.OpenWithStatus(pc.Go, 0) // 未解决
+	}
 }
 
 // use loads every starred project (plus App siblings) in one GET /v1/home/summary
@@ -279,12 +294,22 @@ func fetchLegacy(ctx context.Context, cl *client.Client, p api.Project, sibs []s
 func (s *state) cardView(c *ui.Context, p api.Project, v *CardSummary) {
 	pc := s.pc
 	t := c.Theme()
-	open := func() {
+	openOverview := func() {
 		pc.SetProject(p.Slug)
 		pc.Go("/overview")
 	}
-	box := style.Card(t, ui.Column(c).Padding(style.S5).Gap(style.S4).MinWidth(308).Basis(336).Grow(1))
+	openIssues := func(statusIdx int) {
+		pc.SetProject(p.Slug)
+		issues.OpenWithStatus(pc.Go, statusIdx)
+	}
+	openPage := func(path string) {
+		pc.SetProject(p.Slug)
+		pc.Go(path)
+	}
+
+	box := style.Card(t, ui.Column(c).Padding(style.S5).Gap(style.S4).MinWidth(0))
 	box.Label(p.Name + " 特别关注卡片").Children(func() {
+		// Header row: project avatar + title + status badge + star toggle.
 		ui.Row(c).Gap(style.S2).AlignItems(ui.Center).Children(func() {
 			head := ui.ButtonBase(c).Label("打开 " + p.Slug + " 的概览").Tooltip("打开概览").
 				Padding(2, 4).Gap(style.S3).AlignItems(ui.Center).Radius(style.RadiusControl).Grow(1).MinWidth(0).
@@ -293,9 +318,9 @@ func (s *state) cardView(c *ui.Context, p api.Project, v *CardSummary) {
 				head.Background(t.SurfaceHover)
 			}
 			head.Children(func() {
-				kit.ProjectAvatar(c, p, pc.ProjectIcon(p.Slug), 32)
+				kit.ProjectAvatar(c, p, pc.ProjectIcon(p.Slug), 34)
 				ui.Column(c).Gap(1).Grow(1).MinWidth(0).Children(func() {
-					ui.Text(c, displayName(p)).FontSize(14).FontWeight(650).SingleLine()
+					ui.Text(c, displayName(p)).FontSize(15).FontWeight(650).LetterSpacing(-0.15).SingleLine()
 					ui.Text(c, p.Slug).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine()
 				})
 				arr := ui.Icon(c, kit.IconArrow).Size(14, 14).TextColor(t.TextMuted).Shrink(0)
@@ -306,12 +331,16 @@ func (s *state) cardView(c *ui.Context, p api.Project, v *CardSummary) {
 				arr.Opacity(arr.AnimateTo("hover-arrow", arrOp, style.AnimMicroFade()))
 			})
 			if head.Clicked() {
-				open()
+				openOverview()
+			}
+			if v != nil {
+				cardStatus(c, v.Alerts)
 			}
 			if kit.StarButton(c, true, p.Slug) {
 				pc.SetStarred(p.Slug, false)
 			}
 		})
+
 		switch {
 		case v == nil && s.res.Err() != nil && !s.res.Loading():
 			kit.ErrorLine(c.Key("card-err"), s.res.Err(), s.res.Refresh)
@@ -320,6 +349,7 @@ func (s *state) cardView(c *ui.Context, p api.Project, v *CardSummary) {
 			cardSkeleton(c.Key("card-skel"))
 			return
 		}
+
 		ui.Column(c.Key("card-body")).Gap(style.S4).Transition(style.TransitionReveal()).Children(func() {
 			if err := s.res.Err(); err != nil && !s.res.Loading() {
 				kit.ErrorLine(c, err, s.res.Refresh)
@@ -335,18 +365,66 @@ func (s *state) cardView(c *ui.Context, p api.Project, v *CardSummary) {
 			})
 			if v.Crash != nil {
 				hairline(c)
-				crashRow(c, *v.Crash)
+				crashRow(c, *v.Crash, openIssues, func() { openPage("/releases") })
 			}
 			extra := extraAlerts(v.Alerts, v.Crash != nil)
-			switch {
-			case len(v.Alerts) == 0:
-				hairline(c)
-				alertList(c, nil)
-			case len(extra) > 0:
+			if len(extra) > 0 {
 				hairline(c)
 				alertList(c, extra)
 			}
+			hairline(c)
+			quickLinks(c, p.Sources, openOverview, func() { openIssues(0) }, func() { openPage("/retention") }, func() { openPage("/releases") })
 		})
+	})
+}
+
+func cardStatus(c *ui.Context, alerts []Alert) {
+	t := c.Theme()
+	if len(alerts) == 0 {
+		ui.Row(c).Gap(5).AlignItems(ui.Center).Shrink(0).Children(func() {
+			kit.Dot(c, t.Success)
+			ui.Text(c, "平稳").FontSize(style.SizeTiny).FontWeight(500).TextColor(t.TextMuted).NoWrap()
+		})
+		return
+	}
+	col := t.Warning
+	if Worst(alerts) == Bad {
+		col = t.Danger
+	}
+	kit.Chip(c, fmt.Sprintf("%d 项异常", len(alerts)), col)
+}
+
+func quickLinks(c *ui.Context, srcs []api.Source, onOverview, onIssues, onRetention, onReleases func()) {
+	t := c.Theme()
+	hasApp := len(srcs) == 0
+	for _, s := range srcs {
+		if s == api.SourceApp {
+			hasApp = true
+		}
+	}
+	link := func(label string, fn func()) {
+		btn := ui.ButtonBase(c).Label(label).Padding(3, 8).Radius(style.RadiusChip).
+			Transition(style.TransitionHover())
+		if btn.Hovered() {
+			btn.Background(t.SurfaceHover)
+		}
+		btn.Children(func() {
+			tx := ui.Text(c, label).FontSize(style.SizeTiny).FontWeight(500).TextColor(t.TextMuted).NoWrap()
+			if btn.Hovered() {
+				tx.TextColor(t.Text)
+			}
+		})
+		if btn.Clicked() {
+			fn()
+		}
+	}
+	ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+		link("概览", onOverview)
+		if hasApp {
+			link("Issues", onIssues)
+			link("留存", onRetention)
+			link("版本", onReleases)
+		}
 	})
 }
 
@@ -380,8 +458,8 @@ func cardSkeleton(c *ui.Context) {
 }
 
 // sourceBlock is one source's people directly on the card surface: label
-// paired with period delta, today's hero number, 7-day total, and a
-// full-width 14-day sparkline with dashed mean reference.
+// paired with period delta, today's hero number, 7-day/30-day totals, a
+// full-width 14-day sparkline, and zero-truncation per-platform breakdown.
 func sourceBlock(c *ui.Context, st SourceStat, compact bool) {
 	t := c.Theme()
 	pal := widgets.PaletteFor(t)
@@ -390,12 +468,10 @@ func sourceBlock(c *ui.Context, st SourceStat, compact bool) {
 		col = pal.Color(1)
 	}
 	title := sourceName(st.Source) + " 活跃"
-	numSize := style.SizeNumber
 	if compact {
 		title = sourceName(st.Source)
-		numSize = 24
 	}
-	ui.Column(c).Gap(6).Grow(1).Basis(0).MinWidth(0).Children(func() {
+	ui.Column(c).Gap(7).Grow(1).Basis(0).MinWidth(0).Children(func() {
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			ui.Icon(c, kit.SourceIcon(st.Source)).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted).Shrink(0)
 			ui.Text(c, title).FontSize(style.SizeSmall).FontWeight(500).TextColor(t.TextMuted).SingleLine().Grow(1).MinWidth(0)
@@ -413,30 +489,30 @@ func sourceBlock(c *ui.Context, st SourceStat, compact bool) {
 			}
 		})
 		if compact {
-			ui.Row(c).Gap(5).AlignItems(ui.Baseline).Children(func() {
-				ui.Text(c, count(st.Today)).FontSize(22).FontWeight(700).LetterSpacing(-0.5).FontFeatures(style.Tnum).NoWrap()
+			ui.Row(c).Gap(6).AlignItems(ui.Baseline).Children(func() {
+				ui.Text(c, count(st.Today)).FontSize(24).FontWeight(700).LetterSpacing(-0.6).FontFeatures(style.Tnum).NoWrap()
 				ui.Text(c, "DAU").FontSize(10.5).TextColor(t.TextMuted).NoWrap().Tooltip("今日去重活跃")
 			})
-			subParts := []string{"WAU " + count(st.Week)}
+			subParts := []string{"7天 " + count(st.Week)}
 			if !math.IsNaN(st.Month) {
-				subParts = append(subParts, "MAU "+count(st.Month))
+				subParts = append(subParts, "30天 "+count(st.Month))
 			}
 			subLine := strings.Join(subParts, " · ")
 			ui.Text(c, subLine).FontSize(style.SizeTiny).FontFeatures(style.Tnum).TextColor(t.TextMuted).SingleLine().MinWidth(0).Tooltip(subLine)
 		} else {
-			ui.Row(c).Gap(style.S4).AlignItems(ui.End).Children(func() {
+			ui.Row(c).Gap(style.S5).AlignItems(ui.End).Children(func() {
 				ui.Column(c).Gap(1).Shrink(0).Children(func() {
-					ui.Text(c, count(st.Today)).FontSize(numSize).FontWeight(700).LetterSpacing(-0.6).FontFeatures(style.Tnum).NoWrap()
+					ui.Text(c, count(st.Today)).FontSize(style.SizeNumber).FontWeight(700).LetterSpacing(-0.7).FontFeatures(style.Tnum).NoWrap()
 					ui.Text(c, "DAU").FontSize(10.5).TextColor(t.TextMuted).NoWrap().Tooltip("今日去重活跃")
 				})
-				ui.Column(c).Gap(1).Grow(1).Basis(0).MinWidth(0).Children(func() {
-					ui.Text(c, count(st.Week)).FontSize(15).FontWeight(650).FontFeatures(style.Tnum).SingleLine()
-					ui.Text(c, "WAU").FontSize(10.5).TextColor(t.TextMuted).SingleLine().Tooltip("近 7 天去重活跃")
+				ui.Column(c).Gap(1).Shrink(0).Children(func() {
+					ui.Text(c, count(st.Week)).FontSize(15).FontWeight(650).FontFeatures(style.Tnum).NoWrap()
+					ui.Text(c, "7天 WAU").FontSize(10.5).TextColor(t.TextMuted).NoWrap().Tooltip("近 7 天去重活跃")
 				})
 				if !math.IsNaN(st.Month) {
-					ui.Column(c).Gap(1).Grow(1).Basis(0).MinWidth(0).Children(func() {
-						ui.Text(c, count(st.Month)).FontSize(15).FontWeight(650).FontFeatures(style.Tnum).SingleLine()
-						ui.Text(c, "MAU").FontSize(10.5).TextColor(t.TextMuted).SingleLine().Tooltip("近 30 天去重活跃")
+					ui.Column(c).Gap(1).Shrink(0).Children(func() {
+						ui.Text(c, count(st.Month)).FontSize(15).FontWeight(650).FontFeatures(style.Tnum).NoWrap()
+						ui.Text(c, "30天 MAU").FontSize(10.5).TextColor(t.TextMuted).NoWrap().Tooltip("近 30 天去重活跃")
 					})
 				}
 			})
@@ -459,10 +535,11 @@ func sourceBlock(c *ui.Context, st SourceStat, compact bool) {
 	})
 }
 
-// platformActiveList renders compact per-platform DAU / WAU / MAU rows under
-// the App sparkline using kit's canonical platform icons and Coral colors.
+// platformActiveList renders zero-truncation per-platform DAU + share rows
+// under the App sparkline using canonical platform icons and proportional bars.
 func platformActiveList(c *ui.Context, shares []PlatformShare, compact bool) {
 	t := c.Theme()
+	pal := widgets.PaletteFor(t)
 	maxRows := 3
 	if compact {
 		maxRows = 2
@@ -471,18 +548,31 @@ func platformActiveList(c *ui.Context, shares []PlatformShare, compact bool) {
 	if len(shown) > maxRows {
 		shown = shares[:maxRows]
 	}
-	ui.Column(c).Gap(4).Margin(2, 0, 0, 0).Children(func() {
+	ui.Column(c).Gap(5).Margin(2, 0, 0, 0).Children(func() {
 		for i, p := range shown {
 			pm := kit.LookupPlatform(p.Raw)
 			pCol := kit.PlatformColor(p.Raw, t.TextMuted)
-			tip := fmt.Sprintf("%s · 今日 %s · 7 天 %s（%.1f%%）· 30 天 %s",
+			tip := fmt.Sprintf("%s · 今日 %s · 7天 %s（%.1f%%）· 30天 %s",
 				p.Label, count(p.DAU), count(p.WAU), p.Share*100, count(p.MAU))
 			ui.Row(c.Key(i)).Gap(6).AlignItems(ui.Center).Tooltip(tip).Children(func() {
 				ui.Box(c).Size(6, 6).Radius(3).Background(pCol).Shrink(0)
 				ui.Icon(c, pm.Icon).Size(12, 12).TextColor(t.TextMuted).Shrink(0)
-				ui.Text(c, p.Label).FontSize(style.SizeTiny).FontWeight(500).SingleLine().Grow(1).MinWidth(0)
-				ui.Text(c, fmt.Sprintf("%s / %s / %s", count(p.DAU), count(p.WAU), count(p.MAU))).
-					FontSize(style.SizeTiny).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap().Shrink(0)
+				ui.Text(c, p.Label).FontSize(style.SizeTiny).FontWeight(500).NoWrap().Shrink(0)
+				if !compact {
+					ui.Box(c).Height(4).Radius(2).Grow(1).MinWidth(24).Background(pal.Track).Children(func() {
+						if pct := float32(p.Share * 100); pct > 0 {
+							ui.Box(c).FillHeight().Radius(2).WidthPercent(pct).MinWidth(2).Background(pCol)
+						}
+					})
+				} else {
+					ui.Spacer(c)
+				}
+				ui.Text(c, count(p.DAU)).FontSize(style.SizeTiny).FontWeight(600).FontFeatures(style.Tnum).TextColor(t.Text).NoWrap().Shrink(0)
+				if !compact {
+					ui.Text(c, "· "+count(p.WAU)).FontSize(style.SizeTiny).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap().Shrink(0)
+				} else {
+					ui.Text(c, compactPct(p.Share)).FontSize(style.SizeTiny).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap().Shrink(0)
+				}
 			})
 		}
 		if len(shares) > len(shown) {
@@ -491,55 +581,65 @@ func platformActiveList(c *ui.Context, shares []PlatformShare, compact bool) {
 	})
 }
 
-// crashRow is the App's 7-day crash metrics in three clean unboxed columns.
-func crashRow(c *ui.Context, cr Crash) {
+// crashRow is the App's 7-day crash metrics in three clickable unboxed columns.
+func crashRow(c *ui.Context, cr Crash, openIssues func(statusIdx int), openReleases func()) {
 	t := c.Theme()
-	ui.Column(c).Gap(8).Children(func() { crashCells(c, t, cr) })
-}
-
-func crashCells(c *ui.Context, t *ui.Theme, cr Crash) {
-	cell := func(label, value string, col ui.Color, note string) {
-		ui.Column(c).Gap(2).Grow(1).Basis(0).MinWidth(0).Children(func() {
-			ui.Text(c, label).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine()
-			ui.Text(c, value).FontSize(16).FontWeight(650).FontFeatures(style.Tnum).TextColor(col).SingleLine()
-			if note != "" {
-				ui.Text(c, note).FontSize(10.5).FontFeatures(style.Tnum).TextColor(t.TextMuted).SingleLine()
+	ui.Column(c).Gap(6).Children(func() {
+		ui.Text(c, "崩溃 · 近 7 天").FontSize(style.SizeTiny).FontWeight(500).TextColor(t.TextMuted)
+		ui.Row(c).Gap(style.S2).AlignItems(ui.Start).Children(func() {
+			cell := func(key, label, value string, col ui.Color, note, tip string, onClick func()) {
+				el := ui.ButtonBase(c.Key(key)).Label(label + " " + value).Tooltip(tip).
+					Padding(5, 7).Radius(style.RadiusChip).Grow(1).Basis(0).MinWidth(0).
+					Transition(style.TransitionHover())
+				if el.Hovered() {
+					el.Background(t.SurfaceHover)
+				}
+				el.Children(func() {
+					ui.Column(c).Gap(2).MinWidth(0).Children(func() {
+						ui.Text(c, label).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine()
+						ui.Text(c, value).FontSize(17).FontWeight(650).FontFeatures(style.Tnum).TextColor(col).SingleLine()
+						if note != "" {
+							ui.Text(c, note).FontSize(10.5).FontFeatures(style.Tnum).TextColor(t.TextMuted).SingleLine()
+						}
+					})
+				})
+				if el.Clicked() && onClick != nil {
+					onClick()
+				}
 			}
+
+			newCol := t.Text
+			if cr.New24 > 0 {
+				newCol = t.Warning
+			}
+			newNote := ""
+			if cr.New24 > 0 {
+				newNote = fmt.Sprintf("24h +%d", cr.New24)
+			}
+			cell("new", "新 issue", fmt.Sprint(cr.New7), newCol, newNote, "查看未解决 Issues", func() { openIssues(0) })
+
+			regCol := t.Text
+			if cr.Regressed7 > 0 {
+				regCol = t.Danger
+			}
+			regNote := ""
+			if cr.Regressed24 > 0 {
+				regNote = fmt.Sprintf("24h +%d", cr.Regressed24)
+			}
+			cell("reg", "回归", fmt.Sprint(cr.Regressed7), regCol, regNote, "查看回归 Issues", func() { openIssues(1) })
+
+			rate, rc := "—", t.TextMuted
+			if !math.IsNaN(cr.Rate) {
+				rate, rc = widgets.Percent.Full(cr.Rate), t.Text
+				switch {
+				case cr.Rate < CrashBad:
+					rc = t.Danger
+				case cr.Rate < CrashWarn:
+					rc = t.Warning
+				}
+			}
+			cell("cf", "无崩溃率", rate, rc, cr.Version, "查看各版本无崩溃率", openReleases)
 		})
-	}
-	ui.Text(c, "崩溃 · 近 7 天").FontSize(style.SizeTiny).FontWeight(500).TextColor(t.TextMuted)
-	ui.Row(c).Gap(style.S3).AlignItems(ui.Start).Children(func() {
-		newCol := t.Text
-		if cr.New24 > 0 {
-			newCol = t.Warning
-		}
-		newNote := ""
-		if cr.New24 > 0 {
-			newNote = fmt.Sprintf("24h +%d", cr.New24)
-		}
-		cell("新 issue", fmt.Sprint(cr.New7), newCol, newNote)
-
-		regCol := t.Text
-		if cr.Regressed7 > 0 {
-			regCol = t.Danger
-		}
-		regNote := ""
-		if cr.Regressed24 > 0 {
-			regNote = fmt.Sprintf("24h +%d", cr.Regressed24)
-		}
-		cell("回归", fmt.Sprint(cr.Regressed7), regCol, regNote)
-
-		rate, rc := "—", t.TextMuted
-		if !math.IsNaN(cr.Rate) {
-			rate, rc = widgets.Percent.Full(cr.Rate), t.Text
-			switch {
-			case cr.Rate < CrashBad:
-				rc = t.Danger
-			case cr.Rate < CrashWarn:
-				rc = t.Warning
-			}
-		}
-		cell("无崩溃率", rate, rc, cr.Version)
 	})
 }
 
@@ -560,16 +660,9 @@ func extraAlerts(alerts []Alert, hasCrash bool) []Alert {
 	return out
 }
 
-// alertList is the card's non-redundant alerts, or a quiet 一切正常.
+// alertList renders non-redundant alerts cleanly.
 func alertList(c *ui.Context, alerts []Alert) {
 	t := c.Theme()
-	if len(alerts) == 0 {
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-			ui.Icon(c, kit.IconCircleCheck).Size(kit.IconSM, kit.IconSM).TextColor(t.Success).Shrink(0)
-			ui.Text(c, "一切正常").FontSize(style.SizeSmall).TextColor(t.TextMuted)
-		})
-		return
-	}
 	ui.Column(c).Gap(6).Children(func() {
 		for i, a := range alerts {
 			col := t.Warning
@@ -592,7 +685,7 @@ func (s *state) guide(c *ui.Context) {
 	ui.Column(c).Grow(1).AlignItems(ui.Center).Padding(style.S8, 0).Children(func() {
 		style.Card(t, ui.Column(c).Width(520).Padding(style.S6).Gap(style.S4)).Children(func() {
 			ui.Column(c).Gap(style.S2).AlignItems(ui.Center).Children(func() {
-				ui.Icon(c, kit.IconStarOn).Size(kit.IconXL, kit.IconXL).TextColor(style.Accent)
+				ui.Icon(c, kit.IconStarOn).Size(kit.IconXL, kit.IconXL).TextColor(t.Accent)
 				ui.Text(c, "还没有特别关注的项目").FontSize(16).FontWeight(650)
 				ui.Text(c, "点项目旁的 ☆，它就会在这里占一张卡：活跃、崩溃和异常提醒一眼看完。侧栏的项目切换器、设置 → 项目和每个项目页的标题旁都能点。").
 					FontSize(style.SizeSmall).TextColor(t.TextMuted).TextAlign(ui.Center)

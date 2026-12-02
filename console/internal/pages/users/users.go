@@ -77,11 +77,12 @@ func build(pc nav.PageContext) nav.View {
 
 var columns = []ui.TableColumn{
 	{Title: "用户", ID: "id", Width: 196, MinWidth: 120},
-	{Title: "已识别", ID: "identified", Width: 64, MinWidth: 50},
-	{Title: "首次活跃", ID: "first", Width: 130, MinWidth: 90},
-	{Title: "最近活跃", ID: "last", Width: 110, MinWidth: 80},
-	{Title: "事件数", ID: "events", Width: 70, MinWidth: 50, Align: ui.End},
-	{Title: "匿名 id", ID: "aliases", Width: 70, MinWidth: 50, Align: ui.End},
+	{Title: "已识别", ID: "identified", Width: 60, MinWidth: 48},
+	{Title: "首次活跃", ID: "first", Width: 126, MinWidth: 88},
+	{Title: "最近活跃", ID: "last", Width: 100, MinWidth: 76},
+	{Title: "事件数", ID: "events", Width: 66, MinWidth: 48, Align: ui.End},
+	{Title: "崩溃", ID: "crashes", Width: 56, MinWidth: 44, Align: ui.End},
+	{Title: "匿名 id", ID: "aliases", Width: 64, MinWidth: 48, Align: ui.End},
 	{Title: "画像", ID: "props", MinWidth: 120},
 }
 
@@ -169,8 +170,18 @@ func (s *state) tableView(c *ui.Context, items []api.Person) {
 		case 4:
 			ui.Text(c, widgets.FormatInt(float64(p.EventCount))).SingleLine().FontFeatures(style.Tnum)
 		case 5:
-			ui.Text(c, fmt.Sprint(len(p.Aliases))).SingleLine().FontFeatures(style.Tnum).TextColor(muted)
+			if p.CrashCount > 0 {
+				col := t.Danger
+				if row == s.selected {
+					col = t.AccentText
+				}
+				ui.Text(c, widgets.FormatInt(float64(p.CrashCount))).SingleLine().FontWeight(650).FontFeatures(style.Tnum).TextColor(col)
+			} else {
+				ui.Text(c, "—").SingleLine().TextColor(muted)
+			}
 		case 6:
+			ui.Text(c, fmt.Sprint(len(p.Aliases))).SingleLine().FontFeatures(style.Tnum).TextColor(muted)
+		case 7:
 			ui.Text(c, anakit.PropSummary(p.Props, 3, 24, 100)).SingleLine().Font("monospace").FontSize(12).TextColor(muted)
 		}
 	}).Grow(1).Label("用户列表")

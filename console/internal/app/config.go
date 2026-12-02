@@ -19,6 +19,9 @@ import (
 type Config struct {
 	servers.List
 
+	// Theme remembers the appearance preference ("light", "dark", "system").
+	Theme string `json:"theme,omitempty"`
+
 	// The single-server config of before (M4): Migrate moves it into the
 	// list once and clears it.
 	Server  string     `json:"server,omitempty"`

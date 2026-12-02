@@ -235,3 +235,45 @@ func TestHomeSummaryMapping(t *testing.T) {
 		t.Errorf("crash = %+v", cs.Crash)
 	}
 }
+
+func TestCardGridColumns(t *testing.T) {
+	cases := map[int]int{0: 1, 1: 1, 2: 2, 3: 3, 4: 2, 5: 2, 6: 2}
+	for n, want := range cases {
+		if got := CardGridColumns(n); got != want {
+			t.Errorf("CardGridColumns(%d) = %d, want %d", n, got, want)
+		}
+	}
+}
+
+func TestBuildBriefing(t *testing.T) {
+	projects := []api.Project{
+		{Slug: "demo", Name: "Demo Studio"},
+		{Slug: "clipapp", Name: "ClipApp"},
+	}
+	// All clear
+	clearCards := map[string]*CardSummary{
+		"demo":    {Sources: []SourceStat{{Source: api.SourceApp, Today: 500}}},
+		"clipapp": {Sources: []SourceStat{{Source: api.SourceApp, Today: 900}, {Source: api.SourceWeb, Today: 300}}},
+	}
+	b := BuildBriefing(projects, clearCards, []string{"demo", "clipapp"})
+	if b.Level != Fine || b.Target != TargetAllIssues || !strings.Contains(b.Summary, "1,400 DAU") || !strings.Contains(b.Summary, "一切平稳") {
+		t.Errorf("clear briefing = %+v", b)
+	}
+	// With regression and bad crash rate
+	alertCards := map[string]*CardSummary{
+		"demo": {
+			Sources: []SourceStat{{Source: api.SourceApp, Today: 500}},
+			Crash:   &Crash{New24: 3, NewBase: 0.5, Rate: 0.985, Version: "1.9.1 (19)"},
+			Alerts:  []Alert{{Level: Bad, Text: "无崩溃用户率 98.5%（1.9.1 (19)）"}},
+		},
+		"clipapp": {
+			Sources: []SourceStat{{Source: api.SourceApp, Today: 900}},
+			Crash:   &Crash{Regressed24: 1, Rate: 0.997, Version: "2.7.2 (42)"},
+			Alerts:  []Alert{{Level: Warn, Text: "24 小时内 1 个 issue 回归"}},
+		},
+	}
+	b2 := BuildBriefing(projects, alertCards, []string{"demo", "clipapp"})
+	if b2.Level != Bad || b2.TargetSlug != "demo" || b2.Target != TargetProjectIssues || !strings.Contains(b2.Summary, "2 个需关注") {
+		t.Errorf("alert briefing = %+v", b2)
+	}
+}

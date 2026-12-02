@@ -53,6 +53,8 @@ type state struct {
 	list    ui.ListState
 	rows    []anakit.TimelineRow
 	rowsN   int
+	onlyCr  bool
+	rowsCr  bool
 }
 
 func build(pc nav.PageContext) nav.View {
@@ -100,8 +102,18 @@ func (s *state) view(c *ui.Context) {
 	s.tl.Use(c, pc, fmt.Sprint(slug, "|", pc.RefreshGen()), func(ctx context.Context, cl *client.Client, cur string) ([]api.TimelineItem, string, error) {
 		return s.fetch(ctx, cl, slug, id, cur, firstSeen)
 	})
-	if len(s.tl.Items) != s.rowsN {
-		s.rows, s.rowsN = anakit.ByDay(s.tl.Items, pc.TZ()), len(s.tl.Items)
+	if len(s.tl.Items) != s.rowsN || s.onlyCr != s.rowsCr {
+		items := s.tl.Items
+		if s.onlyCr {
+			var filtered []api.TimelineItem
+			for _, it := range items {
+				if it.Kind == api.TimelineCrash || it.Crash != nil {
+					filtered = append(filtered, it)
+				}
+			}
+			items = filtered
+		}
+		s.rows, s.rowsN, s.rowsCr = anakit.ByDay(items, pc.TZ()), len(s.tl.Items), s.onlyCr
 	}
 	ui.Row(c).Grow(1).Padding(style.S6).Gap(style.S4).AlignItems(ui.Stretch).Children(func() {
 		ui.Scroll(c).Width(360).Shrink(0).Children(func() {
@@ -152,6 +164,10 @@ func (s *state) profile(c *ui.Context) {
 		ui.Row(c).Gap(10).AlignItems(ui.Center).Children(func() {
 			kit.UserAvatar(c, s.id, 32)
 			ui.Text(c, s.id).FontWeight(650).FontSize(16).Font("monospace").Selectable().Grow(1).MinWidth(0)
+			if ui.Button(c, "复制").Tooltip("复制用户 ID").Clicked() {
+				s.pc.Copy(s.id)
+				s.pc.Toast("已复制 " + s.id)
+			}
 		})
 		s.person.View(c, func(p *api.Person) {
 			if p.DistinctID != s.id {
@@ -227,6 +243,13 @@ func (s *state) timeline(c *ui.Context) {
 	t := c.Theme()
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 		filterbar.Title(c, "时间线 · 事件和崩溃").Grow(1)
+		mode := 0
+		if s.onlyCr {
+			mode = 1
+		}
+		if ui.Segmented(c, &mode, "全部", "只看崩溃").Label("时间线筛选").Changed() {
+			s.onlyCr = mode == 1
+		}
 		if len(s.tl.Items) > 0 {
 			filterbar.Took(c, s.tl.Took, s.tl.Loading())
 		}

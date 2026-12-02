@@ -123,7 +123,7 @@ func ProjectSwitcher(c *ui.Context, projects []api.Project, slug *string, open *
 						ui.Text(c, projectName(p)).FontSize(style.SizeBody).SingleLine().Grow(1).MinWidth(0)
 						ui.Text(c, p.Slug).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine()
 						if slugP == cur.Slug {
-							ui.Icon(c, IconCheck).Size(14, 14).TextColor(style.AccentInk)
+							ui.Icon(c, IconCheck).Size(14, 14).TextColor(style.AccentInkOf(t))
 						} else {
 							ui.Box(c).Size(14, 14)
 						}

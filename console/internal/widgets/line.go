@@ -300,11 +300,11 @@ func lineBody(c *ui.Context, s *LineState, d LineData, pal Palette, height float
 func areaAlpha(visCount int) float32 {
 	switch {
 	case visCount <= 1:
-		return 0.16
-	case visCount == 2:
 		return 0.10
+	case visCount == 2:
+		return 0.06
 	default:
-		return 0.05
+		return 0.03
 	}
 }
 

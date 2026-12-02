@@ -10,6 +10,7 @@ import (
 
 	"github.com/xcc3641/hachi/console/internal/kit"
 	"github.com/xcc3641/hachi/console/internal/nav"
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/pkg/api"
 )
 
@@ -21,6 +22,7 @@ const (
 	PaletteIssue                          // issue returned by cross-project search
 	PalettePage                           // console page
 	PaletteProject                        // switch project
+	PaletteTheme                          // switch light / dark / system appearance
 )
 
 // SectionTitle is the section heading shown in the palette.
@@ -32,6 +34,8 @@ func (k PaletteKind) SectionTitle() string {
 		return "页面"
 	case PaletteProject:
 		return "项目"
+	case PaletteTheme:
+		return "外观"
 	}
 	return ""
 }
@@ -48,9 +52,10 @@ type PaletteItem struct {
 	// Action payload
 	Path    string
 	Project api.Project
-	Active  bool   // current project or current page
-	ShortID string // for PaletteIssueDirect / PaletteIssue
-	IssuePr string // project slug of the issue (to switch project on open)
+	Active  bool            // current project or current page
+	ShortID string          // for PaletteIssueDirect / PaletteIssue
+	IssuePr string          // project slug of the issue (to switch project on open)
+	Theme   style.ThemeMode // for PaletteTheme
 }
 
 var shortIDQueryRe = regexp.MustCompile(`^[A-Za-z0-9]+(?:-[A-Za-z0-9]+)*-[1-9][0-9]{0,17}$`)
@@ -227,6 +232,33 @@ func BuildPaletteItems(
 			Project:  p,
 			Active:   p.Slug == curProject,
 		})
+	}
+
+	// 4. Appearance commands (shown when query matches appearance terms).
+	if ql != "" {
+		themeOpts := []struct {
+			mode  style.ThemeMode
+			title string
+			icon  *ui.SVG
+			keys  []string
+		}{
+			{style.ThemeLight, "外观：浅色模式（暖瓷）", kit.IconSun, []string{"浅色", "亮色", "light", "theme", "外观", "主题"}},
+			{style.ThemeDark, "外观：深色模式（石墨）", kit.IconMoon, []string{"深色", "暗色", "夜间", "dark", "theme", "外观", "主题"}},
+			{style.ThemeSystem, "外观：跟随系统", kit.IconMonitor, []string{"跟随系统", "自动", "system", "auto", "theme", "外观", "主题"}},
+		}
+		for _, to := range themeOpts {
+			if match(to.keys...) {
+				out = append(out, PaletteItem{
+					Kind:     PaletteTheme,
+					Key:      "theme:" + string(to.mode),
+					Title:    to.title,
+					Subtitle: "外观",
+					Shortcut: "⌘⇧D",
+					Icon:     to.icon,
+					Theme:    to.mode,
+				})
+			}
+		}
 	}
 
 	return out

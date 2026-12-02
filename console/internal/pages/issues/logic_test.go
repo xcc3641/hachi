@@ -156,11 +156,15 @@ func TestOpenWithRelease(t *testing.T) {
 	if went != "/issues" {
 		t.Errorf("went %q", went)
 	}
-	if r, ok := takePending(); !ok || r != "com.a@1.0.0+1" {
-		t.Errorf("pending %q %v", r, ok)
+	if f, ok := takePendingFilter(); !ok || f.Release != "com.a@1.0.0+1" {
+		t.Errorf("pending %+v %v", f, ok)
 	}
-	if _, ok := takePending(); ok {
+	if _, ok := takePendingFilter(); ok {
 		t.Error("taken twice")
+	}
+	OpenWithStatus(func(p string) { went = p }, 1)
+	if f, ok := takePendingFilter(); !ok || f.Status != 1 {
+		t.Errorf("pending status %+v %v", f, ok)
 	}
 }
 

@@ -8,6 +8,7 @@ package releases
 import (
 	"context"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/egoist/mygo/ui"
@@ -93,6 +94,25 @@ func (s *state) view(c *ui.Context) {
 		s.res.View(c, func(d *data) {
 			if s.cursor >= len(d.Releases) {
 				s.cursor = -1
+			}
+			if s.cursor < 0 && len(d.Releases) > 0 {
+				s.cursor = 0
+			}
+			if summary, hasMiss := ReleaseInsight(d.Releases, d.CrashFree); summary != "" {
+				t := c.Theme()
+				dot := t.Success
+				actLabel := ""
+				var act func()
+				if hasMiss {
+					dot = t.Warning
+					actLabel = "复制 reprocess 命令"
+					act = func() {
+						cmd := ReprocessCommand(p.Slug)
+						s.pc.Copy(cmd)
+						s.pc.Toast("已复制 " + cmd)
+					}
+				}
+				kit.InsightBar(c.Key("rel-insight"), dot, summary, actLabel, act)
 			}
 			kit.Card(c, func() { widgets.RankBars(c, Ranking(d.Releases)) })
 			kit.TableCard(c, func() { s.tableView(c, d) })
@@ -197,7 +217,26 @@ func (s *state) detail(c *ui.Context, d *data, r api.Release) {
 		miss := MissingOf(r, d.Files)
 		switch {
 		case len(miss) > 0:
-			ui.Text(c, "缺的符号文件（上传后用 hachi admin reprocess 重新还原）").FontSize(12).TextColor(t.TextMuted)
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+				ui.Text(c, "缺的符号文件（上传后用 hachi admin reprocess 重新还原）").FontSize(12).TextColor(t.TextMuted).Grow(1)
+				if ui.Button(c, "复制缺失 ID").Clicked() {
+					ids := make([]string, len(miss))
+					for i, m := range miss {
+						ids[i] = m.DebugID
+					}
+					s.pc.Copy(strings.Join(ids, "\n"))
+					s.pc.Toast("已复制缺失 Debug ID")
+				}
+				if ui.Button(c, "复制 reprocess 命令").Clicked() {
+					slug := ""
+					if p := s.pc.Project(); p != nil {
+						slug = p.Slug
+					}
+					cmd := ReprocessCommand(slug)
+					s.pc.Copy(cmd)
+					s.pc.Toast("已复制 " + cmd)
+				}
+			})
 			ui.Column(c).Gap(4).Selectable().Children(func() {
 				for i, m := range miss {
 					ui.Row(c.Key(i)).Gap(12).AlignItems(ui.Baseline).Children(func() {

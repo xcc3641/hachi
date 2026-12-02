@@ -84,3 +84,17 @@ func TestRankingAndLabel(t *testing.T) {
 		t.Errorf("bare Label = %q", got)
 	}
 }
+
+func TestReleaseInsightAndReprocess(t *testing.T) {
+	rate := 0.995
+	rs := []api.Release{
+		{Version: "com.acme.app@2.7.2+42", Symbols: api.SymbolsMissing, MissingDebugIDs: []string{"abc"}, CrashFreeRate: &rate},
+	}
+	summary, miss := ReleaseInsight(rs, nil)
+	if !miss || summary == "" {
+		t.Fatalf("ReleaseInsight = (%q, %v)", summary, miss)
+	}
+	if got := ReprocessCommand("clipapp"); got != "hachi admin reprocess --project clipapp" {
+		t.Errorf("ReprocessCommand = %q", got)
+	}
+}

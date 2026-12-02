@@ -80,14 +80,17 @@ func StackView(c *ui.Context, s *StackState, chains []Chain, inAppOnly bool) ui.
 func frameRow(c *ui.Context, pal widgets.Palette, chain, i int, f api.Frame) {
 	t := c.Theme()
 	mono := "monospace"
-	row := ui.Row(c.Key(fmt.Sprintf("f%d:%d", chain, i))).Gap(10).Padding(4, 8).Radius(4).AlignItems(ui.Center)
+	row := ui.Row(c.Key(fmt.Sprintf("f%d:%d", chain, i))).Gap(10).Padding(5, 8).Radius(6).AlignItems(ui.Center)
+	if chain == 0 && i == 0 && f.InApp {
+		row.Background(t.Surface)
+	}
 	fn := pal.Muted
 	if f.InApp {
 		fn = pal.Text
 	}
 	row.Children(func() {
-		ui.Text(c, fmt.Sprintf("#%-2d", i)).NoWrap().Font(mono).FontSize(12).TextColor(pal.Muted).Width(34).Shrink(0)
-		name := ui.Text(c, FrameName(f)).Font(mono).FontSize(12).TextColor(fn).Grow(1).Shrink(1).MinWidth(0).MaxLines(1)
+		ui.Text(c, fmt.Sprintf("#%-2d", i)).NoWrap().Font(mono).FontSize(11.5).TextColor(pal.Muted).Width(32).Shrink(0)
+		name := ui.Text(c, FrameName(f)).Font(mono).FontSize(12.5).TextColor(fn).Grow(1).Shrink(1).MinWidth(0).MaxLines(1)
 		if f.InApp {
 			name.Bold()
 		}
@@ -96,7 +99,7 @@ func frameRow(c *ui.Context, pal widgets.Palette, chain, i int, f api.Frame) {
 			if f.Symbolication == api.SymFailed {
 				label = "还原失败"
 			}
-			ui.Box(c).Padding(1, 6).Radius(style.RadiusChip).Background(style.WarningSubtle).Unselectable().Children(func() {
+			ui.Box(c).Padding(1, 6).Radius(style.RadiusChip).Background(style.WarningSubtleOf(t)).Unselectable().Children(func() {
 				ui.Text(c, label).NoWrap().FontSize(10).Bold().TextColor(t.Warning)
 			})
 		}
@@ -104,6 +107,6 @@ func frameRow(c *ui.Context, pal widgets.Palette, chain, i int, f api.Frame) {
 		if FrameMissing(f) && f.Function != "" && f.InstructionAddr != "" && where != f.InstructionAddr {
 			where = joinNonEmpty(where, f.InstructionAddr)
 		}
-		ui.Text(c, where).NoWrap().Font(mono).FontSize(12).TextColor(pal.Muted).TextAlign(ui.End).MaxWidth(460).MaxLines(1)
+		ui.Text(c, where).NoWrap().Font(mono).FontSize(11.5).TextColor(pal.Muted).TextAlign(ui.End).MaxWidth(300).MaxLines(1).Tooltip(where)
 	})
 }

@@ -89,6 +89,9 @@ func (s *state) view(c *ui.Context) {
 				s.onboarding(c)
 				return
 			}
+			if line := BuildWebInsight(rng.Label(time.Now(), tz), a.V); line != "" {
+				kit.InsightBar(c.Key("web-insight"), kit.PlatformColor("web", c.Theme().Accent), line, "", nil)
+			}
 			s.stats(c, a.V)
 			kit.SectionHeader(c, kit.IconTrendingUp, "流量趋势", nil)
 			s.trend(c, a.V)
@@ -129,8 +132,8 @@ func (s *state) header(c *ui.Context, rangeLabel string) {
 		remove := -1
 		for i, ch := range s.chips {
 			ui.Row(c.Key("chip-" + ch.Text())).Gap(4).Padding(3, 4, 3, 10).Radius(12).AlignItems(ui.Center).
-				Background(style.AccentSubtle).Border(1, style.AccentBorder).Transition(style.TransitionChip()).Children(func() {
-				ui.Text(c, ch.Text()).SingleLine().MaxWidth(320).FontSize(12).FontWeight(500).TextColor(style.AccentInkStrong)
+				Background(style.AccentSubtleOf(t)).Border(1, style.AccentBorderOf(t)).Transition(style.TransitionChip()).Children(func() {
+				ui.Text(c, ch.Text()).SingleLine().MaxWidth(320).FontSize(12).FontWeight(500).TextColor(style.AccentInkOf(t))
 				if ui.Button(c, "✕").Label("移除过滤 " + ch.Text()).Clicked() {
 					remove = i
 				}
@@ -164,7 +167,7 @@ func (s *state) onboarding(c *ui.Context) {
 			ui.Text(c, "这个项目还没有网站数据").FontWeight(650).FontSize(16)
 			ui.Text(c, "在网站的 <head> 里加这一行（website id 用 hachi admin key create --kind umami 登记）：").
 				FontSize(12).TextColor(t.TextMuted)
-			ui.Box(c).Padding(10, 14).Radius(8).Background(style.CodeBg).Border(1, style.Hairline(t)).Children(func() {
+			ui.Box(c).Padding(10, 14).Radius(8).Background(style.Code(t)).Border(1, style.Hairline(t)).Children(func() {
 				ui.Text(c, snippet).Font("monospace").FontSize(12).Selectable()
 			})
 			if ui.Button(c, "复制代码").Clicked() {
@@ -336,21 +339,19 @@ func (s *state) rankRow(c *ui.Context, kind api.WebRanking, row Row, share float
 			if ic := Mark(kind, row); ic != nil {
 				icCol := pal.Muted
 				if active {
-					icCol = style.AccentInk
+					icCol = style.AccentInkOf(t)
 				}
 				ui.Icon(c, ic).Size(kit.IconSM, kit.IconSM).Shrink(0).TextColor(icCol)
 			}
 			lbl := ui.Text(c, label).SingleLine().Grow(1).Shrink(1).MinWidth(0).FontSize(12.5).TextColor(pal.Text)
 			if active {
-				lbl.FontWeight(600).TextColor(style.AccentInk)
+				lbl.FontWeight(600).TextColor(style.AccentInkOf(t))
 			}
 			ui.Text(c, widgets.FormatInt(float64(First(kind, row.WebRow)))).NoWrap().Width(60).Shrink(0).TextAlign(ui.End).FontSize(12).FontWeight(550).FontFeatures(style.Tnum).TextColor(pal.Text)
 			ui.Text(c, widgets.FormatInt(float64(row.Visitors))).NoWrap().Width(60).Shrink(0).TextAlign(ui.End).FontSize(12).FontFeatures(style.Tnum).TextColor(pal.Muted)
 		})
-		const loA, hiA float32 = 0.72, 0.96
 		ui.Box(c).FillWidth().Height(5).Radius(2.5).Background(pal.Track).Children(func() {
-			bar := ui.Box(c.Key("bar")).FillHeight().Radius(2.5).
-				Gradient(pal.Color(0).Alpha(loA), pal.Color(0).Alpha(hiA), 90)
+			bar := ui.Box(c.Key("bar")).FillHeight().Radius(2.5).Background(pal.Color(0))
 			pct := bar.AnimateTo("pct", float32(share*100), style.AnimChart())
 			if pct > 0 {
 				bar.WidthPercent(pct)

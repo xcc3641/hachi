@@ -433,3 +433,27 @@ func csvField(s string) string {
 func Empty(r *api.WebResponse) bool {
 	return r == nil || (r.Summary.Pageviews == 0 && r.Summary.Events == 0 && r.Summary.Visits == 0)
 }
+
+// BuildWebInsight returns a one-line traffic summary for the top of 网站:
+// visitors (+ period delta), pageviews, top referrer, and top landing page.
+func BuildWebInsight(rangeLabel string, r *api.WebResponse) string {
+	if Empty(r) {
+		return ""
+	}
+	parts := []string{
+		fmt.Sprintf("%s %s 位访客、%s 次浏览",
+			rangeLabel,
+			widgets.FormatInt(float64(r.Summary.Visitors)),
+			widgets.FormatInt(float64(r.Summary.Pageviews))),
+	}
+	if d, _ := widgets.DeltaText(float64(r.Summary.Visitors), float64(r.Previous.Visitors), widgets.Count); d != "" {
+		parts[0] += "（访客 " + d + "）"
+	}
+	if refs := Grouped(api.WebReferrers, Ranking(r, api.WebReferrers)); len(refs) > 0 {
+		parts = append(parts, "第一来源 "+refs[0].Label)
+	}
+	if pgs := Grouped(api.WebPages, Ranking(r, api.WebPages)); len(pgs) > 0 {
+		parts = append(parts, "热门页 "+pgs[0].Label)
+	}
+	return strings.Join(parts, " · ")
+}

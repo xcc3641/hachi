@@ -19,6 +19,7 @@ import (
 	"github.com/xcc3641/hachi/console/internal/nav"
 	"github.com/xcc3641/hachi/console/internal/pages/internal/anakit"
 	"github.com/xcc3641/hachi/console/internal/pages/internal/filterbar"
+	"github.com/xcc3641/hachi/console/internal/pages/issues"
 	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/console/internal/widgets"
 	"github.com/xcc3641/hachi/pkg/api"
@@ -162,6 +163,7 @@ func (s *state) view(c *ui.Context) {
 			kit.EmptyState(c, "没有项目：在「设置 → 项目」里建一个")
 		} else {
 			s.use(c, p)
+			s.insightStrip(c)
 			s.stats(c)
 
 			ui.Row(c).Gap(16).AlignItems(ui.Stretch).Children(func() {
@@ -191,6 +193,78 @@ func (s *state) view(c *ui.Context) {
 	})
 }
 
+// --- the diagnostic insight strip ---
+
+func (s *state) insightStrip(c *ui.Context) {
+	pc := s.pc
+	t := c.Theme()
+	tz := pc.TZ()
+	now := time.Now()
+	from, to := pc.Range().Bounds(now, tz)
+	src := pc.Source()
+
+	var appUsers, webUsers float64
+	if uv, ok := s.users.Value(); ok && uv.V != nil {
+		switch src {
+		case nav.SourceAll:
+			if a := bySource(uv.V, api.SourceApp); a != nil {
+				appUsers = a.Total
+			}
+			if w := bySource(uv.V, api.SourceWeb); w != nil {
+				webUsers = w.Total
+			}
+		case api.SourceWeb:
+			webUsers = total(uv.V)
+		default:
+			appUsers = total(uv.V)
+		}
+	}
+	var newCount, regCount int
+	if iv, ok := s.issues.Value(); ok && iv != nil {
+		newCount, _, _ = countIssues(iv.Issues, func(i api.Issue) int64 { return i.FirstSeenMs }, from.UnixMilli(), to.UnixMilli())
+		regCount, _, _ = countIssues(iv.Issues, func(i api.Issue) int64 { return i.RegressedAtMs }, from.UnixMilli(), to.UnixMilli())
+	}
+	cfRate := math.NaN()
+	worstVer := ""
+	if cv, ok := s.crash.Value(); ok && cv != nil {
+		if cv.Current != nil && cv.Current.CrashFreeRate != nil {
+			cfRate = *cv.Current.CrashFreeRate
+		}
+		if len(cv.Rows) > 0 {
+			r := cv.Rows[0]
+			worstVer = r.AppVersion
+			if r.Build != "" {
+				worstVer += " (" + r.Build + ")"
+			}
+			if math.IsNaN(cfRate) && r.CrashFreeRate != nil {
+				cfRate = *r.CrashFreeRate
+			}
+		}
+	}
+
+	in := BuildOverviewInsight(pc.Range().Label(now, tz), src, appUsers, webUsers, newCount, regCount, cfRate, worstVer)
+	if in.Summary == "" {
+		return
+	}
+	dotCol := t.Success
+	switch in.Severity {
+	case InsightDanger:
+		dotCol = t.Danger
+	case InsightWarn:
+		dotCol = t.Warning
+	}
+	var act func()
+	switch in.Target {
+	case TargetRegressed:
+		act = func() { issues.OpenWithStatus(pc.Go, 1) }
+	case TargetIssues:
+		act = func() { issues.OpenWithStatus(pc.Go, 0) }
+	case TargetReleases:
+		act = func() { pc.Go("/releases") }
+	}
+	kit.InsightBar(c.Key("ov-insight"), dotCol, in.Summary, in.ActionLabel, act)
+}
+
 // --- the stat cards ---
 
 func (s *state) stats(c *ui.Context) {
@@ -211,7 +285,7 @@ func (s *state) stats(c *ui.Context) {
 				Spark:      sum(v.V),
 			}
 		})
-		issueBlock := func(key, title string, ic *ui.SVG, alertCol ui.Color, at func(api.Issue) int64) {
+		issueBlock := func(key, title string, ic *ui.SVG, alertCol ui.Color, at func(api.Issue) int64, statusIdx int, tip string) {
 			statBlock(c.Key(key), title, ic, &s.issues, func(v *api.IssueListResponse) widgets.StatData {
 				cur, prev, times := countIssues(v.Issues, at, from.UnixMilli(), to.UnixMilli())
 				var buckets []int64
@@ -231,12 +305,14 @@ func (s *state) stats(c *ui.Context) {
 					EmptyDelta:    fmt.Sprintf("上期 %d", prev),
 					LowerIsBetter: true,
 					Spark:         anakit.CountByBucket(times, buckets, to.UnixMilli()),
+					OnClick:       func() { issues.OpenWithStatus(s.pc.Go, statusIdx) },
+					Tooltip:       tip,
 				}
 			})
 		}
 		if s.pc.Source() != api.SourceWeb {
-			issueBlock("new", "新 issue", kit.IconBug, t.Warning, func(i api.Issue) int64 { return i.FirstSeenMs })
-			issueBlock("regressed", "回归", kit.IconRotateCcw, t.Danger, func(i api.Issue) int64 { return i.RegressedAtMs })
+			issueBlock("new", "新 issue", kit.IconBug, t.Warning, func(i api.Issue) int64 { return i.FirstSeenMs }, 0, "点击查看未解决 Issues")
+			issueBlock("regressed", "回归", kit.IconRotateCcw, t.Danger, func(i api.Issue) int64 { return i.RegressedAtMs }, 1, "点击查看回归 Issues")
 			s.crashFree(c.Key("crash"))
 		}
 	}
@@ -392,6 +468,8 @@ func (s *state) crashFree(c *ui.Context) {
 			EmptyDelta: "上期无数据",
 			Spark:      spark,
 			Note:       fmt.Sprintf("%s 人 · %s 人崩溃", widgets.FormatInt(float64(v.Current.Users)), widgets.FormatInt(float64(v.Current.CrashedUsers))),
+			OnClick:    func() { s.pc.Go("/releases") },
+			Tooltip:    "点击查看各版本无崩溃率",
 		}
 		if len(spark) == 0 && math.IsNaN(prev) {
 			r := rate

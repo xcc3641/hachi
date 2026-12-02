@@ -301,7 +301,7 @@ func TestAnalyticsLive(t *testing.T) {
 	// 5. 留存 over 30 days.
 	h.click("30 天")
 	h.a.Go("/retention")
-	h.until("retention", h.has("选一个起始事件"))
+	h.until("retention", h.has("选择起始事件"))
 	h.fill("选择起始事件", "app_open", false)
 	h.until("retention grid", h.has("加权平均", "按群组"))
 	h.settle(500 * time.Millisecond)

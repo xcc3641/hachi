@@ -43,9 +43,19 @@ const MaxSeries = 8
 
 // PaletteFor returns the chart palette for the theme the view builds with.
 func PaletteFor(t *ui.Theme) Palette {
+	series := style.ChartSeries
+	seq := style.RetentionRamp
+	gridAlpha := float32(0.055)
+	trackAlpha := float32(0.055)
+	if t != nil && t.Dark {
+		series = style.DarkChartSeries
+		seq = style.DarkRetentionRamp
+		gridAlpha = 0.08
+		trackAlpha = 0.09
+	}
 	p := Palette{
-		Series:   append([]ui.Color(nil), style.ChartSeries...),
-		Seq:      append([]ui.Color(nil), style.RetentionRamp...),
+		Series:   append([]ui.Color(nil), series...),
+		Seq:      append([]ui.Color(nil), seq...),
 		Text:     t.Text,
 		Muted:    t.TextMuted,
 		Surface:  t.Surface,
@@ -53,8 +63,8 @@ func PaletteFor(t *ui.Theme) Palette {
 		Border:   t.Border,
 		Hairline: style.Hairline(t),
 		Accent:   t.Accent,
-		Grid:     t.Text.Alpha(0.06),
-		Track:    t.Text.Alpha(0.05),
+		Grid:     t.Text.Alpha(gridAlpha),
+		Track:    t.Text.Alpha(trackAlpha),
 		Up:       t.Success,
 		Down:     t.Danger,
 		Warning:  t.Warning,

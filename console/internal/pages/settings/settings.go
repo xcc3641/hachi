@@ -30,6 +30,13 @@ import (
 // hides them.
 var Notifier *notify.Notifier
 
+// GetThemeMode and SetThemeMode are wired by app so Settings → 连接 can
+// switch between light, dark, and system appearance.
+var (
+	GetThemeMode func() style.ThemeMode
+	SetThemeMode func(style.ThemeMode)
+)
+
 // Page is registered in pages.go.
 var Page = nav.Page{
 	ID:    "settings",

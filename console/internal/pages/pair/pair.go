@@ -139,7 +139,7 @@ func (s *state) view(c *ui.Context, pc nav.PageContext) {
 			case st.Err != nil:
 				notice(c, t.Warning, "读钥匙串失败："+st.Err.Error())
 			case st.State.Paired():
-				notice(c, style.AccentInk, "重新配对：成功后换成新的设备凭据，旧的那台设备记录留在服务端。")
+				notice(c, style.AccentInkOf(c.Theme()), "重新配对：成功后换成新的设备凭据，旧的那台设备记录留在服务端。")
 			}
 			if next := pc.Query().Get("next"); next != "" {
 				ui.Text(c, "配对后打开 "+next).FontSize(12).TextColor(t.TextMuted)
@@ -215,7 +215,7 @@ func codeCells(c *ui.Context, code string) {
 			}
 			box := ui.Box(c.Key(i)).Height(42).Grow(1).Basis(0).Radius(6).Center().Border(1, t.Border)
 			if i == len(code) {
-				box.Border(2, style.Accent).Background(style.AccentSubtle)
+				box.Border(2, c.Theme().Accent).Background(style.AccentSubtleOf(c.Theme()))
 			}
 			box.Children(func() {
 				ui.Text(c, ch).Font("monospace").FontSize(18).Bold()

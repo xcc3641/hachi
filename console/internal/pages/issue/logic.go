@@ -358,3 +358,87 @@ func Device(ev api.CrashEvent) string {
 	}
 	return os
 }
+
+// EventSnapshot holds the high-signal crash-scene facts surfaced directly in
+// the right-hand snapshot rail beside the stacktrace so the developer never
+// has to flip tabs just to see the device, OS, country, handled state, or
+// last few breadcrumbs before the crash.
+type EventSnapshot struct {
+	Device       string
+	OS           string
+	Release      string
+	Environment  string
+	Country      string
+	Handled      *bool
+	RecentCrumbs []api.Breadcrumb
+}
+
+// ExtractSnapshot pulls the highest-signal crash context from ev.
+func ExtractSnapshot(ev api.CrashEvent) EventSnapshot {
+	var snap EventSnapshot
+	snap.Environment = ev.Environment
+	if ev.Release != "" {
+		if i := strings.LastIndexByte(ev.Release, '@'); i >= 0 {
+			snap.Release = ev.Release[i+1:]
+		} else {
+			snap.Release = ev.Release
+		}
+	}
+	var d struct{ Name, Model, Family string }
+	if raw, ok := ev.Contexts["device"]; ok {
+		_ = json.Unmarshal(raw, &d)
+	}
+	snap.Device = firstNonEmpty(d.Name, ev.Tags["device.model"], d.Model, d.Family)
+
+	var o struct{ Name, Version string }
+	if raw, ok := ev.Contexts["os"]; ok {
+		_ = json.Unmarshal(raw, &o)
+	}
+	osName := firstNonEmpty(o.Name, ev.Tags["os.name"])
+	osVer := firstNonEmpty(o.Version, ev.Tags["os.version"])
+	snap.OS = strings.TrimSpace(osName + " " + osVer)
+
+	snap.Country = firstNonEmpty(ev.Tags["country"], ev.Tags["geo.country_code"])
+
+	for i := len(ev.Exceptions) - 1; i >= 0; i-- {
+		if m := ev.Exceptions[i].Mechanism; m != nil && m.Handled != nil {
+			v := *m.Handled
+			snap.Handled = &v
+			break
+		}
+	}
+	if snap.Handled == nil {
+		switch strings.ToLower(ev.Tags["handled"]) {
+		case "no", "false":
+			v := false
+			snap.Handled = &v
+		case "yes", "true":
+			v := true
+			snap.Handled = &v
+		}
+	}
+
+	if n := len(ev.Breadcrumbs); n > 0 {
+		start := max(0, n-3)
+		snap.RecentCrumbs = append([]api.Breadcrumb(nil), ev.Breadcrumbs[start:]...)
+	}
+	return snap
+}
+
+func firstNonEmpty(vs ...string) string {
+	for _, s := range vs {
+		if s = strings.TrimSpace(s); s != "" {
+			return s
+		}
+	}
+	return ""
+}
+
+// ReprocessCommand builds the exact hachi CLI command to re-symbolicate events
+// after uploading missing debug files.
+func ReprocessCommand(project string) string {
+	if project == "" {
+		return "hachi admin reprocess"
+	}
+	return "hachi admin reprocess --project " + project
+}

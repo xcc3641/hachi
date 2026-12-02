@@ -80,7 +80,7 @@ func Sparkline(c *ui.Context, values []float64, color ui.Color, w, h float32) ui
 			my := chart.Y(r, meanFrac)
 			p.StrokePath((&ui.Path{}).MoveTo(r.X, my).LineTo(r.X+r.W, my).Cap(ui.ButtCap).Dash(0, 2.5, 2.5), 1, pal.Muted.Alpha(0.22))
 		}
-		const topA float32 = 0.16
+		const topA float32 = 0.09
 		p.FillPathGradient(
 			chart.Area(r, xs, nil, ys, curve),
 			ui.LinearGradient{From: color.Alpha(topA), To: color.Alpha(0), Angle: 180},
@@ -153,6 +153,9 @@ type StatData struct {
 	// in place of the sparkline row (e.g. crash-free user rate).
 	Meter      *float64
 	MeterColor ui.Color
+	// OnClick, when set, makes the card clickable for direct drill-down.
+	OnClick func()
+	Tooltip string
 }
 
 // Delta is the relative change from prev to cur, and whether there is
@@ -225,8 +228,20 @@ func StatCard(c *ui.Context, d StatData) ui.Element {
 		deltaTip = "对比上一周期"
 	}
 
-	return ui.Column(c).Gap(6).Padding(14, 16).Radius(12).MinWidth(176).Grow(1).Basis(0).
-		Background(pal.Plot).Border(1, pal.Hairline).Label(d.Title + " " + valText).Children(func() {
+	t := c.Theme()
+	card := ui.Column(c).Gap(6).Padding(14, 16).Radius(style.RadiusCard).MinWidth(176).Grow(1).Basis(0).
+		Background(pal.Plot).Border(1, pal.Hairline).Shadow(0, 1, 3, 0, style.CardShadow(t)).
+		Transition(style.TransitionHover()).Label(d.Title + " " + valText)
+	if d.Tooltip != "" {
+		card.Tooltip(d.Tooltip)
+	}
+	if d.OnClick != nil {
+		card.Cursor(ui.CursorPointer).Role(ui.RoleButton).OnClick(d.OnClick)
+		if card.Hovered() {
+			card.Border(1, t.Border)
+		}
+	}
+	return card.Children(func() {
 		// Header row: muted 14px Phosphor icon + metric title on the left, clean semantic delta text on the right.
 		ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
 			if d.Icon != nil {
