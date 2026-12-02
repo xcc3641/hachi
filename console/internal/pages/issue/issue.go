@@ -1,14 +1,15 @@
-// Package issue is one crash issue, by id or short ID (M4-5): the
-// header with its counts and the resolve / ignore actions, the events
-// of the issue one at a time, and of the event shown: the stack, the
-// breadcrumbs, tags and contexts, the attachments, what the user did
-// before the crash (X1) and the issue's history.
+// Package issue is one crash issue, by id or short ID (M4-5): a scannable
+// hero summary with impact metrics and quick actions, plus a two-column
+// investigation workbench pairing the stack / tabs on the left with an
+// always-visible crash-scene snapshot (device, OS, user, final breadcrumbs,
+// symbol status) on the right.
 package issue
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -90,11 +91,46 @@ func (s *State) View(c *ui.Context) {
 	s.issue.Use(c, s.pc, s.ref)
 	s.events.Use(c, s.pc, s.ref)
 	s.issue.View(c, func(is *api.Issue) {
+		s.registerShortcuts(c, is)
 		kit.ScrollPage(c, func() {
 			s.header(c, is)
 			s.eventPart(c, is)
 		})
 	})
+}
+
+func (s *State) registerShortcuts(c *ui.Context, is *api.Issue) {
+	tabKeys := [5]ui.Key{ui.Key1, ui.Key2, ui.Key3, ui.Key4, ui.Key5}
+	for i, k := range tabKeys {
+		idx := i
+		c.OnWindowShortcut(ui.Shift, k, func() { s.Tab = idx })
+	}
+	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyC, func() {
+		if ev, ok := s.event.Value(); ok && ev != nil {
+			s.copyMarkdown(ev)
+		}
+	})
+	if issues.CanChange(s.pc) && !s.busy {
+		c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyE, func() {
+			if is.Status == api.StatusResolved || is.Status == api.StatusIgnored {
+				s.run(is, issues.Unresolve)
+			} else {
+				s.run(is, issues.Resolve)
+			}
+		})
+	}
+}
+
+func (s *State) copyMarkdown(ev *api.CrashEvent) {
+	mode := crashfmt.FramesInApp
+	if s.AllFrames {
+		mode = crashfmt.FramesAll
+	}
+	var b strings.Builder
+	crashfmt.EventMarkdown(&b, *ev, mode, s.pc.TZ())
+	s.pc.Copy(b.String())
+	s.copied = "md"
+	s.pc.Toast("已复制 Markdown，可直接贴给 AI 或工单")
 }
 
 // shownID is the event the page shows: the one picked, else the latest.
@@ -114,7 +150,7 @@ func (s *State) shownID(is *api.Issue) string {
 func (s *State) header(c *ui.Context, is *api.Issue) {
 	t := c.Theme()
 	kit.Card(c, func() {
-		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 			ui.Text(c, is.ShortID).Bold().Font("monospace").FontSize(13).TextColor(t.TextMuted).Selectable()
 			label, tone := issues.Badge(*is)
 			issues.Pill(c, label, tone)
@@ -123,7 +159,7 @@ func (s *State) header(c *ui.Context, is *api.Issue) {
 				pm := kit.LookupPlatform(is.Platform)
 				ui.Row(c).Gap(5).AlignItems(ui.Center).Shrink(0).Children(func() {
 					ui.Icon(c, pm.Icon).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted).Shrink(0)
-					ui.Text(c, pm.Label).FontSize(12).TextColor(t.TextMuted)
+					ui.Text(c, pm.Label).FontSize(12).FontWeight(500).TextColor(t.TextMuted)
 				})
 			}
 			ui.Spacer(c)
@@ -139,34 +175,52 @@ func (s *State) header(c *ui.Context, is *api.Issue) {
 				s.actions(c, is)
 			}
 		})
-		ui.Text(c, is.Title).Bold().FontSize(18).MaxLines(2).Selectable()
-		if is.Culprit != "" {
-			ui.Text(c, is.Culprit).Font("monospace").FontSize(12).TextColor(t.TextMuted).MaxLines(1).Selectable()
-		}
+
+		ui.Column(c).Gap(4).Children(func() {
+			ui.Text(c, is.Title).FontWeight(700).FontSize(19).LetterSpacing(-0.25).MaxLines(2).Selectable()
+			if is.Culprit != "" {
+				ui.Text(c, is.Culprit).Font("monospace").FontSize(12).TextColor(t.TextMuted).MaxLines(1).Selectable()
+			}
+		})
+
+		ui.Box(c).Height(1).Background(style.Hairline(t))
+
 		tz := s.pc.TZ()
 		now := c.Now()
-		reg := fmt.Sprint(is.RegressionCount)
+		verSpan := issues.ReleaseSpan(is.FirstRelease, is.LastRelease)
+		verSub := "首发 " + orDash(issues.ShortRelease(is.FirstRelease))
+		verCol := t.Text
 		if is.RegressedRelease != "" {
-			reg += "（最近在 " + issues.ShortRelease(is.RegressedRelease) + "）"
+			verSub = fmt.Sprintf("第 %d 次回归于 %s", max(1, int(is.RegressionCount)), issues.ShortRelease(is.RegressedRelease))
+			verCol = t.Danger
 		}
-		ui.Grid(c).Columns(4).Gap(style.S3).Padding(6, 0, 0, 0).Children(func() {
-			fact(c, "次数", widgets.FormatInt(float64(is.Count)))
-			fact(c, "用户", widgets.FormatInt(float64(is.UserCount)))
-			fact(c, "首次出现", issues.RelTime(now, is.FirstSeenMs, tz)+" · "+crashfmt.Time(is.FirstSeenMs, tz))
-			fact(c, "最近出现", issues.RelTime(now, is.LastSeenMs, tz)+" · "+crashfmt.Time(is.LastSeenMs, tz))
-			fact(c, "首个版本", orDash(issues.ShortRelease(is.FirstRelease)))
-			fact(c, "最新版本", orDash(issues.ShortRelease(is.LastRelease)))
-			fact(c, "指纹", fmt.Sprint(is.FingerprintCount))
-			fact(c, "回归次数", reg)
+		ui.Grid(c).Columns(4).Gap(style.S4).Children(func() {
+			heroFact(c, "影响用户", widgets.FormatInt(float64(is.UserCount)), fmt.Sprintf("%d 个指纹", max(1, int(is.FingerprintCount))), t.Text, true)
+			heroFact(c, "崩溃次数", widgets.FormatInt(float64(is.Count)), "首次 "+issues.RelTime(now, is.FirstSeenMs, tz), t.Text, true)
+			heroFact(c, "最近出现", issues.RelTime(now, is.LastSeenMs, tz), crashfmt.Time(is.LastSeenMs, tz), t.Text, false)
+			heroFact(c, "涉及版本", verSpan, verSub, verCol, false)
 		})
 	})
 }
 
-func fact(c *ui.Context, k, v string) {
+func heroFact(c *ui.Context, k, v, sub string, subCol ui.Color, large bool) {
 	t := c.Theme()
+	size := float32(15)
+	weight := 650
+	if large {
+		size = 22
+		weight = 700
+	}
 	ui.Column(c).Gap(2).MinWidth(0).Children(func() {
-		ui.Text(c, k).FontSize(11).TextColor(t.TextMuted).SingleLine()
-		ui.Text(c, v).FontSize(13).FontFeatures(style.Tnum).SingleLine().Selectable().Tooltip(v)
+		ui.Text(c, k).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine()
+		ui.Text(c, v).FontSize(size).FontWeight(weight).LetterSpacing(-0.4).FontFeatures(style.Tnum).SingleLine().Selectable().Tooltip(v)
+		if sub != "" {
+			col := t.TextMuted
+			if subCol != t.Text {
+				col = subCol
+			}
+			ui.Text(c, sub).FontSize(style.SizeTiny).FontFeatures(style.Tnum).TextColor(col).SingleLine().Tooltip(sub)
+		}
 	})
 }
 
@@ -185,7 +239,7 @@ func (s *State) actions(c *ui.Context, is *api.Issue) {
 		if is.Status == api.StatusIgnored {
 			label = "取消忽略"
 		}
-		if ui.Button(c, label).Disabled(s.busy).Clicked() {
+		if ui.Button(c, label).Disabled(s.busy).Tooltip("⌘⇧E").Clicked() {
 			s.run(is, issues.Unresolve)
 		}
 	default:
@@ -236,7 +290,8 @@ func (s *State) run(is *api.Issue, a issues.Action) {
 	}()
 }
 
-// eventPart is the event switcher and the tabs of the event shown.
+// eventPart is the two-column crash workbench: event switcher + tabs on the
+// left (70%) and an always-visible crash-scene snapshot on the right (30%).
 func (s *State) eventPart(c *ui.Context, is *api.Issue) {
 	id := s.shownID(is)
 	if id == "" {
@@ -248,25 +303,174 @@ func (s *State) eventPart(c *ui.Context, is *api.Issue) {
 		return cl.CrashEvent(ctx, id, api.CrashEventRequest{Project: project})
 	}
 	s.event.Use(c, s.pc, id)
+
+	ui.Row(c).Gap(style.S4).AlignItems(ui.Start).Children(func() {
+		// Left primary workbench (stack, details, attachments, timeline, history)
+		kit.Card(c, func() {
+			s.switcher(c, id)
+			s.event.View(c, func(ev *api.CrashEvent) {
+				ui.Tabs(c, &s.Tab, Tabs...).Label("事件详情")
+				ui.Column(c.Key(s.Tab)).Gap(10).Transition(style.TransitionReveal()).Children(func() {
+					switch s.Tab {
+					case 0:
+						s.stackTab(c, ev)
+					case 1:
+						s.detailTab(c, ev)
+					case 2:
+						s.attachmentsTab(c, ev)
+					case 3:
+						s.timelineTab(c, ev)
+					case 4:
+						s.historyTab(c, is)
+					}
+				})
+				t := c.Theme()
+				ui.Box(c).Height(1).Background(style.Hairline(t)).Margin(4, 0, 0, 0)
+				ui.Text(c, "快捷键：⌘⇧C 复制 Markdown · ⌘⇧E 解决/取消解决 · ⇧1–5 切标签 · ⌘[ 返回").
+					FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine()
+			})
+		}).Grow(7).Basis(0).MinWidth(0)
+
+		// Right always-visible crash-scene snapshot (zero tab switching needed)
+		if ev, ok := s.event.Value(); ok && ev != nil {
+			ui.Column(c).Width(316).Shrink(0).Gap(style.S4).Children(func() {
+				s.snapshotRail(c, is, ev)
+			})
+		}
+	})
+}
+
+// snapshotRail puts the key crash-scene facts (device, OS, country, handled,
+// user, last 3 breadcrumbs, symbol status) right beside the stacktrace.
+func (s *State) snapshotRail(c *ui.Context, is *api.Issue, ev *api.CrashEvent) {
+	t := c.Theme()
+	snap := ExtractSnapshot(*ev)
+
 	kit.Card(c, func() {
-		s.switcher(c, id)
-		s.event.View(c, func(ev *api.CrashEvent) {
-			ui.Tabs(c, &s.Tab, Tabs...).Label("事件详情")
-			ui.Column(c.Key(s.Tab)).Gap(10).Transition(style.TransitionReveal()).Children(func() {
-				switch s.Tab {
-				case 0:
-					s.stackTab(c, ev)
-				case 1:
-					s.detailTab(c, ev)
-				case 2:
-					s.attachmentsTab(c, ev)
-				case 3:
-					s.timelineTab(c, ev)
-				case 4:
-					s.historyTab(c, is)
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			kit.CardTitle(c, "案发环境").Grow(1)
+			if snap.Handled != nil {
+				if !*snap.Handled {
+					kit.Chip(c, "未捕获", t.Danger)
+				} else {
+					kit.Chip(c, "已捕获", t.TextMuted)
+				}
+			}
+		})
+		ui.Column(c).Gap(6).Selectable().Children(func() {
+			if snap.Device != "" {
+				snapKV(c, "设备", snap.Device)
+			}
+			if snap.OS != "" {
+				snapKV(c, "系统", snap.OS)
+			}
+			if snap.Release != "" {
+				snapKV(c, "版本", snap.Release)
+			}
+			if snap.Environment != "" {
+				snapKV(c, "环境", snap.Environment)
+			}
+			if snap.Country != "" {
+				snapKV(c, "地区", kit.CountryLabel(snap.Country))
+			}
+			if ev.Symbolication == api.SymOK {
+				snapKVColor(c, "符号", "已还原", t.Success)
+			} else if len(ev.MissingDebugIDs) > 0 {
+				snapKVColor(c, "符号", fmt.Sprintf("缺 %d 个文件", len(ev.MissingDebugIDs)), t.Warning)
+			}
+		})
+		if len(ev.MissingDebugIDs) > 0 {
+			ui.Box(c).Height(1).Background(style.Hairline(t))
+			ui.Row(c).Gap(6).Wrap().Children(func() {
+				if ui.Button(c, "复制缺失 ID").Clicked() {
+					s.pc.Copy(strings.Join(ev.MissingDebugIDs, "\n"))
+					s.pc.Toast("已复制缺失 Debug ID")
+				}
+				if ui.Button(c, "复制 reprocess 命令").Clicked() {
+					cmd := ReprocessCommand(is.Project)
+					s.pc.Copy(cmd)
+					s.pc.Toast("已复制 " + cmd)
 				}
 			})
-		})
+		}
+	}).Label("案发环境")
+
+	if ev.DistinctID != "" {
+		kit.Card(c, func() {
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+				kit.CardTitle(c, "触发用户").Grow(1)
+				if ui.Button(c, "看时间线 →").Clicked() {
+					s.Tab = 3
+				}
+			})
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+				kit.UserAvatar(c, ev.DistinctID, 24)
+				u := ui.Text(c, ev.DistinctID).Font("monospace").FontSize(12).SingleLine().Grow(1).MinWidth(0).
+					Underline().Cursor(ui.CursorPointer).Tooltip("打开用户详情 " + ev.DistinctID)
+				if u.Hovered() {
+					u.TextColor(style.LinkOf(t))
+				}
+				if u.Clicked() {
+					s.pc.Go("/users/" + url.PathEscape(ev.DistinctID))
+				}
+			})
+			if ev.SessionID != "" {
+				snapKV(c, "会话", ev.SessionID)
+			}
+		}).Label("触发用户")
+	}
+
+	if len(snap.RecentCrumbs) > 0 {
+		tz := s.pc.TZ()
+		kit.Card(c, func() {
+			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+				kit.CardTitle(c, fmt.Sprintf("崩前最后 %d 步", len(snap.RecentCrumbs))).Grow(1)
+				if len(ev.Breadcrumbs) > len(snap.RecentCrumbs) {
+					if ui.Button(c, fmt.Sprintf("全部 %d →", len(ev.Breadcrumbs))).Clicked() {
+						s.Tab = 1
+					}
+				}
+			})
+			ui.Column(c).Gap(8).Children(func() {
+				for i, b := range snap.RecentCrumbs {
+					col := issues.ToneColor(c, issues.LevelTone(b.Level))
+					switch b.Level {
+					case api.LevelInfo:
+						col = style.InfoOf(t)
+					case "", api.LevelDebug:
+						col = t.TextMuted
+					}
+					ui.Row(c.Key(i)).Gap(8).AlignItems(ui.Start).Children(func() {
+						ui.Box(c).Size(6, 6).Radius(3).Background(col).Margin(5, 0, 0, 0).Shrink(0)
+						ui.Column(c).Gap(1).Grow(1).MinWidth(0).Children(func() {
+							ui.Row(c).Gap(6).AlignItems(ui.Baseline).Children(func() {
+								cat := b.Category
+								if cat == "" {
+									cat = b.Type
+								}
+								ui.Text(c, orDash(cat)).FontSize(11.5).FontWeight(600).SingleLine().Grow(1).MinWidth(0)
+								ui.Text(c, time.UnixMilli(b.TS).In(tz).Format("15:04:05")).Font("monospace").FontSize(10.5).TextColor(t.TextMuted).NoWrap().Shrink(0)
+							})
+							if b.Message != "" {
+								ui.Text(c, b.Message).FontSize(11.5).TextColor(t.TextMuted).MaxLines(2)
+							}
+						})
+					})
+				}
+			})
+		}).Label("崩前面包屑")
+	}
+}
+
+func snapKV(c *ui.Context, k, v string) {
+	snapKVColor(c, k, v, c.Theme().Text)
+}
+
+func snapKVColor(c *ui.Context, k, v string, col ui.Color) {
+	t := c.Theme()
+	ui.Row(c).Gap(8).AlignItems(ui.Baseline).Children(func() {
+		ui.Text(c, k).Width(46).Shrink(0).FontSize(style.SizeSmall).TextColor(t.TextMuted)
+		ui.Text(c, v).FontSize(style.SizeSmall).FontWeight(500).FontFeatures(style.Tnum).TextColor(col).SingleLine().Grow(1).MinWidth(0).Tooltip(v)
 	})
 }
 
@@ -284,23 +488,14 @@ func (s *State) switcher(c *ui.Context, id string) {
 		if i >= 0 {
 			e := list[i]
 			tz := s.pc.TZ()
-			parts := []string{fmt.Sprintf("第 %d / %d 条（新 → 旧）", i+1, len(list)), time.UnixMilli(e.TS).In(tz).Format("2006-01-02 15:04:05")}
+			parts := []string{fmt.Sprintf("第 %d / %d 条", i+1, len(list)), time.UnixMilli(e.TS).In(tz).Format("2006-01-02 15:04:05")}
 			if e.Release != "" {
 				parts = append(parts, issues.ShortRelease(e.Release))
-			}
-			if e.Environment != "" {
-				parts = append(parts, e.Environment)
-			}
-			if ev, ok := s.event.Value(); ok && ev != nil && ev.EventID == id {
-				if d := Device(*ev); d != "" {
-					parts = append(parts, d)
-				}
 			}
 			ui.Text(c, strings.Join(parts, " · ")).FontSize(12).FontFeatures(style.Tnum).TextColor(t.TextMuted).SingleLine().Grow(1).Shrink(1).MinWidth(0)
 		} else {
 			ui.Text(c, id).Font("monospace").FontSize(12).TextColor(t.TextMuted).Grow(1).MinWidth(0)
 		}
-		ui.Text(c, id).Font("monospace").FontSize(11).TextColor(t.TextMuted).Selectable().SingleLine().MaxWidth(132).Tooltip(id)
 		if ui.Button(c, "最新").Disabled(i <= 0).Clicked() {
 			s.pick(list, 0)
 		}
@@ -326,7 +521,7 @@ func (s *State) stackTab(c *ui.Context, ev *api.CrashEvent) {
 	if s.AllFrames {
 		mode = crashfmt.FramesAll
 	}
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 		which := 0
 		if s.AllFrames {
 			which = 1
@@ -340,11 +535,8 @@ func (s *State) stackTab(c *ui.Context, ev *api.CrashEvent) {
 			s.pc.Copy(StackText(*ev, mode))
 			s.copied = "text"
 		}
-		if ui.PrimaryButton(c, s.copiedLabel("md", "复制为 Markdown")).Clicked() {
-			var b strings.Builder
-			crashfmt.EventMarkdown(&b, *ev, mode, s.pc.TZ())
-			s.pc.Copy(b.String())
-			s.copied = "md"
+		if ui.PrimaryButton(c, s.copiedLabel("md", "复制为 Markdown")).Tooltip("⌘⇧C").Clicked() {
+			s.copyMarkdown(ev)
 		}
 	})
 	StackView(c, &s.Stack, Chains(*ev, mode), !s.AllFrames)
@@ -421,7 +613,7 @@ func (s *State) attachmentsTab(c *ui.Context, ev *api.CrashEvent) {
 				ui.Text(c, "已存到 "+st.path).FontSize(12).TextColor(t.TextMuted).Selectable()
 			}
 			if st.open && st.text != "" {
-				ui.Scroll(c).MaxHeight(360).Radius(6).Background(style.CodeBg).Children(func() {
+				ui.Scroll(c).MaxHeight(360).Radius(6).Background(style.Code(t)).Children(func() {
 					ui.Text(c, st.text).Font("monospace").FontSize(12).Selectable().Padding(10).PreserveSpaces()
 				})
 			}
@@ -454,7 +646,7 @@ func (s *State) fetchAttachment(a api.AttachmentMeta, st *attachment, save bool)
 				st.path = path
 				return
 			}
-			st.text = strings.ToValidUTF8(string(got.Data), "�")
+			st.text = strings.ToValidUTF8(string(got.Data), "")
 		})
 	}()
 }
