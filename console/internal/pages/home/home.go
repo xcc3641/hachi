@@ -412,22 +412,35 @@ func sourceBlock(c *ui.Context, st SourceStat, compact bool) {
 					TextColor(dc).NoWrap().Tooltip("昨日比上周同日").Shrink(0)
 			}
 		})
-		ui.Row(c).Gap(style.S3).AlignItems(ui.End).Children(func() {
-			ui.Column(c).Gap(1).Grow(1).Basis(0).MinWidth(0).Children(func() {
-				ui.Text(c, count(st.Today)).FontSize(numSize).FontWeight(700).LetterSpacing(-0.6).FontFeatures(style.Tnum).SingleLine()
-				ui.Text(c, "DAU").FontSize(10.5).TextColor(t.TextMuted).SingleLine().Tooltip("今日去重活跃")
+		if compact {
+			ui.Row(c).Gap(5).AlignItems(ui.Baseline).Children(func() {
+				ui.Text(c, count(st.Today)).FontSize(22).FontWeight(700).LetterSpacing(-0.5).FontFeatures(style.Tnum).NoWrap()
+				ui.Text(c, "DAU").FontSize(10.5).TextColor(t.TextMuted).NoWrap().Tooltip("今日去重活跃")
 			})
-			ui.Column(c).Gap(1).Grow(1).Basis(0).MinWidth(0).Children(func() {
-				ui.Text(c, count(st.Week)).FontSize(15).FontWeight(650).FontFeatures(style.Tnum).SingleLine()
-				ui.Text(c, "WAU").FontSize(10.5).TextColor(t.TextMuted).SingleLine().Tooltip("近 7 天去重活跃")
-			})
+			subParts := []string{"WAU " + count(st.Week)}
 			if !math.IsNaN(st.Month) {
-				ui.Column(c).Gap(1).Grow(1).Basis(0).MinWidth(0).Children(func() {
-					ui.Text(c, count(st.Month)).FontSize(15).FontWeight(650).FontFeatures(style.Tnum).SingleLine()
-					ui.Text(c, "MAU").FontSize(10.5).TextColor(t.TextMuted).SingleLine().Tooltip("近 30 天去重活跃")
-				})
+				subParts = append(subParts, "MAU "+count(st.Month))
 			}
-		})
+			subLine := strings.Join(subParts, " · ")
+			ui.Text(c, subLine).FontSize(style.SizeTiny).FontFeatures(style.Tnum).TextColor(t.TextMuted).SingleLine().MinWidth(0).Tooltip(subLine)
+		} else {
+			ui.Row(c).Gap(style.S4).AlignItems(ui.End).Children(func() {
+				ui.Column(c).Gap(1).Shrink(0).Children(func() {
+					ui.Text(c, count(st.Today)).FontSize(numSize).FontWeight(700).LetterSpacing(-0.6).FontFeatures(style.Tnum).NoWrap()
+					ui.Text(c, "DAU").FontSize(10.5).TextColor(t.TextMuted).NoWrap().Tooltip("今日去重活跃")
+				})
+				ui.Column(c).Gap(1).Grow(1).Basis(0).MinWidth(0).Children(func() {
+					ui.Text(c, count(st.Week)).FontSize(15).FontWeight(650).FontFeatures(style.Tnum).SingleLine()
+					ui.Text(c, "WAU").FontSize(10.5).TextColor(t.TextMuted).SingleLine().Tooltip("近 7 天去重活跃")
+				})
+				if !math.IsNaN(st.Month) {
+					ui.Column(c).Gap(1).Grow(1).Basis(0).MinWidth(0).Children(func() {
+						ui.Text(c, count(st.Month)).FontSize(15).FontWeight(650).FontFeatures(style.Tnum).SingleLine()
+						ui.Text(c, "MAU").FontSize(10.5).TextColor(t.TextMuted).SingleLine().Tooltip("近 30 天去重活跃")
+					})
+				}
+			})
+		}
 		if len(st.Merged) > 0 {
 			sub := "含 " + strings.Join(st.Merged, "、")
 			ui.Text(c, sub).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine().MinWidth(0).Tooltip(sub)
