@@ -127,6 +127,25 @@ func (s *state) view(c *ui.Context) {
 					s.list.Refresh(pc)
 				}
 			})
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
+				ui.Text(c, "快筛").FontSize(style.SizeTiny).TextColor(t.TextMuted)
+				if kit.QuickChip(c.Key("ev-all"), "全部", len(s.events) == 0) {
+					s.events = nil
+				}
+				if kit.QuickChip(c.Key("ev-exc"), "只看崩溃 ($exception)", len(s.events) == 1 && s.events[0] == exception) {
+					s.events = []string{exception}
+				}
+				names := s.meta.EventNames()
+				for i := 0; i < len(names) && i < 3; i++ {
+					nm := names[i]
+					if nm == exception {
+						continue
+					}
+					if kit.QuickChip(c.Key("ev-q-"+nm), nm, len(s.events) == 1 && s.events[0] == nm) {
+						s.events = []string{nm}
+					}
+				}
+			})
 			filterbar.Bar(c, &s.meta, &s.bar)
 		}).Label("事件流条件")
 		ui.Row(c).Grow(1).Gap(style.S4).AlignItems(ui.Stretch).Children(func() {
@@ -165,7 +184,7 @@ func (s *state) tableView(c *ui.Context, items []api.Event) {
 					u := ui.Text(c, e.DistinctID).SingleLine().Font("monospace").FontSize(12).Underline().Cursor(ui.CursorPointer).
 						Tooltip("打开用户 " + e.DistinctID)
 					if row != s.selected && u.Hovered() {
-						u.TextColor(style.Link)
+						u.TextColor(style.LinkOf(t))
 					}
 					if u.Clicked() {
 						s.pc.Go("/users/" + url.PathEscape(e.DistinctID))

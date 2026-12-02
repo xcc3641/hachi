@@ -145,3 +145,32 @@ func Label(r api.Release) string {
 	}
 	return pkg + " " + v
 }
+
+// ReprocessCommand builds the exact hachi CLI command to re-symbolicate
+// crashes for project after uploading missing debug files.
+func ReprocessCommand(project string) string {
+	if project == "" {
+		return "hachi admin reprocess"
+	}
+	return "hachi admin reprocess --project " + project
+}
+
+// ReleaseInsight summarizes the newest release's health (crash-free rate and
+// symbol completeness) in one crisp line.
+func ReleaseInsight(rs []api.Release, cf []api.CrashFreeRow) (summary string, hasMissing bool) {
+	if len(rs) == 0 {
+		return "", false
+	}
+	latest := rs[0]
+	parts := []string{"最新版本 " + Label(latest)}
+	if rate := CrashFree(latest, cf); rate != nil {
+		parts = append(parts, "无崩溃率 "+widgets.Percent.Full(*rate))
+	}
+	if len(latest.MissingDebugIDs) > 0 {
+		hasMissing = true
+		parts = append(parts, fmt.Sprintf("缺 %d 个符号文件，上传后可执行 reprocess 补还原", len(latest.MissingDebugIDs)))
+	} else if latest.Symbols == api.SymbolsComplete {
+		parts = append(parts, "符号完整")
+	}
+	return strings.Join(parts, " · "), hasMissing
+}

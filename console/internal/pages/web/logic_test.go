@@ -2,6 +2,7 @@ package web
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 	"time"
 
@@ -241,5 +242,20 @@ func TestCSV(t *testing.T) {
 	}
 	if got := CSV(api.WebCountries, nil); got != "国家/地区,浏览量,访客\n" {
 		t.Errorf("empty CSV %q", got)
+	}
+}
+
+func TestBuildWebInsight(t *testing.T) {
+	r := &api.WebResponse{
+		Summary:  api.WebSummary{Pageviews: 12480, Visitors: 2890, Visits: 4120},
+		Previous: api.WebSummary{Visitors: 2610},
+		Rankings: []api.WebRankingResult{
+			{Kind: api.WebReferrers, Rows: []api.WebRow{{Value: "google.com", Visitors: 1240}}},
+			{Kind: api.WebPages, Rows: []api.WebRow{{Value: "/download", Pageviews: 2890, Visitors: 1480}}},
+		},
+	}
+	got := BuildWebInsight("近 7 天", r)
+	if !strings.Contains(got, "2,890 位访客") || !strings.Contains(got, "第一来源 Google") || !strings.Contains(got, "热门页 /download") {
+		t.Fatalf("unexpected web insight: %q", got)
 	}
 }
