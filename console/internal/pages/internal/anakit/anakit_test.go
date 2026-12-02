@@ -297,12 +297,65 @@ func TestAppendUnique(t *testing.T) {
 }
 
 func TestTrimCohorts(t *testing.T) {
-	r := api.RetentionResponse{Cohorts: []api.RetentionCohort{{StartMs: 1}, {StartMs: 2, Users: 3}, {StartMs: 3}, {StartMs: 4, Users: 1}}}
+	r := api.RetentionResponse{
+		Cohorts: []api.RetentionCohort{{StartMs: 1}, {StartMs: 2, Users: 3}, {StartMs: 3}, {StartMs: 4, Users: 1}},
+		Breakdowns: []api.RetentionGroup{
+			{Breakdown: "ios", Cohorts: []api.RetentionCohort{{StartMs: 1}, {StartMs: 2, Users: 2, Retained: []int64{2, 1}}, {StartMs: 3}, {StartMs: 4, Users: 1, Retained: []int64{1}}}},
+		},
+	}
 	got := TrimCohorts(r)
 	if len(got.Cohorts) != 3 || got.Cohorts[0].StartMs != 2 || len(r.Cohorts) != 4 {
 		t.Errorf("TrimCohorts %+v", got.Cohorts)
 	}
+	if len(got.Breakdowns) != 1 || len(got.Breakdowns[0].Cohorts) != 3 || got.Breakdowns[0].Cohorts[0].StartMs != 2 {
+		t.Errorf("TrimCohorts breakdowns %+v", got.Breakdowns)
+	}
 	if len(TrimCohorts(api.RetentionResponse{Cohorts: []api.RetentionCohort{{StartMs: 1}}}).Cohorts) != 0 {
 		t.Error("all empty")
+	}
+}
+
+func TestRetentionBreakdownCurves(t *testing.T) {
+	d0 := time.Date(2026, 11, 20, 0, 0, 0, 0, tokyo).UnixMilli()
+	d1 := time.Date(2026, 11, 21, 0, 0, 0, 0, tokyo).UnixMilli()
+	r := api.RetentionResponse{
+		Interval: api.IntervalDay,
+		Cohorts: []api.RetentionCohort{
+			{StartMs: d0, Users: 30, Retained: []int64{30, 15, 9}},
+			{StartMs: d1, Users: 20, Retained: []int64{20, 10}},
+		},
+		Breakdowns: []api.RetentionGroup{
+			{Breakdown: "ios", Cohorts: []api.RetentionCohort{
+				{StartMs: d0, Users: 20, Retained: []int64{20, 12, 8}},
+				{StartMs: d1, Users: 10, Retained: []int64{10, 6}},
+			}},
+			{Breakdown: "android", Cohorts: []api.RetentionCohort{
+				{StartMs: d0, Users: 10, Retained: []int64{10, 3, 1}},
+				{StartMs: d1, Users: 10, Retained: []int64{10, 4}},
+			}},
+		},
+	}
+	labels, series, sums := RetentionBreakdownCurves(r, tokyo, "天", func(s string) string {
+		if s == "ios" {
+			return "iOS"
+		}
+		return "Android"
+	}, nil)
+	if !reflect.DeepEqual(labels, []string{"第 0 天", "第 1 天", "第 2 天"}) {
+		t.Fatalf("labels %v", labels)
+	}
+	if len(series) != 2 || series[0].Name != "iOS" || series[1].Name != "Android" {
+		t.Fatalf("series %+v", series)
+	}
+	// iOS weighted avg: d0=30/30=1, d1=18/30=0.6, d2=8/20=0.4
+	if math.Abs(series[0].Values[1]-0.6) > 1e-9 || math.Abs(series[0].Values[2]-0.4) > 1e-9 {
+		t.Errorf("ios avg %v", series[0].Values)
+	}
+	// Android weighted avg: d0=20/20=1, d1=7/20=0.35, d2=1/10=0.1
+	if math.Abs(series[1].Values[1]-0.35) > 1e-9 || math.Abs(series[1].Values[2]-0.1) > 1e-9 {
+		t.Errorf("android avg %v", series[1].Values)
+	}
+	if len(sums) != 2 || sums[0].Users != 30 || sums[1].Users != 20 {
+		t.Errorf("summaries %+v", sums)
 	}
 }

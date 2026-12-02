@@ -543,6 +543,8 @@ curl -sS -i -X POST https://hachi.example.com/v1/batch \
 
 补充（M4-1，只增）：一个人在每个做过起始事件的桶里都进该桶的批次（不是「首次」）。只扫 `[from_ms, to_ms)`：超出范围最后一个桶、或桶起点晚于服务端当前时间的格子不出现（不是 0）；起点晚于当前时间的批次也不出现。
 
+补充（只增）：可选 `breakdown` 与 `limit`（默认 10，上限 50），目前支持 `{"kind":"column","name":"platform"}`（其他属性回 400 `invalid_request`）。传入 `breakdown` 时，响应仍保留总体 `cohorts`，并在 `breakdowns` 里按人数降序返回各分组的 `{breakdown, cohorts}`（空值归为 `$not_set`，超出 `limit` 的归为 `$other`）。
+
 <!-- sample: retention.request -->
 ```json
 {

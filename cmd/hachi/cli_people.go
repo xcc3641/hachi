@@ -187,6 +187,8 @@ func queryRetention(e *cliEnv, args []string) int {
 	ret := fl.String("return", "", "return event (default: any event)")
 	interval := fl.String("interval", "day", "day | week")
 	periods := fl.Int("periods", 0, "periods after the cohort (default 7 days / 8 weeks, max 60)")
+	by := fl.String("by", "", "break down by a property (currently: platform)")
+	limit := fl.Int("limit", 0, "breakdown values to keep (default 10, max 50)")
 	var cflt commonFilter
 	cflt.register(fl, "14d")
 	if _, ok := parseArgs(e, fl, args); !ok {
@@ -199,6 +201,14 @@ func queryRetention(e *cliEnv, args []string) int {
 	if *start == "" {
 		return e.fail(cf.json, usagef("--start is required"))
 	}
+	var bd *api.PropRef
+	if *by != "" {
+		p, err := parseProp(*by)
+		if err != nil {
+			return e.fail(cf.json, err)
+		}
+		bd = &p
+	}
 	f, loc, err := cflt.filter(e.now(), iv)
 	if err != nil {
 		return e.fail(cf.json, err)
@@ -208,7 +218,7 @@ func queryRetention(e *cliEnv, args []string) int {
 		return e.fail(cf.json, err)
 	}
 	f.Project = c.project
-	resp, err := c.c.Retention(e.ctx(), api.RetentionRequest{Filter: f, StartEvent: *start, ReturnEvent: *ret, Interval: iv, Periods: *periods})
+	resp, err := c.c.Retention(e.ctx(), api.RetentionRequest{Filter: f, StartEvent: *start, ReturnEvent: *ret, Interval: iv, Periods: *periods, Breakdown: bd, Limit: *limit})
 	if err != nil {
 		return e.fail(cf.json, err)
 	}
@@ -220,31 +230,43 @@ func queryRetention(e *cliEnv, args []string) int {
 }
 
 func printRetention(e *cliEnv, r *api.RetentionResponse, loc *time.Location) {
-	n := 0
-	for _, c := range r.Cohorts {
-		n = max(n, len(c.Retained))
-	}
-	header := []string{"cohort", "users"}
-	unit := "d"
-	if r.Interval == api.IntervalWeek {
-		unit = "w"
-	}
-	for k := 0; k < n; k++ {
-		header = append(header, unit+strconv.Itoa(k))
-	}
-	rows := make([][]string, len(r.Cohorts))
-	for i, c := range r.Cohorts {
-		row := []string{bucketLabel(c.StartMs, api.IntervalDay, loc), strconv.FormatInt(c.Users, 10)}
-		for k := 0; k < n; k++ {
-			cell := ""
-			if k < len(c.Retained) {
-				cell = strconv.FormatInt(c.Retained[k], 10) + " (" + pct(c.Retained[k], c.Users) + ")"
-			}
-			row = append(row, cell)
+	printTable := func(cohorts []api.RetentionCohort) {
+		n := 0
+		for _, c := range cohorts {
+			n = max(n, len(c.Retained))
 		}
-		rows[i] = row
+		header := []string{"cohort", "users"}
+		unit := "d"
+		if r.Interval == api.IntervalWeek {
+			unit = "w"
+		}
+		for k := 0; k < n; k++ {
+			header = append(header, unit+strconv.Itoa(k))
+		}
+		rows := make([][]string, len(cohorts))
+		for i, c := range cohorts {
+			row := []string{bucketLabel(c.StartMs, api.IntervalDay, loc), strconv.FormatInt(c.Users, 10)}
+			for k := 0; k < n; k++ {
+				cell := ""
+				if k < len(c.Retained) {
+					cell = strconv.FormatInt(c.Retained[k], 10) + " (" + pct(c.Retained[k], c.Users) + ")"
+				}
+				row = append(row, cell)
+			}
+			rows[i] = row
+		}
+		e.table(header, rows)
 	}
-	e.table(header, rows)
+	if len(r.Breakdowns) == 0 {
+		printTable(r.Cohorts)
+		return
+	}
+	fmt.Fprintln(e.stdout, "(all)")
+	printTable(r.Cohorts)
+	for _, g := range r.Breakdowns {
+		fmt.Fprintf(e.stdout, "\n%s\n", g.Breakdown)
+		printTable(g.Cohorts)
+	}
 }
 
 // --- persons ---

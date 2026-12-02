@@ -16,6 +16,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/egoist/mygo/ui"
+
 	"github.com/xcc3641/hachi/console/internal/widgets"
 	"github.com/xcc3641/hachi/pkg/api"
 )
@@ -559,13 +561,86 @@ func AppendUnique[T any](have, page []T, id func(T) string) []T {
 
 // TrimCohorts drops the cohorts before the first with anyone in it (a
 // range reaching back before the data), keeping empty ones after it.
+// Breakdown groups are trimmed by the same prefix so every group stays
+// aligned with overall Cohorts.
 func TrimCohorts(r api.RetentionResponse) api.RetentionResponse {
 	i := slices.IndexFunc(r.Cohorts, func(c api.RetentionCohort) bool { return c.Users > 0 })
 	if i < 0 {
 		i = len(r.Cohorts)
 	}
 	r.Cohorts = r.Cohorts[i:]
+	if len(r.Breakdowns) > 0 {
+		bds := make([]api.RetentionGroup, len(r.Breakdowns))
+		for j, g := range r.Breakdowns {
+			if i < len(g.Cohorts) {
+				g.Cohorts = g.Cohorts[i:]
+			} else {
+				g.Cohorts = nil
+			}
+			bds[j] = g
+		}
+		r.Breakdowns = bds
+	}
 	return r
+}
+
+// RetentionCurveSummary holds a breakdown group's weighted-average retention
+// curve across periods 0..P-1, for comparing platforms side by side.
+type RetentionCurveSummary struct {
+	Raw     string
+	Label   string
+	Users   int64
+	Average []float64 // per period 0..P-1; NaN when no cohort reached it
+}
+
+// RetentionBreakdownCurves builds period axis labels ("第 0 天", "第 1 天", …),
+// line chart series (one per breakdown group), and per-group weighted averages.
+func RetentionBreakdownCurves(r api.RetentionResponse, tz *time.Location, unit string, labelFn func(string) string, colorFn func(string) ui.Color) (labels []string, series []widgets.Series, summaries []RetentionCurveSummary) {
+	if len(r.Breakdowns) == 0 {
+		return nil, nil, nil
+	}
+	periods := 0
+	for _, g := range r.Breakdowns {
+		for _, c := range g.Cohorts {
+			periods = max(periods, len(c.Retained))
+		}
+	}
+	if periods == 0 {
+		return nil, nil, nil
+	}
+	labels = make([]string, periods)
+	for k := range periods {
+		labels[k] = fmt.Sprintf("第 %d %s", k, unit)
+	}
+	for _, g := range r.Breakdowns {
+		d := widgets.FromRetention(api.RetentionResponse{Interval: r.Interval, Cohorts: g.Cohorts}, tz)
+		avg := make([]float64, periods)
+		for k := range periods {
+			if k < len(d.Average) {
+				avg[k] = d.Average[k]
+			} else {
+				avg[k] = math.NaN()
+			}
+		}
+		var users int64
+		for _, c := range g.Cohorts {
+			users += c.Users
+		}
+		if users == 0 {
+			continue
+		}
+		lbl := g.Breakdown
+		if labelFn != nil {
+			lbl = labelFn(g.Breakdown)
+		}
+		var col ui.Color
+		if colorFn != nil {
+			col = colorFn(g.Breakdown)
+		}
+		series = append(series, widgets.Series{Name: lbl, Values: avg, Color: col})
+		summaries = append(summaries, RetentionCurveSummary{Raw: g.Breakdown, Label: lbl, Users: users, Average: avg})
+	}
+	return labels, series, summaries
 }
 
 // ShortTime writes ms in tz without the year, for tables: 11-27 14:03:05.

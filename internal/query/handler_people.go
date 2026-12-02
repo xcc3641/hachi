@@ -131,23 +131,55 @@ func (h *Handler) Retention(ctx context.Context, projectID int64, req api.Retent
 	if pl.noInternal, err = h.excludeInternal(ctx, projectID, req.Filter); err != nil {
 		return nil, err
 	}
-	st, aerr := pl.stmt()
-	if aerr != nil {
-		return nil, aerr
-	}
+	var tops []string
 	var rows []retentionRow
-	err = h.run.each(ctx, st, nil, func(rs driver.Rows) error {
-		var rr retentionRow
-		if err := rs.Scan(&rr.Kind, &rr.C, &rr.RB, &rr.N); err != nil {
-			return err
+	if req.Breakdown != nil {
+		st, aerr := pl.topStmt()
+		if aerr != nil {
+			return nil, aerr
 		}
-		rows = append(rows, rr)
-		return nil
-	})
+		err = h.run.each(ctx, st, nil, func(rs driver.Rows) error {
+			var bd string
+			var m uint64
+			if err := rs.Scan(&bd, &m); err != nil {
+				return err
+			}
+			tops = append(tops, bd)
+			return nil
+		})
+		if err != nil {
+			return nil, err
+		}
+		st, aerr = pl.breakdownStmt(tops)
+		if aerr != nil {
+			return nil, aerr
+		}
+		err = h.run.each(ctx, st, nil, func(rs driver.Rows) error {
+			var rr retentionRow
+			if err := rs.Scan(&rr.Kind, &rr.BD, &rr.C, &rr.RB, &rr.N); err != nil {
+				return err
+			}
+			rows = append(rows, rr)
+			return nil
+		})
+	} else {
+		st, aerr := pl.stmt()
+		if aerr != nil {
+			return nil, aerr
+		}
+		err = h.run.each(ctx, st, nil, func(rs driver.Rows) error {
+			var rr retentionRow
+			if err := rs.Scan(&rr.Kind, &rr.C, &rr.RB, &rr.N); err != nil {
+				return err
+			}
+			rows = append(rows, rr)
+			return nil
+		})
+	}
 	if err != nil {
 		return nil, err
 	}
-	resp, aerr := pl.assemble(rows)
+	resp, aerr := pl.assembleWithBreakdowns(tops, rows)
 	return resp, wrapAPI(aerr)
 }
 

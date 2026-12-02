@@ -75,7 +75,7 @@ SQL 作为一个参数，或者不给 / 给 `-` 时从 stdin 读（≤ 1MiB）�
 | 命令 | 自己的参数 | 文本输出 |
 |---|---|---|
 | `query funnel` | `--step`（重复 2–10 次，按顺序）、`--window`（默认 `7d`；`24h`、`30m`、`90s`、`500ms`、`2w` 或毫秒）、`--by`（第 1 步事件上的属性，`person:plan` 取用户属性）、`--limit`（拆分前 N，默认 10） | 每组每步一行：人数、相对上一步 / 第一步的转化率、与上一步的中位间隔 |
-| `query retention` | `--start`（必填）、`--return`（空 = 任意事件）、`--interval day\|week`、`--periods`（默认 7 天 / 8 周，≤ 60）；`--from` 默认 `14d` | 一行一个批次：人数 + `d0…dN` 各列「人数 (百分比)」，未到期的格子空着 |
+| `query retention` | `--start`（必填）、`--return`（空 = 任意事件）、`--interval day\|week`、`--periods`（默认 7 天 / 8 周，≤ 60）、`--by platform`（可选，按平台拆分）、`--limit`（拆分前 N，默认 10）；`--from` 默认 `14d` | 一行一个批次：人数 + `d0…dN` 各列「人数 (百分比)」，未到期的格子空着；带 `--by` 时分平台列出 |
 | `query persons` | `--search`（distinct_id / alias 前缀）、`--event`（范围内做过这个事件）、`--limit`、`--cursor` | distinct_id、是否 identified、范围内首末活跃、事件数、别名 |
 | `query crash-free` | `--limit`（按活跃用户取前 N 个版本）、`--unhandled`（只算 `handled = false`） | 版本、build、release、活跃 / 崩溃用户、无崩溃率、崩溃事件数 |
 | `persons show <id>` | `--tz` | 字段表 + 画像属性 + 各匿名 id 自己的画像属性 |

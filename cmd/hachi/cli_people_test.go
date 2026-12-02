@@ -91,3 +91,19 @@ func TestPeopleUsage(t *testing.T) {
 		}
 	}
 }
+
+func TestRetentionBreakdownCLI(t *testing.T) {
+	fs := newFakeServer(t)
+	e := testEnv(t, map[string]string{"HACHI_URL": fs.URL, "HACHI_TOKEN": "hk_cli_test", "HACHI_PROJECT": "clipapp"})
+	r := run(e, queryMain, "retention", "--start", "app_open", "--by", "platform", "--limit", "5", "--json")
+	if r.code != 0 || r.stderr != "" {
+		t.Fatalf("exit %d stderr %s", r.code, r.stderr)
+	}
+	var sent api.RetentionRequest
+	if err := json.Unmarshal([]byte(fs.body(api.PathQueryRetention)), &sent); err != nil {
+		t.Fatal(err)
+	}
+	if sent.Breakdown == nil || sent.Breakdown.Kind != api.PropColumn || sent.Breakdown.Name != api.ColumnPlatform || sent.Limit != 5 {
+		t.Errorf("sent breakdown %+v limit %d", sent.Breakdown, sent.Limit)
+	}
+}
