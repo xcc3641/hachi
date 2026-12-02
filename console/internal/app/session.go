@@ -303,7 +303,7 @@ func (s *session) scopeFilter(c *ui.Context, p *nav.Page) {
 					txt.FontWeight(600)
 				}
 				if active {
-					ui.Icon(c, kit.IconCheck).Size(kit.IconSM, kit.IconSM).TextColor(style.AccentInk).Shrink(0)
+					ui.Icon(c, kit.IconCheck).Size(kit.IconSM, kit.IconSM).TextColor(style.AccentInkOf(t)).Shrink(0)
 				}
 			})
 		}
@@ -622,7 +622,7 @@ func (s *session) sidebar(c *ui.Context, st conn.Status) {
 			sel = cur.Pattern()
 		}
 	}
-	ui.Themed(c, style.Sidebar(t)).Width(236).Background(style.Canvas(t)).BorderWidth(0, 1, 0, 0).BorderColor(style.Hairline(t)).Children(func() {
+	ui.Themed(c, style.Sidebar(t)).Width(236).Background(style.SidebarCanvas(t)).BorderWidth(0, 1, 0, 0).BorderColor(style.Hairline(t)).Children(func() {
 		ui.Row(c).Padding(18, 18, 14, 18).Children(func() { kit.Wordmark(c, 26) })
 		ui.Column(c).Padding(0, 12, 6, 12).Children(func() {
 			if _, loaded := s.projects.Value(); loaded {
@@ -730,8 +730,29 @@ func (s *session) topBar(c *ui.Context) {
 	}
 	ui.Row(c).Padding(10, style.S6).Gap(style.S2).AlignItems(ui.Center).Wrap().MinHeight(56).BorderWidth(0, 0, 1, 0).BorderColor(style.Hairline(t)).Children(func() {
 		global := cur != nil && cur.Global
-		ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).MinWidth(72).Children(func() {
-			ui.Text(c, title).FontSize(style.SizeTitle).FontWeight(650).LetterSpacing(-0.2).SingleLine().MinWidth(0).
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Grow(1).MinWidth(72).Children(func() {
+			if cur != nil && cur.Parent != "" {
+				if parent := a.pages.ByID(cur.Parent); parent != nil {
+					back := ui.ButtonBase(c).Label("返回 " + parent.Title).Tooltip("返回 " + parent.Title + "（⌘[）").
+						Padding(4, 8).Gap(5).Radius(style.RadiusChip).AlignItems(ui.Center).
+						Background(t.Surface).Border(1, style.Hairline(t)).Transition(style.TransitionHover())
+					if back.Hovered() {
+						back.Background(t.SurfaceHover)
+					}
+					back.Children(func() {
+						ui.Icon(c, kit.IconArrowLeft).Size(12, 12).TextColor(t.TextMuted).Shrink(0)
+						ui.Text(c, parent.Title).FontSize(style.SizeSmall).FontWeight(500).TextColor(t.TextMuted).NoWrap()
+					})
+					if back.Clicked() {
+						if s.router.CanGoBack() {
+							s.router.Back()
+						} else {
+							s.Go(parent.Pattern())
+						}
+					}
+				}
+			}
+			ui.Text(c, title).FontSize(style.SizeTitle).FontWeight(650).LetterSpacing(-0.3).SingleLine().MinWidth(0).
 				ContentTransition(ui.ContentTransition{})
 			if !global && s.project != "" {
 				if _, loaded := s.projects.Value(); loaded {
@@ -759,6 +780,17 @@ func (s *session) topBar(c *ui.Context) {
 				})
 			}).Clicked() {
 				a.TogglePalette()
+			}
+			themeIcon := kit.IconMoon
+			themeTip := "切换为深色模式（⌘⇧D）"
+			if a.isDark() {
+				themeIcon = kit.IconSun
+				themeTip = "切换为浅色模式（⌘⇧D）"
+			}
+			if ui.Button(c, "").Label("切换外观").Tooltip(themeTip).Children(func() {
+				ui.Icon(c, themeIcon).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted)
+			}).Clicked() {
+				a.ToggleDark()
 			}
 			if ui.Button(c, "").Label("刷新").Tooltip("刷新 ⌘R").Children(func() { ui.Icon(c, kit.IconRefresh).Size(kit.IconMD, kit.IconMD) }).Clicked() {
 				a.Refresh()

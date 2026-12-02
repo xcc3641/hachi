@@ -78,6 +78,11 @@ type App struct {
 	// OnStateChange, if set, hears every state change of the current
 	// server's connection, as the menu enabling 断开连接.
 	OnStateChange func(conn.State)
+	// OnThemeChange, if set, syncs the native window appearance (macOS titlebar)
+	// when the user changes ThemeMode.
+	OnThemeChange func(style.ThemeMode)
+	// SystemDark reports whether the OS is currently in dark appearance.
+	SystemDark func() bool
 }
 
 type snapEntry struct {
@@ -125,6 +130,49 @@ func (a *App) Router() *ui.Router { return a.cur.router }
 
 // Config is a copy of what is saved, for tests.
 func (a *App) Config() Config { return a.cfg }
+
+// ThemeMode returns the saved appearance preference (default ThemeLight).
+func (a *App) ThemeMode() style.ThemeMode { return style.ParseThemeMode(a.cfg.Theme) }
+
+// SetThemeMode updates and persists the appearance preference.
+func (a *App) SetThemeMode(m style.ThemeMode) {
+	m = style.ParseThemeMode(string(m))
+	if a.ThemeMode() == m && a.cfg.Theme == string(m) {
+		return
+	}
+	a.cfg.Theme = string(m)
+	a.saveConfig()
+	if a.OnThemeChange != nil {
+		a.OnThemeChange(m)
+	}
+}
+
+// ToggleDark flips between light and dark appearance (escaping system mode).
+func (a *App) ToggleDark() {
+	if a.isDark() {
+		a.SetThemeMode(style.ThemeLight)
+	} else {
+		a.SetThemeMode(style.ThemeDark)
+	}
+}
+
+func (a *App) isDark() bool {
+	switch a.ThemeMode() {
+	case style.ThemeDark:
+		return true
+	case style.ThemeSystem:
+		return a.SystemDark != nil && a.SystemDark()
+	default:
+		return false
+	}
+}
+
+func (a *App) activeTheme() *ui.Theme {
+	if a.isDark() {
+		return style.Dark()
+	}
+	return style.Light()
+}
 
 // Session is the connection of the server with id, nil for none.
 func (a *App) Session(id string) *conn.Conn {
@@ -503,7 +551,7 @@ func (x serversAPI) Repairing() bool { return x.a.cur.repair }
 
 // View builds the window.
 func (a *App) View(c *ui.Context) {
-	c.SetTheme(style.Light())
+	c.SetTheme(a.activeTheme())
 	a.frame++
 	a.now = c.Now()
 	for _, s := range a.clips {

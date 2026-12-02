@@ -73,6 +73,7 @@ func (a *App) handleShortcuts(c *ui.Context, st conn.Status) {
 		return
 	}
 	c.OnWindowShortcut(ui.Cmd, ui.KeyR, a.Refresh)
+	c.OnWindowShortcut(ui.Cmd|ui.Shift, ui.KeyD, a.ToggleDark)
 	c.OnWindowShortcut(ui.Cmd, ui.KeyComma, func() { a.Go("/settings") })
 	c.OnWindowShortcut(ui.Cmd, ui.KeyBracketLeft, func() { a.Router().Back() })
 	c.OnWindowShortcut(ui.Cmd, ui.KeyBracketRight, func() { a.Router().Forward() })
@@ -152,6 +153,9 @@ func (a *App) executePaletteItem(it PaletteItem) {
 		if cur, _ := s.current(); cur != nil && cur.Global {
 			s.Go("/overview")
 		}
+	case PaletteTheme:
+		a.SetThemeMode(it.Theme)
+		a.toast("外观已切换为" + it.Theme.Label())
 	}
 }
 
@@ -243,7 +247,7 @@ func (a *App) paletteDialog(c *ui.Context) {
 									ui.Text(c, it.Subtitle).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine().Shrink(0)
 								}
 								if it.Active {
-									ui.Icon(c, kit.IconCheck).Size(kit.IconSM, kit.IconSM).TextColor(style.AccentInk).Shrink(0)
+									ui.Icon(c, kit.IconCheck).Size(kit.IconSM, kit.IconSM).TextColor(style.AccentInkOf(t)).Shrink(0)
 								}
 								if it.Shortcut != "" {
 									ui.Text(c, it.Shortcut).FontSize(style.SizeTiny).Font("monospace").TextColor(t.TextMuted).NoWrap().Shrink(0)

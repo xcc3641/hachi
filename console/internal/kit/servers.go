@@ -28,7 +28,7 @@ func EnvBadgeFor(c *ui.Context, name string, e servers.Env) {
 
 func envBadge(c *ui.Context, t *ui.Theme, e servers.Env) ui.Element {
 	if e == servers.Production {
-		return ui.Text(c, e.Label()).FontSize(11).FontWeight(600).TextColor(style.AccentInk).SingleLine()
+		return ui.Text(c, e.Label()).FontSize(11).FontWeight(600).TextColor(style.AccentInkOf(c.Theme())).SingleLine()
 	}
 	return ui.Text(c, e.Label()).FontSize(11).TextColor(t.TextMuted).SingleLine()
 }

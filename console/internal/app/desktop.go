@@ -19,6 +19,7 @@ import (
 	"github.com/xcc3641/hachi/console/internal/nav"
 	"github.com/xcc3641/hachi/console/internal/notify"
 	"github.com/xcc3641/hachi/console/internal/pages/settings"
+	"github.com/xcc3641/hachi/console/internal/style"
 )
 
 // keychain is mygo.Secrets as conn.Secrets: the login Keychain, service
@@ -84,7 +85,21 @@ func Run(pages nav.Registry, home string) error {
 	})
 	var win *mygo.Window
 	menu := a.menu()
-	mygo.Theme.SetSource(mygo.ThemeLight)
+	applyThemeSource := func(m style.ThemeMode) {
+		switch m {
+		case style.ThemeDark:
+			mygo.Theme.SetSource(mygo.ThemeDark)
+		case style.ThemeSystem:
+			mygo.Theme.SetSource(mygo.ThemeSystem)
+		default:
+			mygo.Theme.SetSource(mygo.ThemeLight)
+		}
+	}
+	a.SystemDark = mygo.Theme.IsDark
+	a.OnThemeChange = applyThemeSource
+	applyThemeSource(a.ThemeMode())
+	settings.GetThemeMode = a.ThemeMode
+	settings.SetThemeMode = a.SetThemeMode
 	a.OnStateChange = func(s conn.State) {
 		if it := menu.ItemByID("disconnect"); it != nil {
 			it.SetEnabled(s.Paired())
@@ -236,6 +251,11 @@ func (a *App) menu() *mygo.Menu {
 		&mygo.MenuItem{Role: mygo.RoleEditMenu},
 		&mygo.MenuItem{Label: "视图", Submenu: []*mygo.MenuItem{
 			{Label: "刷新", Accelerator: "CmdOrCtrl+R", Click: click(a.Refresh)},
+			mygo.Separator(),
+			{Label: "切换浅色 / 深色模式", Accelerator: "CmdOrCtrl+Shift+D", Click: click(a.ToggleDark)},
+			{Label: "外观：浅色", Click: click(func() { a.SetThemeMode(style.ThemeLight) })},
+			{Label: "外观：深色", Click: click(func() { a.SetThemeMode(style.ThemeDark) })},
+			{Label: "外观：跟随系统", Click: click(func() { a.SetThemeMode(style.ThemeSystem) })},
 			mygo.Separator(),
 			{Role: mygo.RoleToggleFullScreen},
 		}},

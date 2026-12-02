@@ -93,11 +93,36 @@ func TestSemanticTokenContrast(t *testing.T) {
 		{"Info on White", Info, White, 4.5},
 		{"Info on InfoSubtle", Info, InfoSubtle, 4.5},
 		{"Accent (Coral500) UI contrast on White", Accent, White, 3.0},
+		// Graphite Dark theme contrast
+		{"DarkTextPrimary on DarkCard", DarkTextPrimary, DarkCard, 12.0},
+		{"DarkTextMuted on DarkCard", DarkTextMuted, DarkCard, 4.5},
+		{"DarkTextMuted on DarkCanvas", DarkTextMuted, DarkCanvas, 4.5},
+		{"DarkTextMuted on DarkSurface", DarkTextMuted, DarkSurface, 4.5},
+		{"DarkAccentInk on DarkCard", DarkAccentInk, DarkCard, 4.5},
+		{"DarkDanger on DarkCard", DarkDanger, DarkCard, 4.5},
+		{"DarkWarning on DarkCard", DarkWarning, DarkCard, 4.5},
+		{"DarkSuccess on DarkCard", DarkSuccess, DarkCard, 4.5},
+		{"DarkInfo on DarkCard", DarkInfo, DarkCard, 4.5},
 	}
 	for _, p := range pairs {
 		if got := contrast(p.fg, p.bg); got < p.min {
 			t.Errorf("%s: contrast %.2f < %.1f", p.name, got, p.min)
 		}
+	}
+}
+
+func TestParseThemeMode(t *testing.T) {
+	if ParseThemeMode("") != ThemeLight || ParseThemeMode("light") != ThemeLight {
+		t.Error("default should be light")
+	}
+	if ParseThemeMode("dark") != ThemeDark || ParseThemeMode(" DARK ") != ThemeDark {
+		t.Error("dark parse")
+	}
+	if ParseThemeMode("system") != ThemeSystem {
+		t.Error("system parse")
+	}
+	if ThemeLight.Label() != "浅色" || ThemeDark.Label() != "深色" || ThemeSystem.Label() != "跟随系统" {
+		t.Error("labels")
 	}
 }
 

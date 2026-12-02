@@ -204,25 +204,67 @@ func Dot(c *ui.Context, color ui.Color) ui.Element {
 }
 
 // Chip is a small semantic label on a quiet tinted fill. When passed a theme
-// semantic color (Accent, Danger, Warning, Success, Info), it upgrades to the
-// matching high-contrast ink and subtle fill token so small text keeps AA
-// contrast on light surfaces.
+// semantic color (Accent, Danger, Warning, Success, Info), it maps to the
+// matching high-contrast ink and subtle fill token for both light and dark.
 func Chip(c *ui.Context, text string, color ui.Color) ui.Element {
-	fg, bg := color, color.Alpha(0.10)
+	t := c.Theme()
+	fg, bg := color, color.Alpha(0.12)
 	switch color {
-	case style.Accent, style.AccentInk, style.AccentInkStrong:
-		fg, bg = style.AccentInkStrong, style.AccentSubtle
-	case style.Danger:
-		fg, bg = style.Danger, style.DangerSubtle
-	case style.Warning:
-		fg, bg = style.Warning, style.WarningSubtle
-	case style.Success:
-		fg, bg = style.Success, style.SuccessSubtle
-	case style.Info:
-		fg, bg = style.Info, style.InfoSubtle
-	case style.TextMuted:
-		fg, bg = style.TextMuted, style.MutedSubtle
+	case style.Accent, style.AccentInk, style.AccentInkStrong, t.Accent:
+		fg, bg = style.AccentInkOf(t), style.AccentSubtleOf(t)
+	case style.Danger, t.Danger:
+		fg, bg = t.Danger, style.DangerSubtleOf(t)
+	case style.Warning, t.Warning:
+		fg, bg = t.Warning, style.WarningSubtleOf(t)
+	case style.Success, t.Success:
+		fg, bg = t.Success, style.SuccessSubtleOf(t)
+	case style.Info, style.DarkInfo:
+		fg, bg = style.InfoOf(t), style.InfoSubtleOf(t)
+	case style.TextMuted, t.TextMuted:
+		fg, bg = t.TextMuted, style.MutedSubtleOf(t)
 	}
 	return ui.Text(c, text).FontSize(style.SizeTiny).FontWeight(600).Padding(2, 7).Radius(style.RadiusChip).
 		TextColor(fg).Background(bg).SingleLine()
+}
+
+// InsightBar renders a restrained one-line conclusion banner on a clean card
+// surface (no left colored bar, no tinted panel fill): an 8px semantic dot,
+// one clear sentence, and an optional right-side action button.
+func InsightBar(c *ui.Context, dotColor ui.Color, summary, actionLabel string, onAction func()) ui.Element {
+	t := c.Theme()
+	return style.Card(t, ui.Row(c).Padding(12, 16).Gap(10).AlignItems(ui.Center)).Children(func() {
+		ui.Box(c).Size(8, 8).Radius(4).Background(dotColor).Shrink(0)
+		ui.Text(c, summary).FontSize(13).FontWeight(550).FontFeatures(style.Tnum).TextColor(t.Text).Grow(1).MinWidth(0)
+		if actionLabel != "" && onAction != nil {
+			if ui.Button(c, actionLabel).Shrink(0).Clicked() {
+				onAction()
+			}
+		}
+	})
+}
+
+// QuickChip renders a compact, restrained toggle chip for one-click presets
+// and filters. Active chips use the theme's subtle accent fill and ink;
+// inactive chips stay calm on the card/surface neutral.
+func QuickChip(c *ui.Context, label string, active bool) bool {
+	t := c.Theme()
+	btn := ui.ButtonBase(c).Label(label).Padding(4, 10).Radius(style.RadiusChip).AlignItems(ui.Center).
+		Transition(style.TransitionHover())
+	if active {
+		btn.Background(style.AccentSubtleOf(t)).Border(1, style.AccentBorderOf(t))
+	} else {
+		btn.Background(t.Surface).Border(1, style.Hairline(t))
+		if btn.Hovered() {
+			btn.Background(t.SurfaceHover)
+		}
+	}
+	btn.Children(func() {
+		tx := ui.Text(c, label).FontSize(style.SizeSmall).NoWrap()
+		if active {
+			tx.FontWeight(600).TextColor(style.AccentInkOf(t))
+		} else {
+			tx.FontWeight(500).TextColor(t.TextMuted)
+		}
+	})
+	return btn.Clicked()
 }

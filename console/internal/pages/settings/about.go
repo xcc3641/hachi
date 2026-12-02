@@ -64,6 +64,27 @@ func (a *aboutTab) view(c *ui.Context, s *state) {
 				kit.KeyValue(c, "项目范围", scope(me.Projects))
 			}
 		}).Label("这台设备")
+		if GetThemeMode != nil && SetThemeMode != nil {
+			kit.Card(c, func() {
+				ui.Text(c, "外观").Bold()
+				modes := []style.ThemeMode{style.ThemeLight, style.ThemeDark, style.ThemeSystem}
+				labels := []string{"浅色（暖瓷）", "深色（石墨）", "跟随系统"}
+				cur := GetThemeMode()
+				idx := 0
+				for i, m := range modes {
+					if m == cur {
+						idx = i
+						break
+					}
+				}
+				ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+					if ui.Segmented(c, &idx, labels...).Label("外观模式").Changed() {
+						SetThemeMode(modes[idx])
+					}
+					ui.Text(c, "快捷键 ⌘⇧D 或在 ⌘K 里搜索「外观」").FontSize(12).TextColor(t.TextMuted)
+				})
+			}).Label("外观")
+		}
 		if Notifier != nil {
 			kit.Card(c, func() {
 				ui.Text(c, "系统通知").Bold()
