@@ -263,9 +263,17 @@ func (s *state) detail(c *ui.Context, e api.Event) {
 				}
 			}
 		})
-		ui.Row(c).Children(func() {
+		ui.Row(c).Gap(8).Wrap().Children(func() {
 			if ui.Button(c, "查看这个用户").Clicked() {
 				s.pc.Go("/users/" + url.PathEscape(e.DistinctID))
+			}
+			onlyThis := len(s.events) == 1 && s.events[0] == e.Name
+			if e.Name != "" && !onlyThis && ui.Button(c, "仅看此事件").Clicked() {
+				s.events = []string{e.Name}
+			}
+			if e.DistinctID != "" && ui.Button(c, "复制用户 ID").Clicked() {
+				s.pc.Copy(e.DistinctID)
+				s.pc.Toast("已复制 " + e.DistinctID)
 			}
 		})
 		ui.Divider(c)
