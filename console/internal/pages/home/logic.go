@@ -566,6 +566,138 @@ func Change(s SourceStat) (float64, bool) {
 	return (s.Yesterday - s.LastWeek) / s.LastWeek, true
 }
 
+// CardGridColumns picks a balanced column count for n starred project cards
+// so 4 projects render as a clean 2×2 grid without a giant orphan row or
+// cramped dual-source cards.
+func CardGridColumns(n int) int {
+	switch {
+	case n <= 1:
+		return 1
+	case n == 3:
+		return 3
+	default:
+		return 2
+	}
+}
+
+// BriefingTarget tells the home briefing's primary CTA where to navigate.
+type BriefingTarget int
+
+const (
+	TargetAllIssues BriefingTarget = iota
+	TargetProjectIssues
+	TargetProjectRegressed
+	TargetProjectReleases
+)
+
+// Briefing is the one-line morning summary at the top of 总览, built purely
+// from the loaded cards so a developer knows within 3 seconds if anything
+// needs action and can jump straight to the worst problem in one click.
+type Briefing struct {
+	Level       Level
+	Summary     string
+	ActionLabel string
+	Target      BriefingTarget
+	TargetSlug  string
+}
+
+// BuildBriefing aggregates starred project cards (in alert-sorted order) into
+// a concise Chinese briefing and top-priority one-click action.
+func BuildBriefing(projects []api.Project, cards map[string]*CardSummary, order []string) Briefing {
+	by := make(map[string]api.Project, len(projects))
+	for _, p := range projects {
+		by[p.Slug] = p
+	}
+	var totalAppDAU float64
+	hasApp := false
+	alertCount := 0
+	worst := Fine
+	var highlights []string
+	var topSlug, topName string
+	var topTarget BriefingTarget
+
+	for _, slug := range order {
+		p, ok := by[slug]
+		if !ok {
+			continue
+		}
+		v := cards[slug]
+		if v == nil {
+			continue
+		}
+		name := p.Name
+		if name == "" {
+			name = p.Slug
+		}
+		for _, st := range v.Sources {
+			if st.Source == api.SourceApp && !math.IsNaN(st.Today) {
+				totalAppDAU += st.Today
+				hasApp = true
+			}
+		}
+		if len(v.Alerts) > 0 {
+			alertCount++
+			lv := Worst(v.Alerts)
+			if lv > worst {
+				worst = lv
+			}
+			if len(highlights) < 2 {
+				highlights = append(highlights, name+" "+v.Alerts[0].Text)
+			}
+			if topSlug == "" {
+				topSlug, topName = slug, name
+				topTarget = pickTarget(v)
+			}
+		}
+	}
+
+	prefix := fmt.Sprintf("今日 %d 个项目", len(order))
+	if hasApp {
+		prefix = fmt.Sprintf("今日 %d 个 App 共 %s DAU", len(order), count(totalAppDAU))
+	}
+	if alertCount == 0 {
+		return Briefing{
+			Level:       Fine,
+			Summary:     prefix + " · 一切平稳，无新增回归或崩溃骤增",
+			ActionLabel: "全部 Issues →",
+			Target:      TargetAllIssues,
+		}
+	}
+	summary := fmt.Sprintf("%s · %d 个需关注：%s", prefix, alertCount, strings.Join(highlights, "；"))
+	if alertCount > len(highlights) {
+		summary += fmt.Sprintf(" 等 %d 项", alertCount)
+	}
+	action := "处理 " + topName + " 崩溃 →"
+	if topTarget == TargetProjectRegressed {
+		action = "查看 " + topName + " 回归 →"
+	} else if topTarget == TargetProjectReleases {
+		action = "检查 " + topName + " 版本 →"
+	}
+	return Briefing{
+		Level:       worst,
+		Summary:     summary,
+		ActionLabel: action,
+		Target:      topTarget,
+		TargetSlug:  topSlug,
+	}
+}
+
+func pickTarget(v *CardSummary) BriefingTarget {
+	if v == nil || v.Crash == nil {
+		return TargetProjectIssues
+	}
+	if v.Crash.Regressed24 > 0 && (math.IsNaN(v.Crash.Rate) || v.Crash.Rate >= CrashBad) {
+		return TargetProjectRegressed
+	}
+	if !math.IsNaN(v.Crash.Rate) && v.Crash.Rate < CrashBad {
+		return TargetProjectIssues
+	}
+	if v.Crash.New24 >= SpikeMin {
+		return TargetProjectIssues
+	}
+	return TargetProjectReleases
+}
+
 func sourceName(s api.Source) string {
 	if s == api.SourceWeb {
 		return "Web"

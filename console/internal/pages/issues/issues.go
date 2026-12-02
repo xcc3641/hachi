@@ -127,9 +127,10 @@ func (s *list) view(c *ui.Context) {
 	}
 	if !s.allProjects {
 		s.filter.Variant = pc.Variant()
-		if r, ok := takePending(); ok {
-			s.filter = Filter{Release: r, Variant: pc.Variant()}
-			s.search = ""
+		if pf, ok := takePendingFilter(); ok {
+			pf.Variant = pc.Variant()
+			s.filter = pf
+			s.search = pf.Query
 		}
 	} else {
 		s.filter.Variant = ""
