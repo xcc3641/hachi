@@ -294,14 +294,27 @@ func (s *state) breakdowns(c *ui.Context, r *api.FunnelResponse) {
 			}
 			cell(c, "总转化", 80, t.TextMuted, true)
 		})
-		isCountry := filterbar.ParseProp(s.breakdown) == api.PropRef{Kind: api.PropColumn, Name: api.ColumnCountry}
+		bdProp := filterbar.ParseProp(s.breakdown)
+		isCountry := bdProp == api.PropRef{Kind: api.PropColumn, Name: api.ColumnCountry}
+		isPlatform := bdProp == api.PropRef{Kind: api.PropColumn, Name: api.ColumnPlatform}
 		for i, g := range widgets.FromFunnel(*r).Groups {
+			raw := r.Breakdowns[i].Breakdown
 			name := g.Name
-			if isCountry {
+			switch {
+			case isCountry:
 				name = kit.CountryBreakdownLabel(name)
+			case isPlatform:
+				name = kit.PlatformBreakdownLabel(raw)
 			}
 			ui.Row(c.Key(i)).Gap(12).Padding(4, 6).AlignItems(ui.Center).Children(func() {
-				cell(c, name, 0, t.Text, false)
+				if isPlatform && raw != "$other" && raw != api.BreakdownNotSet && raw != "" {
+					ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).Basis(0).MinWidth(0).Children(func() {
+						ui.Icon(c, kit.PlatformIcon(raw)).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted).Shrink(0)
+						ui.Text(c, name).SingleLine().FontSize(12).TextColor(t.Text)
+					})
+				} else {
+					cell(c, name, 0, t.Text, false)
+				}
 				for k := range n {
 					v := "—"
 					if k < len(g.Steps) {
