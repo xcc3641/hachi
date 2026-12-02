@@ -1,6 +1,10 @@
 package kit
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/xcc3641/hachi/console/internal/style"
+)
 
 func TestPlatformLabelAndIcon(t *testing.T) {
 	cases := []struct {
@@ -96,6 +100,50 @@ func TestPlatformBreakdownLabel(t *testing.T) {
 	for _, tc := range cases {
 		if got := PlatformBreakdownLabel(tc.raw); got != tc.want {
 			t.Errorf("PlatformBreakdownLabel(%q) = %q, want %q", tc.raw, got, tc.want)
+		}
+	}
+}
+
+func TestPlatformColorDistinctAndStable(t *testing.T) {
+	muted := style.TextMuted
+	// Major platforms must all have distinct, fixed colors (especially iOS vs Android vs Web).
+	major := []string{"ios", "android", "web", "macos", "windows", "linux", "flutter"}
+	seen := map[any]string{}
+	for _, p := range major {
+		col := PlatformColor(p, muted)
+		if col.A == 0 || col == muted {
+			t.Fatalf("PlatformColor(%q) = %v, want non-muted color", p, col)
+		}
+		if prev, dup := seen[col]; dup {
+			t.Errorf("PlatformColor(%q) collides with %q (%v)", p, prev, col)
+		}
+		seen[col] = p
+	}
+	// Case / alias variants resolve to the exact same color as their canonical label.
+	if PlatformColor("iOS", muted) != PlatformColor("ios", muted) ||
+		PlatformColor("iphoneos", muted) != PlatformColor("ios", muted) {
+		t.Errorf("iOS aliases produced different colors")
+	}
+	if PlatformColor("Android", muted) != PlatformColor("android", muted) {
+		t.Errorf("Android aliases produced different colors")
+	}
+	if PlatformColor("Web", muted) != PlatformColor("web", muted) {
+		t.Errorf("Web aliases produced different colors")
+	}
+	// Unknown platforms stay deterministic and never collide with iOS / Web / Android.
+	u1 := PlatformColor("Fuchsia", muted)
+	if u1 != PlatformColor("fuchsia", muted) {
+		t.Errorf("unknown platform color not case-stable")
+	}
+	for _, primary := range []string{"ios", "web", "android"} {
+		if u1 == PlatformColor(primary, muted) {
+			t.Errorf("unknown platform color collided with primary %q", primary)
+		}
+	}
+	// Special / empty breakdown values resolve to muted.
+	for _, special := range []string{"", "$other", "其他", "$not_set", "（未设置）"} {
+		if got := PlatformColor(special, muted); got != muted {
+			t.Errorf("PlatformColor(%q) = %v, want muted", special, got)
 		}
 	}
 }

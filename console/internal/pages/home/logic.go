@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/xcc3641/hachi/console/internal/kit"
 	"github.com/xcc3641/hachi/pkg/api"
 )
 
@@ -65,6 +66,15 @@ func Total(r *api.TrendsResponse, src api.Source) float64 {
 	return 0
 }
 
+// PlatformShare is one App platform's 7-day range-unique active users and
+// share of the App's 7-day active users.
+type PlatformShare struct {
+	Raw   string
+	Label string
+	Users float64
+	Share float64
+}
+
 // SourceStat is one source of a starred project: people today, yesterday,
 // the same weekday a week before yesterday, over 7 days, and the daily
 // mean of the 7 days before yesterday.
@@ -75,8 +85,9 @@ type SourceStat struct {
 	LastWeek  float64
 	Week      float64 // unique over the last 7 days; NaN when unknown
 	Base      float64
-	Daily     []float64 // the last 14 days, today last
-	Merged    []string  // other projects added in (notepad-ja, notepad-en)
+	Daily     []float64       // the last 14 days, today last
+	Merged    []string        // other projects added in (notepad-ja, notepad-en)
+	Platforms []PlatformShare // App-only 7-day breakdown by platform (never includes Web)
 }
 
 // StatOf reads a SourceStat from Days daily values (today last).
@@ -113,7 +124,136 @@ func (s *SourceStat) Add(o SourceStat, slug string) {
 	for i := range min(len(s.Daily), len(o.Daily)) {
 		s.Daily[i] += o.Daily[i]
 	}
+	s.Platforms = MergePlatformShares(s.Platforms, o.Platforms, s.Week)
 	s.Merged = append(s.Merged, slug)
+}
+
+// PlatformShares turns a 7-day platform-breakdown trends response into sorted
+// App platform shares (Web is always excluded). appWeekTotal is the exact
+// 7-day App active user count when known.
+func PlatformShares(r *api.TrendsResponse, appWeekTotal float64) []PlatformShare {
+	if r == nil {
+		return nil
+	}
+	var raw []PlatformShare
+	for _, sr := range r.Series {
+		if sr.Total <= 0 || math.IsNaN(sr.Total) {
+			continue
+		}
+		if api.SourceOfPlatform(sr.Breakdown) == api.SourceWeb {
+			continue
+		}
+		raw = append(raw, PlatformShare{
+			Raw:   sr.Breakdown,
+			Label: kit.PlatformBreakdownLabel(sr.Breakdown),
+			Users: sr.Total,
+		})
+	}
+	return MergePlatformShares(raw, nil, appWeekTotal)
+}
+
+// MergePlatformShares combines two platform lists by canonical Label, sorts
+// descending by Users (with special labels last), and recomputes Share against
+// appWeekTotal (falling back to the sum of Users).
+func MergePlatformShares(a, b []PlatformShare, appWeekTotal float64) []PlatformShare {
+	if len(a) == 0 && len(b) == 0 {
+		return nil
+	}
+	byLabel := map[string]*PlatformShare{}
+	add := func(list []PlatformShare) {
+		for _, p := range list {
+			if p.Users <= 0 || math.IsNaN(p.Users) {
+				continue
+			}
+			label := p.Label
+			if label == "" {
+				label = kit.PlatformBreakdownLabel(p.Raw)
+			}
+			cur := byLabel[label]
+			if cur == nil {
+				cur = &PlatformShare{Raw: p.Raw, Label: label}
+				byLabel[label] = cur
+			}
+			cur.Users += p.Users
+		}
+	}
+	add(a)
+	add(b)
+	if len(byLabel) == 0 {
+		return nil
+	}
+	out := make([]PlatformShare, 0, len(byLabel))
+	var sum float64
+	for _, p := range byLabel {
+		out = append(out, *p)
+		sum += p.Users
+	}
+	special := func(l string) int {
+		switch l {
+		case "（未设置）":
+			return 1
+		case "其他":
+			return 2
+		default:
+			return 0
+		}
+	}
+	slices.SortStableFunc(out, func(x, y PlatformShare) int {
+		if c := cmp.Compare(special(x.Label), special(y.Label)); c != 0 {
+			return c
+		}
+		if c := cmp.Compare(y.Users, x.Users); c != 0 {
+			return c
+		}
+		return cmp.Compare(x.Label, y.Label)
+	})
+	denom := appWeekTotal
+	if math.IsNaN(denom) || denom <= 0 {
+		denom = sum
+	}
+	for i := range out {
+		if denom > 0 {
+			out[i].Share = math.Min(1, math.Max(0, out[i].Users/denom))
+		}
+	}
+	return out
+}
+
+// PlatformSummary formats a compact single-line breakdown (e.g. "iOS 64% · Android 36%")
+// and a full tooltip with user counts.
+func PlatformSummary(shares []PlatformShare, maxItems int) (line, tip string) {
+	if len(shares) == 0 {
+		return "", ""
+	}
+	if maxItems <= 0 {
+		maxItems = 2
+	}
+	shown := shares
+	if len(shown) > maxItems {
+		shown = shares[:maxItems]
+	}
+	parts := make([]string, 0, len(shown)+1)
+	for _, p := range shown {
+		parts = append(parts, fmt.Sprintf("%s %s", p.Label, compactPct(p.Share)))
+	}
+	if len(shares) > len(shown) {
+		parts = append(parts, fmt.Sprintf("等 %d 个平台", len(shares)))
+	}
+	tipParts := make([]string, len(shares))
+	for i, p := range shares {
+		tipParts[i] = fmt.Sprintf("%s %s 人（%.1f%%）", p.Label, count(p.Users), p.Share*100)
+	}
+	return strings.Join(parts, " · "), "近 7 天按平台：" + strings.Join(tipParts, " · ")
+}
+
+func compactPct(share float64) string {
+	if share <= 0 || math.IsNaN(share) {
+		return "0%"
+	}
+	if share < 0.01 {
+		return "<1%"
+	}
+	return fmt.Sprintf("%.0f%%", share*100)
 }
 
 func addNaN(a, b float64) float64 {

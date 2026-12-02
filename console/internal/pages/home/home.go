@@ -165,6 +165,21 @@ func fetch(ctx context.Context, cl *client.Client, p api.Project, sibs []string,
 		})
 	}
 	weekFrom := now.Add(-7 * 24 * time.Hour).UnixMilli()
+	byPlatform := &api.PropRef{Kind: api.PropColumn, Name: api.ColumnPlatform}
+	appPlatforms := func(slug string, weekTotal float64) []PlatformShare {
+		r, err := cl.Trends(ctx, api.TrendsRequest{
+			Filter:    api.Filter{Project: slug, FromMs: weekFrom, ToMs: now.UnixMilli(), TZ: tz.String(), Source: api.SourceApp},
+			Series:    []api.TrendSeriesSpec{{}},
+			Measure:   api.MeasureUniqueUsers,
+			Interval:  api.IntervalDay,
+			Breakdown: byPlatform,
+			Limit:     6,
+		})
+		if err != nil {
+			return nil
+		}
+		return PlatformShares(r, weekTotal)
+	}
 	stats := func(slug string, src api.Source) (map[api.Source]SourceStat, error) {
 		d, err := people(slug, src, days[0])
 		if err != nil {
@@ -194,12 +209,15 @@ func fetch(ctx context.Context, cl *client.Client, p api.Project, sibs []string,
 		st := own[src]
 		if src == api.SourceApp {
 			app = true
+			st.Platforms = appPlatforms(p.Slug, st.Week)
 			for _, sib := range sibs {
 				o, err := stats(sib, api.SourceApp)
 				if err != nil {
 					return nil, err
 				}
-				st.Add(o[api.SourceApp], sib)
+				os := o[api.SourceApp]
+				os.Platforms = appPlatforms(sib, os.Week)
+				st.Add(os, sib)
 			}
 		}
 		out.sources = append(out.sources, st)
@@ -380,6 +398,12 @@ func sourceBlock(c *ui.Context, st SourceStat, compact bool) {
 			Tooltip(sub)
 		if len(st.Daily) > 1 {
 			widgets.Sparkline(c, st.Daily, col, 0, 28)
+		}
+		if st.Source == api.SourceApp {
+			if line, tip := PlatformSummary(st.Platforms, 2); line != "" {
+				ui.Text(c, line).FontSize(style.SizeTiny).FontFeatures(style.Tnum).TextColor(t.TextMuted).SingleLine().MinWidth(0).
+					Tooltip(tip)
+			}
 		}
 	})
 }

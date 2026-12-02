@@ -50,7 +50,7 @@ func BarChart(c *ui.Context, s *BarState, d BarData) ui.Element {
 			legend = func() {
 				items := make([]LegendItem, len(d.Series))
 				for k, se := range d.Series {
-					items[k] = LegendItem{Name: se.Name, Color: pal.ColorFor(k, d.Series[k].Name), Hidden: !visible(k)}
+					items[k] = LegendItem{Name: se.Name, Color: pal.SeriesColor(k, se), Hidden: !visible(k)}
 				}
 				if i := Legend(c, items, true); i >= 0 {
 					name := d.Series[i].Name
@@ -227,7 +227,7 @@ func barBody(c *ui.Context, s *BarState, d BarData, pal Palette, height float32,
 					if v <= 1e-4 {
 						continue
 					}
-					col := pal.ColorFor(k, d.Series[k].Name)
+					col := pal.SeriesColor(k, d.Series[k])
 					bar := chart.Rect(c.Key(fmt.Sprintf("sb-%d-%d", i, k)), chart.Span{Lo: lo, Hi: lo + wd}, chart.Span{Lo: base, Hi: min(base+v, 1)}).
 						Gradient(col, col.Alpha(barBottomAlpha), 180).PassThrough()
 					if k == top {
@@ -255,7 +255,7 @@ func barBody(c *ui.Context, s *BarState, d BarData, pal Palette, height float32,
 				if v <= 1e-4 {
 					continue
 				}
-				col := pal.ColorFor(k, d.Series[k].Name)
+				col := pal.SeriesColor(k, d.Series[k])
 				x0 := lo + float32(j)*sub + innerGap/2
 				x1 := lo + float32(j+1)*sub - innerGap/2
 				r := min(radius, w*(x1-x0)/2)
@@ -278,7 +278,7 @@ func barBody(c *ui.Context, s *BarState, d BarData, pal Palette, height float32,
 			}
 		}
 		for _, k := range order {
-			rows = append(rows, tipRow{Color: pal.ColorFor(k, d.Series[k].Name), Name: d.Series[k].Name, Value: d.Kind.Full(values[k][i])})
+			rows = append(rows, tipRow{Color: pal.SeriesColor(k, d.Series[k]), Name: d.Series[k].Name, Value: d.Kind.Full(values[k][i])})
 		}
 		if d.Stacked && len(shown) > 1 {
 			rows = append(rows, tipRow{Name: "合计", Value: d.Kind.Full(total(i)), Strong: true})

@@ -128,3 +128,49 @@ func TestOrder(t *testing.T) {
 		t.Fatal("count")
 	}
 }
+
+func TestPlatformSharesAndSummary(t *testing.T) {
+	r := &api.TrendsResponse{
+		Series: []api.TrendSeries{
+			{Breakdown: "web", Total: 900}, // excluded from App
+			{Breakdown: "android", Total: 360},
+			{Breakdown: "ios", Total: 640},
+			{Breakdown: "macos", Total: 4},
+		},
+	}
+	got := PlatformShares(r, 1000)
+	if len(got) != 3 {
+		t.Fatalf("len = %d, want 3: %+v", len(got), got)
+	}
+	if got[0].Label != "iOS" || math.Abs(got[0].Share-0.64) > 1e-9 {
+		t.Errorf("got[0] = %+v", got[0])
+	}
+	if got[1].Label != "Android" || math.Abs(got[1].Share-0.36) > 1e-9 {
+		t.Errorf("got[1] = %+v", got[1])
+	}
+	if got[2].Label != "macOS" || math.Abs(got[2].Share-0.004) > 1e-9 {
+		t.Errorf("got[2] = %+v", got[2])
+	}
+
+	line, tip := PlatformSummary(got, 2)
+	if line != "iOS 64% · Android 36% · 等 3 个平台" {
+		t.Errorf("line = %q", line)
+	}
+	if !strings.Contains(tip, "iOS 640 人（64.0%）") || !strings.Contains(tip, "macOS 4 人（0.4%）") {
+		t.Errorf("tip = %q", tip)
+	}
+
+	// Merge sibling project shares.
+	a := StatOf(api.SourceApp, daily(10, 10, 1), 100)
+	a.Platforms = PlatformShares(&api.TrendsResponse{Series: []api.TrendSeries{
+		{Breakdown: "ios", Total: 70}, {Breakdown: "android", Total: 30},
+	}}, 100)
+	b := StatOf(api.SourceApp, daily(10, 10, 1), 100)
+	b.Platforms = PlatformShares(&api.TrendsResponse{Series: []api.TrendSeries{
+		{Breakdown: "ios", Total: 30}, {Breakdown: "android", Total: 70},
+	}}, 100)
+	a.Add(b, "notepad-en")
+	if len(a.Platforms) != 2 || a.Platforms[0].Users != 100 || math.Abs(a.Platforms[0].Share-0.5) > 1e-9 {
+		t.Fatalf("merged platforms = %+v", a.Platforms)
+	}
+}

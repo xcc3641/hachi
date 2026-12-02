@@ -84,6 +84,15 @@ func (p Palette) ColorFor(k int, name string) ui.Color {
 	return p.Color(k)
 }
 
+// SeriesColor returns the display color of series k: its explicit Color
+// when set, otherwise ColorFor(k, se.Name).
+func (p Palette) SeriesColor(k int, se Series) ui.Color {
+	if se.Color.A > 0 {
+		return se.Color
+	}
+	return p.ColorFor(k, se.Name)
+}
+
 // SeqAt returns the ramp step for f in [0,1] and the text color on it.
 func (p Palette) SeqAt(f float64) (bg, fg ui.Color) {
 	i := seqIndex(f, len(p.Seq))

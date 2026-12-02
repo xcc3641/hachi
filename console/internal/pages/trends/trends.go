@@ -18,6 +18,7 @@ import (
 	"github.com/xcc3641/hachi/console/internal/nav"
 	"github.com/xcc3641/hachi/console/internal/pages/internal/anakit"
 	"github.com/xcc3641/hachi/console/internal/pages/internal/filterbar"
+	"github.com/xcc3641/hachi/console/internal/style"
 	"github.com/xcc3641/hachi/console/internal/widgets"
 	"github.com/xcc3641/hachi/pkg/api"
 	"github.com/xcc3641/hachi/pkg/api/client"
@@ -225,8 +226,14 @@ func (s *state) controls(c *ui.Context, span time.Duration) {
 
 func (s *state) chartView(c *ui.Context, sp spec, r *api.TrendsResponse) {
 	tz := s.pc.TZ()
+	pal := widgets.PaletteFor(c.Theme())
 	bd := filterbar.ParseProp(sp.Breakdown)
 	d := widgets.FromTrends(formatBreakdown(*r, bd), tz)
+	if bd.Kind == api.PropColumn && bd.Name == api.ColumnPlatform && len(sp.Events) <= 1 {
+		for i := range d.Series {
+			d.Series[i].Color = kit.PlatformColor(d.Series[i].Name, pal.Muted)
+		}
+	}
 	if sp.Measure == api.MeasurePerUser {
 		d.Kind = widgets.Decimal
 	}
@@ -287,6 +294,34 @@ func (s *state) tableView(c *ui.Context, sp spec, r *api.TrendsResponse) {
 				s.pc.Toast("已复制 CSV")
 			}
 		})
+		if len(tb.Columns) > 0 && len(tb.Totals) == len(tb.Columns) {
+			pal := widgets.PaletteFor(t)
+			bd := filterbar.ParseProp(sp.Breakdown)
+			isPlat := bd.Kind == api.PropColumn && bd.Name == api.ColumnPlatform && len(sp.Events) <= 1
+			totalTitle := "范围总计"
+			switch sp.Measure {
+			case api.MeasureUniqueUsers:
+				totalTitle = "范围去重"
+			case api.MeasurePerUser:
+				totalTitle = "范围人均"
+			}
+			ui.Row(c).Gap(14).Padding(4, 0, 8, 0).AlignItems(ui.Center).Wrap().
+				BorderWidth(0, 0, 1, 0).BorderColor(style.Hairline(t)).Children(func() {
+				ui.Text(c, totalTitle).FontSize(style.SizeTiny).TextColor(t.TextMuted).NoWrap()
+				for i, name := range tb.Columns {
+					col := pal.ColorFor(i, name)
+					if isPlat {
+						col = kit.PlatformColor(name, pal.Muted)
+					}
+					ui.Row(c.Key("tot-"+fmt.Sprint(i))).Gap(5).AlignItems(ui.Center).Children(func() {
+						ui.Box(c).Size(7, 7).Radius(3.5).Background(col).Shrink(0)
+						ui.Text(c, name).FontSize(style.SizeSmall).TextColor(t.TextMuted).SingleLine().MaxWidth(160)
+						ui.Text(c, kind.Full(tb.Totals[i])).FontSize(style.SizeSmall).FontWeight(600).
+							FontFeatures(style.Tnum).TextColor(t.Text).NoWrap()
+					})
+				}
+			}).Label(totalTitle)
+		}
 		s.table.Selection = &s.chosen
 		h := min(float32(len(tb.Times)+1)*30+8, 360)
 		ui.Table(c, &s.table, cols, len(tb.Times), func(row, col int) {

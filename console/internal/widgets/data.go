@@ -50,10 +50,13 @@ func (a Axis) ticks(slot float32) []XTick {
 // Series is one named row of values aligned with the axis; NaN is a
 // missing value (the line breaks there). Total is the whole range's
 // value, as the server gives it (unique users are not the sum).
+// Color, when non-zero, pins the series to a semantic color (e.g. a
+// platform color) instead of its positional palette color.
 type Series struct {
 	Name   string
 	Values []float64
 	Total  float64
+	Color  ui.Color
 }
 
 // at is the value of bucket i, NaN past the end.
