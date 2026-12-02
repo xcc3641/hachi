@@ -153,11 +153,46 @@ func (s *list) view(c *ui.Context) {
 		}
 	}
 	kit.Page(c, func() {
+		s.quickTriageBar(c)
 		s.filterBar(c)
 		s.actionBar(c)
 		kit.TableCard(c, func() {
 			s.first.View(c, func(*api.IssueListResponse) { s.tableView(c) })
 		})
+	})
+}
+
+func (s *list) quickTriageBar(c *ui.Context) {
+	t := c.Theme()
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
+		ui.Text(c, "快捷视图").FontSize(style.SizeTiny).FontWeight(600).TextColor(t.TextMuted).Margin(0, 4, 0, 0)
+		isDefault := s.filter.Status == 0 && s.filter.Level == 0 && !s.filter.UnhandledOnly
+		if kit.QuickChip(c.Key("q-open"), "待处理", isDefault) {
+			s.filter.Status, s.filter.Level, s.filter.UnhandledOnly = 0, 0, false
+		}
+		if kit.QuickChip(c.Key("q-reg"), "只看回归", s.filter.Status == 1) {
+			if s.filter.Status == 1 {
+				s.filter.Status = 0
+			} else {
+				s.filter.Status = 1
+			}
+		}
+		if kit.QuickChip(c.Key("q-fatal"), "只看 fatal", s.filter.Level == 1) {
+			if s.filter.Level == 1 {
+				s.filter.Level = 0
+			} else {
+				s.filter.Level = 1
+			}
+		}
+		if kit.QuickChip(c.Key("q-unhandled"), "仅未捕获", s.filter.UnhandledOnly) {
+			s.filter.UnhandledOnly = !s.filter.UnhandledOnly
+		}
+		ui.Spacer(c)
+		if s.first.Loading() {
+			ui.Spinner(c)
+		} else {
+			ui.Text(c, s.countLabel()).FontSize(12).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap()
+		}
 	})
 }
 
@@ -174,7 +209,6 @@ func (s *list) debounce(c *ui.Context) {
 }
 
 func (s *list) filterBar(c *ui.Context) {
-	t := c.Theme()
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 		labels := make([]string, len(Statuses))
 		for i, st := range Statuses {
@@ -218,12 +252,6 @@ func (s *list) filterBar(c *ui.Context) {
 			}
 		}
 		ui.Checkbox(c, &s.filter.UnhandledOnly, "只看未捕获")
-		ui.Spacer(c)
-		if s.first.Loading() {
-			ui.Spinner(c)
-		} else {
-			ui.Text(c, s.countLabel()).FontSize(12).TextColor(t.TextMuted).NoWrap()
-		}
 	})
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
 		if s.allProjects {
@@ -417,21 +445,21 @@ const mono = "monospace"
 
 func (s *list) columns() []ui.TableColumn {
 	cols := []ui.TableColumn{
-		{Title: "ID", Width: 104, MinWidth: 76},
-		{Title: "标题", MinWidth: 220},
-		{Title: "平台", Width: 92, MinWidth: 68},
-		{Title: "级别", Width: 82, MinWidth: 60},
-		{Title: "状态", Width: 112, MinWidth: 84},
-		{Title: "次数", Width: 60, MinWidth: 48, Align: ui.End},
-		{Title: "用户", Width: 54, MinWidth: 44, Align: ui.End},
-		{Title: "最近出现", Width: 86, MinWidth: 68},
-		{Title: "版本", Width: 150, MinWidth: 90},
+		{Title: "ID", Width: 94, MinWidth: 74},
+		{Title: "标题", MinWidth: 260},
+		{Title: "平台", Width: 78, MinWidth: 64},
+		{Title: "级别", Width: 68, MinWidth: 56},
+		{Title: "状态", Width: 86, MinWidth: 72},
+		{Title: "次数", Width: 54, MinWidth: 44, Align: ui.End},
+		{Title: "用户", Width: 48, MinWidth: 40, Align: ui.End},
+		{Title: "最近", Width: 74, MinWidth: 60},
+		{Title: "版本", Width: 118, MinWidth: 82},
 	}
 	if s.allProjects {
-		cols = append([]ui.TableColumn{{Title: "项目", Width: 126, MinWidth: 88}}, cols...)
+		cols = append([]ui.TableColumn{{Title: "项目", Width: 112, MinWidth: 86}}, cols...)
 	}
 	if CanChange(s.pc) {
-		cols = append([]ui.TableColumn{{Title: "", ID: "pick", Width: 34, Fixed: true}}, cols...)
+		cols = append([]ui.TableColumn{{Title: "", ID: "pick", Width: 30, Fixed: true}}, cols...)
 	}
 	return cols
 }
@@ -559,21 +587,22 @@ func ToneColor(c *ui.Context, tone Tone) ui.Color {
 	case ToneMuted:
 		return t.TextMuted
 	}
-	return style.AccentInkStrong
+	return style.AccentInkOf(t)
 }
 
 func toneColors(c *ui.Context, tone Tone) (fg, bg ui.Color) {
+	t := c.Theme()
 	switch tone {
 	case ToneDanger:
-		return style.Danger, style.DangerSubtle
+		return t.Danger, style.DangerSubtleOf(t)
 	case ToneWarning:
-		return style.Warning, style.WarningSubtle
+		return t.Warning, style.WarningSubtleOf(t)
 	case ToneSuccess:
-		return style.Success, style.SuccessSubtle
+		return t.Success, style.SuccessSubtleOf(t)
 	case ToneMuted:
-		return style.TextMuted, style.MutedSubtle
+		return t.TextMuted, style.MutedSubtleOf(t)
 	}
-	return style.AccentInkStrong, style.AccentSubtle
+	return style.AccentInkOf(t), style.AccentSubtleOf(t)
 }
 
 // Pill is a small rounded badge in a tone.
