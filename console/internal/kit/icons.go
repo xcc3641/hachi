@@ -1,8 +1,6 @@
 package kit
 
 import (
-	"strings"
-
 	"github.com/egoist/mygo/ui"
 
 	"github.com/xcc3641/hachi/pkg/api"
@@ -132,23 +130,6 @@ func SourceIcon(src api.Source) *ui.SVG {
 		return IconGlobe
 	default:
 		return IconLayers
-	}
-}
-
-// PlatformIcon returns a neutral Phosphor device icon for a platform
-// name (no brand logos).
-func PlatformIcon(platform string) *ui.SVG {
-	switch strings.ToLower(strings.TrimSpace(platform)) {
-	case "web":
-		return IconGlobe
-	case "ipad", "ipados", "tablet":
-		return IconTablet
-	case "macos", "darwin", "windows", "linux", "desktop":
-		return IconLaptop
-	case "ios", "android", "mobile", "flutter":
-		return IconSmartphone
-	default:
-		return IconMonitor
 	}
 }
 

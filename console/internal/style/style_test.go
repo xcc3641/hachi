@@ -57,6 +57,19 @@ func TestAvatarColorsCarryWhite(t *testing.T) {
 	}
 }
 
+// Identicon colors remain clearly legible on both light and dark avatar backgrounds.
+func TestIdenticonColorsContrast(t *testing.T) {
+	darkSurface := ui.Hex("#27272A")
+	for i, col := range IdenticonColors {
+		if r := contrast(col, Surface); r < 3.0 {
+			t.Errorf("IdenticonColors[%d]: contrast on light Surface %.2f < 3.0", i, r)
+		}
+		if r := contrast(col, darkSurface); r < 3.0 {
+			t.Errorf("IdenticonColors[%d]: contrast on dark surface %.2f < 3.0", i, r)
+		}
+	}
+}
+
 // Semantic text and badge tokens meet WCAG AA (>= 4.5:1) on their surfaces.
 func TestSemanticTokenContrast(t *testing.T) {
 	pairs := []struct {

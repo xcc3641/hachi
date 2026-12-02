@@ -248,6 +248,24 @@ func AvatarColor(slug string) ui.Color {
 	return avatarColors[AvatarIndex(slug)]
 }
 
+// IdenticonColors is the restrained mid-tone palette used for deterministic
+// user identicons. Every color stays legible on both light surfaces (Surface)
+// and dark surfaces (#27272A) without harsh neon saturation.
+var IdenticonColors = []ui.Color{
+	ui.Hex("#D95C42"), // warm coral
+	ui.Hex("#4971E0"), // cobalt
+	ui.Hex("#0F9488"), // teal
+	ui.Hex("#7C56E0"), // violet
+	ui.Hex("#C94277"), // berry
+	ui.Hex("#2589C9"), // sky
+	ui.Hex("#2E9656"), // emerald
+	ui.Hex("#B57B14"), // ochre
+	ui.Hex("#6366F1"), // iris
+	ui.Hex("#C76A2B"), // terracotta
+	ui.Hex("#62738B"), // slate
+	ui.Hex("#9662A3"), // plum
+}
+
 // AvatarIndex picks one of the tile colors for slug: an FNV-1a hash, so
 // a slug keeps its color across runs and machines.
 func AvatarIndex(slug string) int {

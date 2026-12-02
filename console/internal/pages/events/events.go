@@ -83,8 +83,8 @@ func build(pc nav.PageContext) nav.View {
 var columns = []ui.TableColumn{
 	{Title: "时间", ID: "time", Width: 124, MinWidth: 100},
 	{Title: "事件", ID: "name", Width: 120, MinWidth: 70},
-	{Title: "用户", ID: "user", Width: 100, MinWidth: 70},
-	{Title: "平台", ID: "platform", Width: 94, MinWidth: 64},
+	{Title: "用户", ID: "user", Width: 132, MinWidth: 90},
+	{Title: "平台", ID: "platform", Width: 106, MinWidth: 72},
 	{Title: "版本", ID: "version", Width: 64, MinWidth: 44},
 	{Title: "属性", ID: "props", MinWidth: 100},
 }
@@ -159,19 +159,25 @@ func (s *state) tableView(c *ui.Context, items []api.Event) {
 				name.TextColor(t.Danger).Bold()
 			}
 		case 2:
-			u := ui.Text(c, e.DistinctID).SingleLine().Font("monospace").FontSize(12).Underline().Cursor(ui.CursorPointer).
-				Tooltip("打开用户 " + e.DistinctID)
-			if row != s.selected && u.Hovered() {
-				u.TextColor(style.Link)
-			}
-			if u.Clicked() {
-				s.pc.Go("/users/" + url.PathEscape(e.DistinctID))
+			if e.DistinctID != "" {
+				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+					kit.UserAvatar(c, e.DistinctID, 18)
+					u := ui.Text(c, e.DistinctID).SingleLine().Font("monospace").FontSize(12).Underline().Cursor(ui.CursorPointer).
+						Tooltip("打开用户 " + e.DistinctID)
+					if row != s.selected && u.Hovered() {
+						u.TextColor(style.Link)
+					}
+					if u.Clicked() {
+						s.pc.Go("/users/" + url.PathEscape(e.DistinctID))
+					}
+				})
 			}
 		case 3:
 			if e.Platform != "" {
+				pm := kit.LookupPlatform(e.Platform)
 				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-					ui.Icon(c, kit.PlatformIcon(e.Platform)).Size(kit.IconSM, kit.IconSM).TextColor(muted).Shrink(0)
-					ui.Text(c, e.Platform).SingleLine()
+					ui.Icon(c, pm.Icon).Size(kit.IconSM, kit.IconSM).TextColor(muted).Shrink(0)
+					ui.Text(c, pm.Label).SingleLine()
 				})
 			}
 		case 4:
@@ -240,9 +246,15 @@ func (s *state) detail(c *ui.Context, e api.Event) {
 				kv(c, "客户端时间", anakit.FormatTime(e.ClientTS, tz))
 			}
 			kv(c, "接收", anakit.FormatTime(e.ReceivedAtMs, tz))
-			kv(c, "用户", e.DistinctID)
+			kvUser(c, "用户", e.DistinctID)
+			if e.SessionID != "" {
+				kv(c, "会话", e.SessionID)
+			}
+			if e.Platform != "" {
+				kvPlatform(c, "平台", e.Platform)
+			}
 			for _, f := range [][2]string{
-				{"会话", e.SessionID}, {"平台", e.Platform}, {"系统", join(e.OS, e.OSVersion)},
+				{"系统", join(kit.PlatformLabel(e.OS), e.OSVersion)},
 				{"版本", join(e.AppVersion, paren(e.Build))}, {"设备", e.DeviceModel}, {"语言", e.Locale},
 				{"环境", e.Environment}, {"国家/地区", countryDisplay(e.Country)}, {"SDK", e.SDK}, {"事件 id", e.ID},
 			} {
@@ -281,6 +293,31 @@ func kv(c *ui.Context, key, value string) {
 	ui.Row(c).Gap(12).AlignItems(ui.Baseline).Children(func() {
 		ui.Text(c, key).Width(72).Shrink(0).FontSize(style.SizeSmall).TextColor(t.TextMuted)
 		ui.Text(c, value).SingleLine().FontSize(style.SizeBody).FontFeatures(style.Tnum).Grow(1).Basis(0).MinWidth(0).Tooltip(value)
+	})
+}
+
+func kvPlatform(c *ui.Context, key, raw string) {
+	t := c.Theme()
+	pm := kit.LookupPlatform(raw)
+	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, key).Width(72).Shrink(0).FontSize(style.SizeSmall).TextColor(t.TextMuted)
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).Basis(0).MinWidth(0).Children(func() {
+			ui.Icon(c, pm.Icon).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted).Shrink(0)
+			ui.Text(c, pm.Label).SingleLine().FontSize(style.SizeBody).Tooltip(pm.Label)
+		})
+	})
+}
+
+func kvUser(c *ui.Context, key, id string) {
+	t := c.Theme()
+	ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
+		ui.Text(c, key).Width(72).Shrink(0).FontSize(style.SizeSmall).TextColor(t.TextMuted)
+		ui.Row(c).Gap(6).AlignItems(ui.Center).Grow(1).Basis(0).MinWidth(0).Children(func() {
+			if id != "" {
+				kit.UserAvatar(c, id, 18)
+			}
+			ui.Text(c, id).SingleLine().FontSize(style.SizeBody).Font("monospace").Grow(1).Basis(0).MinWidth(0).Tooltip(id)
+		})
 	})
 }
 

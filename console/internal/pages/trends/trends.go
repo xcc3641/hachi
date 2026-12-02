@@ -299,10 +299,19 @@ func (s *state) tableView(c *ui.Context, sp spec, r *api.TrendsResponse) {
 	}).Label("趋势数据表")
 }
 
-// formatBreakdown formats country breakdown values with flag emojis and
-// Chinese names while keeping "$other" intact for chart folding.
+// formatBreakdown formats country and platform breakdown values for display
+// while keeping "$other" intact for chart folding.
 func formatBreakdown(r api.TrendsResponse, prop api.PropRef) api.TrendsResponse {
-	if prop.Kind != api.PropColumn || prop.Name != api.ColumnCountry || len(r.Series) == 0 {
+	if prop.Kind != api.PropColumn || len(r.Series) == 0 {
+		return r
+	}
+	var label func(string) string
+	switch prop.Name {
+	case api.ColumnCountry:
+		label = kit.CountryBreakdownLabel
+	case api.ColumnPlatform:
+		label = kit.PlatformBreakdownLabel
+	default:
 		return r
 	}
 	cp := r
@@ -310,7 +319,7 @@ func formatBreakdown(r api.TrendsResponse, prop api.PropRef) api.TrendsResponse 
 	for i := range cp.Series {
 		b := cp.Series[i].Breakdown
 		if b != "" && b != "$other" {
-			cp.Series[i].Breakdown = kit.CountryBreakdownLabel(b)
+			cp.Series[i].Breakdown = label(b)
 		}
 	}
 	return cp
