@@ -65,6 +65,7 @@ type state struct {
 	start, ret string
 	anyReturn  bool
 	byPlatform bool
+	autoPicked map[string]bool
 	interval   int
 	groupIdx   int // 0 = 全部, 1.. = breakdown index + 1
 	bar        filterbar.State
@@ -75,7 +76,12 @@ type state struct {
 }
 
 func build(pc nav.PageContext) nav.View {
-	s := &state{pc: pc, deb: filterbar.Debounced[spec]{Delay: 400 * time.Millisecond}}
+	s := &state{
+		pc:         pc,
+		byPlatform: true,
+		autoPicked: map[string]bool{},
+		deb:        filterbar.Debounced[spec]{Delay: 400 * time.Millisecond},
+	}
 	s.res = kit.Resource[answer]{
 		Empty:     func(a answer) bool { return a.V == nil || len(a.V.Cohorts) == 0 },
 		EmptyText: "这段时间没有人做起始事件",
@@ -106,6 +112,12 @@ func (s *state) view(c *ui.Context) {
 		return
 	}
 	s.meta.Use(c, pc)
+	if strings.TrimSpace(s.start) == "" && !s.autoPicked[p.Slug] {
+		if def := DefaultStartEvent(s.meta.EventNames()); def != "" {
+			s.start = def
+			s.autoPicked[p.Slug] = true
+		}
+	}
 	want := s.spec()
 	sp := s.deb.Use(c, want.key(), want)
 	rng, tz, slug := pc.Range(), pc.TZ(), p.Slug
@@ -135,6 +147,15 @@ func (s *state) view(c *ui.Context) {
 		if sp.Start == "" {
 			kit.Card(c, func() { kit.EmptyState(c, "选一个起始事件") })
 			return
+		}
+		if v, ok := s.res.Value(); ok && v.V != nil && len(v.V.Cohorts) > 0 && (v.Key == key || s.res.Err() == nil) {
+			unit := "天"
+			if v.V.Interval == api.IntervalWeek {
+				unit = "周"
+			}
+			if line := BuildRetentionInsight(*v.V, unit, kit.PlatformBreakdownLabel); line != "" {
+				kit.InsightBar(c.Key("ret-insight"), c.Theme().Accent, line, "", nil)
+			}
 		}
 		if v, ok := s.res.Value(); ok && v.V != nil && len(v.V.Breakdowns) > 0 && (v.Key == key || s.res.Err() == nil) {
 			s.platformCompare(c, v.V, tz)
@@ -246,6 +267,18 @@ func (s *state) controls(c *ui.Context) {
 			ui.Segmented(c, &s.interval, intervalLabels...).Label("留存粒度")
 		})
 		filterbar.Bar(c, &s.meta, &s.bar)
+		if names := s.meta.EventNames(); len(names) > 0 {
+			limit := min(4, len(names))
+			ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
+				ui.Text(c, "常用事件").FontSize(style.SizeTiny).TextColor(t.TextMuted)
+				for _, nm := range names[:limit] {
+					nm := nm
+					if kit.QuickChip(c.Key("ret-q-"+nm), nm, s.start == nm) {
+						s.start = nm
+					}
+				}
+			})
+		}
 	}).Label("留存条件")
 }
 

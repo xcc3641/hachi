@@ -90,6 +90,7 @@ type state struct {
 	meta filterbar.Meta
 
 	steps       []step
+	autoFilled  map[string]bool
 	window      int
 	customHours float64
 	breakdown   string
@@ -102,6 +103,7 @@ func build(pc nav.PageContext) nav.View {
 	s := &state{
 		pc:          pc,
 		steps:       []step{{}, {}},
+		autoFilled:  map[string]bool{},
 		window:      2,
 		customHours: 48,
 		deb:         filterbar.Debounced[spec]{Delay: 400 * time.Millisecond},
@@ -138,6 +140,13 @@ func (s *state) view(c *ui.Context) {
 		return
 	}
 	s.meta.Use(c, pc)
+	if !s.autoFilled[p.Slug] && len(s.steps) == 2 && strings.TrimSpace(s.steps[0].Event) == "" && strings.TrimSpace(s.steps[1].Event) == "" {
+		if rec := RecommendedSteps(s.meta.EventNames()); len(rec) >= 2 {
+			s.steps[0].Event = rec[0]
+			s.steps[1].Event = rec[1]
+			s.autoFilled[p.Slug] = true
+		}
+	}
 	want := s.spec()
 	sp := s.deb.Use(c, want.key(), want)
 	rng, tz, slug := pc.Range(), pc.TZ(), p.Slug
@@ -151,6 +160,11 @@ func (s *state) view(c *ui.Context) {
 	}
 	kit.ScrollPage(c, func() {
 		s.editor(c)
+		if v, ok := s.res.Value(); ok && sp.ready() && v.V != nil && len(v.V.Overall.Steps) >= 2 && (v.Key == key || s.res.Err() == nil) {
+			if line := BuildFunnelInsight(v.V.Overall.Steps); line != "" {
+				kit.InsightBar(c.Key("fn-insight"), c.Theme().Accent, line, "", nil)
+			}
+		}
 		kit.Card(c, func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				filterbar.Title(c, "转化").Grow(1)
@@ -159,7 +173,18 @@ func (s *state) view(c *ui.Context) {
 				}
 			})
 			if !sp.ready() {
-				kit.EmptyState(c, "给每一步选一个事件（至少两步）")
+				ui.Column(c).Center().Gap(style.S3).Padding(style.S6, 0).Children(func() {
+					kit.EmptyState(c, "给每一步选一个事件（至少两步）")
+					if rec := RecommendedSteps(s.meta.EventNames()); len(rec) >= 2 {
+						lbl := "一键生成推荐漏斗：" + strings.Join(rec, " → ")
+						if ui.PrimaryButton(c, lbl).Clicked() {
+							s.steps = make([]step, len(rec))
+							for i, ev := range rec {
+								s.steps[i] = step{Event: ev}
+							}
+						}
+					}
+				})
 				return
 			}
 			filterbar.View(c, &s.res, key, func(a answer) { s.result(c, a.V) })

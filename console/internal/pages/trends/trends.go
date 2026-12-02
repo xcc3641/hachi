@@ -162,7 +162,13 @@ func (s *state) view(c *ui.Context) {
 		s.prev.Use(c, pc, slug, rng.Key(), sp.key())
 	}
 	kit.ScrollPage(c, func() {
+		s.quickPresets(c)
 		s.controls(c, to.Sub(from))
+		if v, ok := s.cur.Value(); ok && v.V != nil && len(v.V.Series) > 0 && (v.Key == key || s.cur.Err() == nil) {
+			if line := BuildTrendsInsight(v.V, tz, sp.Measure); line != "" {
+				kit.InsightBar(c.Key("tr-insight"), c.Theme().Accent, line, "", nil)
+			}
+		}
 		kit.Card(c, func() {
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
 				filterbar.Title(c, s.title(sp)).Grow(1)
@@ -188,6 +194,25 @@ func (s *state) title(sp spec) string {
 		t += " · 按 " + filterbar.PropText(p) + " 拆分"
 	}
 	return t
+}
+
+func (s *state) quickPresets(c *ui.Context) {
+	t := c.Theme()
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
+		ui.Text(c, "快捷视角").FontSize(style.SizeTiny).FontWeight(600).TextColor(t.TextMuted).Margin(0, 4, 0, 0)
+		if kit.QuickChip(c.Key("tr-plat"), "按平台活跃", s.measure == 1 && s.breakdown == api.ColumnPlatform) {
+			s.events, s.measure, s.breakdown, s.chart = nil, 1, api.ColumnPlatform, 0
+		}
+		if kit.QuickChip(c.Key("tr-ver"), "按版本活跃", s.measure == 1 && s.breakdown == api.ColumnAppVersion) {
+			s.events, s.measure, s.breakdown, s.chart = nil, 1, api.ColumnAppVersion, 0
+		}
+		if kit.QuickChip(c.Key("tr-users"), "去重用户", s.measure == 1 && s.breakdown == "" && len(s.events) == 0) {
+			s.events, s.measure, s.breakdown, s.chart = nil, 1, "", 0
+		}
+		if kit.QuickChip(c.Key("tr-all"), "全部事件量", s.measure == 0 && s.breakdown == "" && len(s.events) == 0) {
+			s.events, s.measure, s.breakdown, s.chart = nil, 0, "", 0
+		}
+	})
 }
 
 func (s *state) controls(c *ui.Context, span time.Duration) {
