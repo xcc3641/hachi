@@ -198,7 +198,7 @@ func (s *state) stats(c *ui.Context) {
 	pal := widgets.PaletteFor(t)
 	tz := s.pc.TZ()
 	from, to := s.pc.Range().Bounds(time.Now(), tz)
-	ui.Row(c).Gap(12).AlignItems(ui.Stretch).Wrap().Children(func() {
+	cards := func() {
 		s.usersStats(c)
 		statBlock(c.Key("events"), "事件量", kit.IconZap, &s.events, func(v trend) widgets.StatData {
 			return widgets.StatData{
@@ -239,7 +239,16 @@ func (s *state) stats(c *ui.Context) {
 			issueBlock("regressed", "回归", kit.IconRotateCcw, t.Danger, func(i api.Issue) int64 { return i.RegressedAtMs })
 			s.crashFree(c.Key("crash"))
 		}
-	})
+	}
+	if s.pc.Source() == nav.SourceAll {
+		if v, ok := s.users.Value(); ok && v.V != nil {
+			// Six KPI cards (App + Web + Events + 3 Crash): use a balanced 3×2 grid
+			// so the 6th card never wraps alone into an oversized full-width strip.
+			ui.Grid(c).Columns(3).Gap(12).Children(cards)
+			return
+		}
+	}
+	ui.Row(c).Gap(12).AlignItems(ui.Stretch).Wrap().Children(cards)
 }
 
 // usersStats is the 活跃用户 card; under 全部 one card per source (D33).
