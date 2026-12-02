@@ -188,6 +188,21 @@ func (f Filter) Key() string {
 	return fmt.Sprintf("%d|%d|%d|%s|%s|%s|%s", f.Status, f.Level, f.Sort, f.Environment, f.Release, f.Query, f.Variant)
 }
 
+// HasActive reports whether any user-controlled filter diverges from the
+// default view (unresolved, all levels, newest first, empty search/env/release).
+func (f Filter) HasActive(search string) bool {
+	return f.Status != 0 || f.Level != 0 || f.Sort != 0 ||
+		strings.TrimSpace(search) != "" ||
+		strings.TrimSpace(f.Query) != "" ||
+		strings.TrimSpace(f.Environment) != "" ||
+		strings.TrimSpace(f.Release) != ""
+}
+
+// Reset clears every user-controlled filter while keeping the top bar's Variant.
+func (f Filter) Reset() Filter {
+	return Filter{Variant: f.Variant}
+}
+
 // SearchDelay is the search box's debounce.
 const SearchDelay = 350 * time.Millisecond
 

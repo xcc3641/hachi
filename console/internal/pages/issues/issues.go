@@ -179,6 +179,10 @@ func (s *list) filterBar(c *ui.Context) {
 		}
 		ui.TextInput(c, &s.filter.Environment).Placeholder("环境").Label("环境").Width(132)
 		ui.TextInput(c, &s.filter.Release).Placeholder("版本（release，完整串）").Label("版本").Width(200)
+		if s.filter.HasActive(s.search) && ui.Button(c, "重置筛选").Clicked() {
+			s.filter = s.filter.Reset()
+			s.search = ""
+		}
 	})
 }
 
@@ -191,16 +195,20 @@ func (s *list) countLabel() string {
 }
 
 // actionBar acts on the checked rows (members) and the cursor row.
+// Hidden when nothing is checked or selected so the table gets full height.
 func (s *list) actionBar(c *ui.Context) {
 	t := c.Theme()
 	can := CanChange(s.pc)
 	cur := s.current()
-	if !can && cur == nil {
+	n := 0
+	if can {
+		n = s.pickedCount()
+	}
+	if n == 0 && cur == nil && !s.busy {
 		return
 	}
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-		if can {
-			n := s.pickedCount()
+		if can && (n > 0 || s.busy) {
 			if n > 0 {
 				ui.Text(c, fmt.Sprintf("已选 %d 个", n)).FontSize(12).TextColor(t.TextMuted)
 			}
@@ -329,14 +337,15 @@ const mono = "monospace"
 
 func (s *list) columns() []ui.TableColumn {
 	cols := []ui.TableColumn{
-		{Title: "ID", Width: 116, MinWidth: 80},
+		{Title: "ID", Width: 104, MinWidth: 76},
 		{Title: "标题", MinWidth: 220},
-		{Title: "级别", Width: 86, MinWidth: 60},
-		{Title: "状态", Width: 128, MinWidth: 90},
-		{Title: "次数", Width: 64, MinWidth: 50, Align: ui.End},
-		{Title: "用户", Width: 56, MinWidth: 46, Align: ui.End},
-		{Title: "最近出现", Width: 92, MinWidth: 70},
-		{Title: "版本", Width: 160, MinWidth: 90},
+		{Title: "平台", Width: 92, MinWidth: 68},
+		{Title: "级别", Width: 82, MinWidth: 60},
+		{Title: "状态", Width: 112, MinWidth: 84},
+		{Title: "次数", Width: 60, MinWidth: 48, Align: ui.End},
+		{Title: "用户", Width: 54, MinWidth: 44, Align: ui.End},
+		{Title: "最近出现", Width: 86, MinWidth: 68},
+		{Title: "版本", Width: 150, MinWidth: 90},
 	}
 	if CanChange(s.pc) {
 		cols = append([]ui.TableColumn{{Title: "", ID: "pick", Width: 34, Fixed: true}}, cols...)
@@ -368,7 +377,7 @@ func (s *list) tableView(c *ui.Context) {
 			muted = t.AccentText
 		}
 		cell := ui.Column(c).Grow(1).MinWidth(0).Cursor(ui.CursorPointer)
-		if col == 4 || col == 5 {
+		if col == 5 || col == 6 {
 			cell.AlignItems(ui.End)
 		} else {
 			cell.AlignItems(ui.Start)
@@ -383,18 +392,37 @@ func (s *list) tableView(c *ui.Context) {
 					ui.Text(c, is.Culprit).SingleLine().MaxLines(1).FontSize(11).Font(mono).TextColor(muted)
 				}
 			case 2:
-				PillOn(c, string(is.Level), LevelTone(is.Level), row == s.cursor)
+				if is.Platform == "" {
+					ui.Text(c, "—").SingleLine().FontSize(12).TextColor(muted)
+				} else {
+					pm := kit.LookupPlatform(is.Platform)
+					ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
+						ui.Icon(c, pm.Icon).Size(kit.IconSM, kit.IconSM).TextColor(muted).Shrink(0)
+						ui.Text(c, pm.Label).SingleLine().FontSize(12)
+					})
+				}
 			case 3:
+				PillOn(c, string(is.Level), LevelTone(is.Level), row == s.cursor)
+			case 4:
 				label, tone := Badge(is)
 				PillOn(c, label, tone, row == s.cursor)
-			case 4:
-				ui.Text(c, widgets.FormatInt(float64(is.Count))).SingleLine().FontFeatures(style.Tnum)
 			case 5:
-				ui.Text(c, widgets.FormatInt(float64(is.UserCount))).SingleLine().FontFeatures(style.Tnum)
+				ui.Text(c, widgets.FormatInt(float64(is.Count))).SingleLine().FontFeatures(style.Tnum)
 			case 6:
-				ui.Text(c, RelTime(now, is.LastSeenMs, tz)).SingleLine().FontSize(12).TextColor(muted).Tooltip(time.UnixMilli(is.LastSeenMs).In(tz).Format("2006-01-02 15:04:05"))
+				ui.Text(c, widgets.FormatInt(float64(is.UserCount))).SingleLine().FontFeatures(style.Tnum)
 			case 7:
-				ui.Text(c, ReleaseSpan(is.FirstRelease, is.LastRelease)).SingleLine().MaxLines(1).FontSize(12).TextColor(muted)
+				ui.Text(c, RelTime(now, is.LastSeenMs, tz)).SingleLine().FontSize(12).TextColor(muted).Tooltip(time.UnixMilli(is.LastSeenMs).In(tz).Format("2006-01-02 15:04:05"))
+			case 8:
+				span := ReleaseSpan(is.FirstRelease, is.LastRelease)
+				tip := span
+				if is.FirstRelease != "" && is.LastRelease != "" && is.FirstRelease != is.LastRelease {
+					tip = is.FirstRelease + " → " + is.LastRelease
+				} else if is.LastRelease != "" {
+					tip = is.LastRelease
+				} else if is.FirstRelease != "" {
+					tip = is.FirstRelease
+				}
+				ui.Text(c, span).SingleLine().MaxLines(1).FontSize(12).TextColor(muted).Tooltip(tip)
 			}
 		})
 		if cell.Clicked() {

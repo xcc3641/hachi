@@ -160,3 +160,26 @@ func TestOpenWithRelease(t *testing.T) {
 		t.Error("taken twice")
 	}
 }
+
+func TestFilterHasActiveAndReset(t *testing.T) {
+	f := Filter{Variant: "ja"}
+	if f.HasActive("") {
+		t.Fatal("default filter should not be active")
+	}
+	if !f.HasActive("crash") {
+		t.Fatal("non-empty search box should count as active")
+	}
+	f.Status = 2
+	f.Level = 1
+	f.Sort = 2
+	f.Environment = "production"
+	f.Release = "com.example.demo@2.7.2+42"
+	f.Query = "oom"
+	if !f.HasActive("") {
+		t.Fatal("populated filter should be active")
+	}
+	r := f.Reset()
+	if r.HasActive("") || r.Variant != "ja" {
+		t.Fatalf("Reset() = %+v, want cleared filter keeping Variant=ja", r)
+	}
+}
