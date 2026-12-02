@@ -444,19 +444,23 @@ func (s *list) loadMore() {
 const mono = "monospace"
 
 func (s *list) columns() []ui.TableColumn {
+	verWidth := float32(126)
+	if s.allProjects {
+		verWidth = 88
+	}
 	cols := []ui.TableColumn{
-		{Title: "ID", Width: 94, MinWidth: 74},
-		{Title: "标题", MinWidth: 260},
-		{Title: "平台", Width: 78, MinWidth: 64},
+		{Title: "ID", Width: 90, MinWidth: 74},
+		{Title: "标题", MinWidth: 250},
+		{Title: "平台", Width: 88, MinWidth: 76},
 		{Title: "级别", Width: 68, MinWidth: 56},
-		{Title: "状态", Width: 86, MinWidth: 72},
-		{Title: "次数", Width: 54, MinWidth: 44, Align: ui.End},
-		{Title: "用户", Width: 48, MinWidth: 40, Align: ui.End},
-		{Title: "最近", Width: 74, MinWidth: 60},
-		{Title: "版本", Width: 118, MinWidth: 82},
+		{Title: "状态", Width: 84, MinWidth: 72},
+		{Title: "次数", Width: 50, MinWidth: 42, Align: ui.End},
+		{Title: "用户", Width: 46, MinWidth: 38, Align: ui.End},
+		{Title: "最近", Width: 72, MinWidth: 60},
+		{Title: "版本", Width: verWidth, MinWidth: 76},
 	}
 	if s.allProjects {
-		cols = append([]ui.TableColumn{{Title: "项目", Width: 112, MinWidth: 86}}, cols...)
+		cols = append([]ui.TableColumn{{Title: "项目", Width: 124, MinWidth: 96}}, cols...)
 	}
 	if CanChange(s.pc) {
 		cols = append([]ui.TableColumn{{Title: "", ID: "pick", Width: 30, Fixed: true}}, cols...)
@@ -541,6 +545,10 @@ func (s *list) tableView(c *ui.Context) {
 				ui.Text(c, RelTime(now, is.LastSeenMs, tz)).SingleLine().FontSize(12).TextColor(muted).Tooltip(time.UnixMilli(is.LastSeenMs).In(tz).Format("2006-01-02 15:04:05"))
 			case 8:
 				span := ReleaseSpan(is.FirstRelease, is.LastRelease)
+				shown := span
+				if s.allProjects && is.LastRelease != "" {
+					shown = ShortRelease(is.LastRelease)
+				}
 				tip := span
 				if is.FirstRelease != "" && is.LastRelease != "" && is.FirstRelease != is.LastRelease {
 					tip = is.FirstRelease + " → " + is.LastRelease
@@ -549,7 +557,7 @@ func (s *list) tableView(c *ui.Context) {
 				} else if is.FirstRelease != "" {
 					tip = is.FirstRelease
 				}
-				ui.Text(c, span).SingleLine().MaxLines(1).FontSize(12).TextColor(muted).Tooltip(tip)
+				ui.Text(c, shown).SingleLine().MaxLines(1).FontSize(12).TextColor(muted).Tooltip(tip)
 			}
 		})
 		if cell.Clicked() {

@@ -642,7 +642,7 @@ func BuildBriefing(projects []api.Project, cards map[string]*CardSummary, order 
 				worst = lv
 			}
 			if len(highlights) < 2 {
-				highlights = append(highlights, name+" "+v.Alerts[0].Text)
+				highlights = append(highlights, name+" "+shortAlert(v))
 			}
 			if topSlug == "" {
 				topSlug, topName = slug, name
@@ -663,7 +663,7 @@ func BuildBriefing(projects []api.Project, cards map[string]*CardSummary, order 
 			Target:      TargetAllIssues,
 		}
 	}
-	summary := fmt.Sprintf("%s · %d 个需关注：%s", prefix, alertCount, strings.Join(highlights, "；"))
+	summary := fmt.Sprintf("%s · %d 个需关注：%s", prefix, alertCount, strings.Join(highlights, "、"))
 	if alertCount > len(highlights) {
 		summary += fmt.Sprintf(" 等 %d 项", alertCount)
 	}
@@ -680,6 +680,27 @@ func BuildBriefing(projects []api.Project, cards map[string]*CardSummary, order 
 		Target:      topTarget,
 		TargetSlug:  topSlug,
 	}
+}
+
+func shortAlert(v *CardSummary) string {
+	if v == nil || len(v.Alerts) == 0 {
+		return ""
+	}
+	if v.Crash != nil {
+		if v.Crash.New24 >= SpikeMin && float64(v.Crash.New24) >= SpikeTimes*math.Max(v.Crash.NewBase, 1) {
+			return fmt.Sprintf("崩溃骤增（24h +%d）", v.Crash.New24)
+		}
+		if !math.IsNaN(v.Crash.Rate) && v.Crash.Rate < CrashBad {
+			return fmt.Sprintf("无崩溃率 %.1f%%", v.Crash.Rate*100)
+		}
+		if v.Crash.Regressed24 > 0 {
+			return fmt.Sprintf("回归 %d 个", v.Crash.Regressed24)
+		}
+		if !math.IsNaN(v.Crash.Rate) && v.Crash.Rate < CrashWarn {
+			return fmt.Sprintf("无崩溃率 %.2f%%", v.Crash.Rate*100)
+		}
+	}
+	return v.Alerts[0].Text
 }
 
 func pickTarget(v *CardSummary) BriefingTarget {

@@ -140,14 +140,19 @@ func (s *state) view(c *ui.Context) {
 		return
 	}
 	s.meta.Use(c, pc)
+	snapped := false
 	if !s.autoFilled[p.Slug] && len(s.steps) == 2 && strings.TrimSpace(s.steps[0].Event) == "" && strings.TrimSpace(s.steps[1].Event) == "" {
 		if rec := RecommendedSteps(s.meta.EventNames()); len(rec) >= 2 {
 			s.steps[0].Event = rec[0]
 			s.steps[1].Event = rec[1]
 			s.autoFilled[p.Slug] = true
+			snapped = true
 		}
 	}
 	want := s.spec()
+	if snapped {
+		s.deb.Snap(want.key(), want)
+	}
 	sp := s.deb.Use(c, want.key(), want)
 	rng, tz, slug := pc.Range(), pc.TZ(), p.Slug
 	key := fmt.Sprint(slug, "|", rng.Key(), "|", sp.key(), "|", pc.RefreshGen())

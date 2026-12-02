@@ -107,6 +107,6 @@ func frameRow(c *ui.Context, pal widgets.Palette, chain, i int, f api.Frame) {
 		if FrameMissing(f) && f.Function != "" && f.InstructionAddr != "" && where != f.InstructionAddr {
 			where = joinNonEmpty(where, f.InstructionAddr)
 		}
-		ui.Text(c, where).NoWrap().Font(mono).FontSize(11.5).TextColor(pal.Muted).TextAlign(ui.End).MaxWidth(420).MaxLines(1)
+		ui.Text(c, where).NoWrap().Font(mono).FontSize(11.5).TextColor(pal.Muted).TextAlign(ui.End).MaxWidth(300).MaxLines(1).Tooltip(where)
 	})
 }

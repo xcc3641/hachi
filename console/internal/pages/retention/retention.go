@@ -112,13 +112,18 @@ func (s *state) view(c *ui.Context) {
 		return
 	}
 	s.meta.Use(c, pc)
+	snapped := false
 	if strings.TrimSpace(s.start) == "" && !s.autoPicked[p.Slug] {
 		if def := DefaultStartEvent(s.meta.EventNames()); def != "" {
 			s.start = def
 			s.autoPicked[p.Slug] = true
+			snapped = true
 		}
 	}
 	want := s.spec()
+	if snapped {
+		s.deb.Snap(want.key(), want)
+	}
 	sp := s.deb.Use(c, want.key(), want)
 	rng, tz, slug := pc.Range(), pc.TZ(), p.Slug
 	key := fmt.Sprint(slug, "|", rng.Key(), "|", sp.key(), "|", pc.RefreshGen())

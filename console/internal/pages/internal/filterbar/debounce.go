@@ -37,6 +37,12 @@ func (d *Debounced[T]) Set(now time.Time, key string, v T) (T, time.Duration) {
 	return d.val, 0
 }
 
+// Snap commits v immediately without waiting for Delay (used for programmatic
+// defaults and one-click presets rather than free-text typing).
+func (d *Debounced[T]) Snap(key string, v T) {
+	d.val, d.key, d.has, d.pendKey = v, key, true, key
+}
+
 // Key is the key of the value landed.
 func (d *Debounced[T]) Key() string { return d.key }
 
