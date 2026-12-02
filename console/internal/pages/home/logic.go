@@ -66,33 +66,37 @@ func Total(r *api.TrendsResponse, src api.Source) float64 {
 	return 0
 }
 
-// PlatformShare is one App platform's 7-day range-unique active users and
+// PlatformShare is one App platform's active users (DAU / WAU / MAU) and
 // share of the App's 7-day active users.
 type PlatformShare struct {
 	Raw   string
 	Label string
-	Users float64
+	Users float64 // WAU (7-day active users), kept for legacy callers
+	DAU   float64 // today's unique users (NaN when unknown)
+	WAU   float64 // 7-day unique users
+	MAU   float64 // 30-day unique users (NaN when unknown)
 	Share float64
 }
 
-// SourceStat is one source of a starred project: people today, yesterday,
-// the same weekday a week before yesterday, over 7 days, and the daily
-// mean of the 7 days before yesterday.
+// SourceStat is one source of a starred project: people today (DAU), yesterday,
+// the same weekday a week before yesterday, over 7 days (WAU), over 30 days
+// (MAU), and the daily mean of the 7 days before yesterday.
 type SourceStat struct {
 	Source    api.Source
 	Today     float64
 	Yesterday float64
 	LastWeek  float64
 	Week      float64 // unique over the last 7 days; NaN when unknown
+	Month     float64 // unique over the last 30 days; NaN when unknown
 	Base      float64
 	Daily     []float64       // the last 14 days, today last
 	Merged    []string        // other projects added in (notepad-ja, notepad-en)
-	Platforms []PlatformShare // App-only 7-day breakdown by platform (never includes Web)
+	Platforms []PlatformShare // App-only breakdown by platform (never includes Web)
 }
 
 // StatOf reads a SourceStat from Days daily values (today last).
 func StatOf(src api.Source, daily []float64, week float64) SourceStat {
-	s := SourceStat{Source: src, Week: week, LastWeek: math.NaN(), Base: math.NaN()}
+	s := SourceStat{Source: src, Week: week, Month: math.NaN(), LastWeek: math.NaN(), Base: math.NaN()}
 	n := len(daily)
 	if n == 0 {
 		return s
@@ -121,6 +125,7 @@ func (s *SourceStat) Add(o SourceStat, slug string) {
 	s.LastWeek = addNaN(s.LastWeek, o.LastWeek)
 	s.Base = addNaN(s.Base, o.Base)
 	s.Week = addNaN(s.Week, o.Week)
+	s.Month = addNaN(s.Month, o.Month)
 	for i := range min(len(s.Daily), len(o.Daily)) {
 		s.Daily[i] += o.Daily[i]
 	}
@@ -147,14 +152,17 @@ func PlatformShares(r *api.TrendsResponse, appWeekTotal float64) []PlatformShare
 			Raw:   sr.Breakdown,
 			Label: kit.PlatformBreakdownLabel(sr.Breakdown),
 			Users: sr.Total,
+			DAU:   math.NaN(),
+			WAU:   sr.Total,
+			MAU:   math.NaN(),
 		})
 	}
 	return MergePlatformShares(raw, nil, appWeekTotal)
 }
 
 // MergePlatformShares combines two platform lists by canonical Label, sorts
-// descending by Users (with special labels last), and recomputes Share against
-// appWeekTotal (falling back to the sum of Users).
+// descending by Users/WAU (then MAU, DAU, with special labels last), and
+// recomputes Share against appWeekTotal (falling back to the sum of Users).
 func MergePlatformShares(a, b []PlatformShare, appWeekTotal float64) []PlatformShare {
 	if len(a) == 0 && len(b) == 0 {
 		return nil
@@ -162,7 +170,12 @@ func MergePlatformShares(a, b []PlatformShare, appWeekTotal float64) []PlatformS
 	byLabel := map[string]*PlatformShare{}
 	add := func(list []PlatformShare) {
 		for _, p := range list {
-			if p.Users <= 0 || math.IsNaN(p.Users) {
+			wau := p.WAU
+			if wau == 0 && p.Users > 0 {
+				wau = p.Users
+			}
+			hasVal := (wau > 0 && !math.IsNaN(wau)) || (p.MAU > 0 && !math.IsNaN(p.MAU)) || (p.DAU > 0 && !math.IsNaN(p.DAU))
+			if !hasVal {
 				continue
 			}
 			label := p.Label
@@ -171,10 +184,13 @@ func MergePlatformShares(a, b []PlatformShare, appWeekTotal float64) []PlatformS
 			}
 			cur := byLabel[label]
 			if cur == nil {
-				cur = &PlatformShare{Raw: p.Raw, Label: label}
+				cur = &PlatformShare{Raw: p.Raw, Label: label, DAU: math.NaN(), MAU: math.NaN()}
 				byLabel[label] = cur
 			}
-			cur.Users += p.Users
+			cur.Users += wau
+			cur.WAU += wau
+			cur.DAU = addNaN(cur.DAU, p.DAU)
+			cur.MAU = addNaN(cur.MAU, p.MAU)
 		}
 	}
 	add(a)
@@ -205,6 +221,16 @@ func MergePlatformShares(a, b []PlatformShare, appWeekTotal float64) []PlatformS
 		if c := cmp.Compare(y.Users, x.Users); c != 0 {
 			return c
 		}
+		xm, ym := x.MAU, y.MAU
+		if math.IsNaN(xm) {
+			xm = 0
+		}
+		if math.IsNaN(ym) {
+			ym = 0
+		}
+		if c := cmp.Compare(ym, xm); c != 0 {
+			return c
+		}
 		return cmp.Compare(x.Label, y.Label)
 	})
 	denom := appWeekTotal
@@ -217,6 +243,129 @@ func MergePlatformShares(a, b []PlatformShare, appWeekTotal float64) []PlatformS
 		}
 	}
 	return out
+}
+
+// CardSummary is what a starred project card shows.
+type CardSummary struct {
+	Sources []SourceStat
+	Crash   *Crash // nil for a project without an App
+	Alerts  []Alert
+}
+
+// HomeQuerySlugs collects every starred project slug and its App sibling
+// slugs in deterministic order, deduplicated, for one GET /v1/home/summary call.
+func HomeQuerySlugs(starred []api.Project, all []api.Project) []string {
+	seen := map[string]bool{}
+	var out []string
+	add := func(slug string) {
+		if slug != "" && !seen[slug] {
+			seen[slug] = true
+			out = append(out, slug)
+		}
+	}
+	for _, p := range starred {
+		add(p.Slug)
+		for _, sib := range Siblings(p.Slug, all) {
+			add(sib)
+		}
+	}
+	return out
+}
+
+// SourceStatFromHome converts one HomeSourceSummary from GET /v1/home/summary
+// into a SourceStat.
+func SourceStatFromHome(hs api.HomeSourceSummary) SourceStat {
+	daily := make([]float64, len(hs.Daily))
+	for i, v := range hs.Daily {
+		daily[i] = float64(v)
+	}
+	st := StatOf(hs.Source, daily, float64(hs.WAU))
+	st.Today = float64(hs.DAU)
+	st.Month = float64(hs.MAU)
+	if hs.Source == api.SourceApp && len(hs.Platforms) > 0 {
+		raw := make([]PlatformShare, 0, len(hs.Platforms))
+		for _, p := range hs.Platforms {
+			if api.SourceOfPlatform(p.Platform) == api.SourceWeb {
+				continue
+			}
+			raw = append(raw, PlatformShare{
+				Raw:   p.Platform,
+				Label: kit.PlatformBreakdownLabel(p.Platform),
+				Users: float64(p.WAU),
+				DAU:   float64(p.DAU),
+				WAU:   float64(p.WAU),
+				MAU:   float64(p.MAU),
+			})
+		}
+		st.Platforms = MergePlatformShares(raw, nil, st.Week)
+	}
+	return st
+}
+
+// CardSummaryFromHome builds one starred project's CardSummary from the
+// aggregated GET /v1/home/summary response, folding any sibling App projects.
+func CardSummaryFromHome(p api.Project, sibs []string, bySlug map[string]api.HomeProjectSummary) *CardSummary {
+	hp, ok := bySlug[p.Slug]
+	if !ok {
+		return nil
+	}
+	bySrc := map[api.Source]SourceStat{}
+	for _, hs := range hp.Sources {
+		bySrc[hs.Source] = SourceStatFromHome(hs)
+	}
+	srcs := p.Sources
+	if len(srcs) == 0 {
+		srcs = []api.Source{api.SourceApp}
+	}
+	out := &CardSummary{}
+	for _, src := range srcs {
+		st, found := bySrc[src]
+		if !found {
+			st = StatOf(src, make([]float64, Days), 0)
+			st.Month = 0
+		}
+		if src == api.SourceApp {
+			for _, sib := range sibs {
+				if shp, ok := bySlug[sib]; ok {
+					for _, shs := range shp.Sources {
+						if shs.Source == api.SourceApp {
+							st.Add(SourceStatFromHome(shs), sib)
+							break
+						}
+					}
+				}
+			}
+		}
+		out.Sources = append(out.Sources, st)
+	}
+	if hp.Crash != nil {
+		cr := &Crash{
+			New7:        int(hp.Crash.New7),
+			New24:       int(hp.Crash.New24),
+			NewBase:     float64(max(0, hp.Crash.New7-hp.Crash.New24)) / 6,
+			Regressed7:  int(hp.Crash.Regressed7),
+			Regressed24: int(hp.Crash.Regressed24),
+			Version:     hp.Crash.LatestVersion,
+			Rate:        math.NaN(),
+		}
+		if hp.Crash.CrashFreeRate != nil {
+			cr.Rate = *hp.Crash.CrashFreeRate
+		}
+		out.Crash = cr
+	}
+	out.Alerts = Alerts(out.Sources, out.Crash)
+	return out
+}
+
+// HasPlatformBreakdownMetrics reports whether shares include DAU/MAU numbers
+// from GET /v1/home/summary (as opposed to legacy WAU-only shares).
+func HasPlatformBreakdownMetrics(shares []PlatformShare) bool {
+	for _, s := range shares {
+		if !math.IsNaN(s.DAU) && !math.IsNaN(s.MAU) {
+			return true
+		}
+	}
+	return false
 }
 
 // PlatformSummary formats a compact single-line breakdown (e.g. "iOS 64% · Android 36%")

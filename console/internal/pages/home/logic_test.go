@@ -174,3 +174,64 @@ func TestPlatformSharesAndSummary(t *testing.T) {
 		t.Fatalf("merged platforms = %+v", a.Platforms)
 	}
 }
+
+func TestHomeSummaryMapping(t *testing.T) {
+	all := []api.Project{
+		{Slug: "notepad", Sources: []api.Source{api.SourceApp, api.SourceWeb}},
+		{Slug: "notepad-en", Sources: []api.Source{api.SourceApp}},
+		{Slug: "clipapp", Sources: []api.Source{api.SourceApp}},
+	}
+	starred := []api.Project{all[0], all[2]}
+	if got := strings.Join(HomeQuerySlugs(starred, all), ","); got != "notepad,notepad-en,clipapp" {
+		t.Fatalf("HomeQuerySlugs = %q", got)
+	}
+
+	rate := 0.996
+	daily := make([]int64, Days)
+	for i := range daily {
+		daily[i] = 100
+	}
+	daily[Days-2], daily[Days-1] = 110, 120
+	bySlug := map[string]api.HomeProjectSummary{
+		"notepad": {
+			Project: "notepad",
+			Sources: []api.HomeSourceSummary{
+				{
+					Source: api.SourceApp, DAU: 120, WAU: 500, MAU: 1500, Daily: daily,
+					Platforms: []api.HomePlatformActive{
+						{Platform: "ios", DAU: 80, WAU: 320, MAU: 950},
+						{Platform: "android", DAU: 40, WAU: 180, MAU: 550},
+					},
+				},
+				{Source: api.SourceWeb, DAU: 30, WAU: 140, MAU: 400, Daily: daily},
+			},
+			Crash: &api.HomeCrashSummary{New7: 4, New24: 1, Regressed7: 1, Regressed24: 0, LatestVersion: "2.1.0 (12)", CrashFreeRate: &rate},
+		},
+		"notepad-en": {
+			Project: "notepad-en",
+			Sources: []api.HomeSourceSummary{
+				{
+					Source: api.SourceApp, DAU: 20, WAU: 100, MAU: 300, Daily: daily,
+					Platforms: []api.HomePlatformActive{
+						{Platform: "ios", DAU: 20, WAU: 100, MAU: 300},
+					},
+				},
+			},
+		},
+	}
+	cs := CardSummaryFromHome(all[0], []string{"notepad-en"}, bySlug)
+	if cs == nil || len(cs.Sources) != 2 || cs.Crash == nil {
+		t.Fatalf("CardSummaryFromHome = %+v", cs)
+	}
+	app := cs.Sources[0]
+	if app.Today != 140 || app.Week != 600 || app.Month != 1800 || len(app.Merged) != 1 || app.Merged[0] != "notepad-en" {
+		t.Errorf("app merged = %+v", app)
+	}
+	if !HasPlatformBreakdownMetrics(app.Platforms) || len(app.Platforms) != 2 || app.Platforms[0].Label != "iOS" ||
+		app.Platforms[0].DAU != 100 || app.Platforms[0].WAU != 420 || app.Platforms[0].MAU != 1250 {
+		t.Errorf("app platforms = %+v", app.Platforms)
+	}
+	if cs.Crash.Version != "2.1.0 (12)" || math.Abs(cs.Crash.Rate-0.996) > 1e-9 || cs.Crash.NewBase != 0.5 {
+		t.Errorf("crash = %+v", cs.Crash)
+	}
+}

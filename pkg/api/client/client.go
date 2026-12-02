@@ -348,6 +348,10 @@ func (c *Client) CrashFree(ctx context.Context, req api.CrashFreeRequest) (*api.
 	return sendJSON[api.CrashFreeResponse](c, ctx, http.MethodPost, api.PathQueryCrashFree, req)
 }
 
+func (c *Client) HomeSummary(ctx context.Context, req api.HomeSummaryRequest) (*api.HomeSummaryResponse, error) {
+	return getJSON[api.HomeSummaryResponse](c, ctx, api.PathHomeSummary, req)
+}
+
 func (c *Client) EventNames(ctx context.Context, req api.EventNamesRequest) (*api.EventNamesResponse, error) {
 	return getJSON[api.EventNamesResponse](c, ctx, api.PathMetaEventNames, req)
 }

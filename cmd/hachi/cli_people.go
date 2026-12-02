@@ -22,6 +22,7 @@ func init() {
 	queryVerbs["retention"] = queryRetention
 	queryVerbs["persons"] = queryPersons
 	queryVerbs["crash-free"] = queryCrashFree
+	queryVerbs["home"] = queryHome
 	register("persons", "one person over HTTP: show <id>, timeline <id>", func(args []string) int {
 		return personsMain(osEnv(), args)
 	})
@@ -519,4 +520,67 @@ func printTimeline(e *cliEnv, r *api.TimelineResponse, loc *time.Location) {
 	if r.NextCursor != "" {
 		fmt.Fprintf(e.stdout, "\nnext page: --cursor %s\n", r.NextCursor)
 	}
+}
+
+// --- home summary ---
+
+func queryHome(e *cliEnv, args []string) int {
+	fl := flag.NewFlagSet("hachi query home", flag.ContinueOnError)
+	var cf connFlags
+	cf.register(fl, false)
+	projects := fl.String("projects", "", "comma-separated project slugs (empty = all visible enabled projects)")
+	tz := fl.String("tz", "", "IANA time zone (default Asia/Tokyo)")
+	if _, ok := parseArgs(e, fl, args); !ok {
+		return exitUsage
+	}
+	tzName, _, err := tzOf(*tz)
+	if err != nil {
+		return e.fail(cf.json, err)
+	}
+	c, err := e.connect(cf, false)
+	if err != nil {
+		return e.fail(cf.json, err)
+	}
+	resp, err := c.c.HomeSummary(e.ctx(), api.HomeSummaryRequest{Projects: strings.TrimSpace(*projects), TZ: tzName})
+	if err != nil {
+		return e.fail(cf.json, err)
+	}
+	if cf.json {
+		return e.printJSON(resp)
+	}
+	printHomeSummary(e, resp)
+	return exitOK
+}
+
+func printHomeSummary(e *cliEnv, r *api.HomeSummaryResponse) {
+	var rows [][]string
+	for _, p := range r.Projects {
+		crashCol := "-"
+		if p.Crash != nil {
+			cf := "-"
+			if p.Crash.CrashFreeRate != nil {
+				cf = strconv.FormatFloat(100*(*p.Crash.CrashFreeRate), 'f', 2, 64) + "%"
+			}
+			crashCol = fmt.Sprintf("new:%d reg:%d cf:%s", p.Crash.New7, p.Crash.Regressed7, cf)
+			if p.Crash.LatestVersion != "" {
+				crashCol += " (" + p.Crash.LatestVersion + ")"
+			}
+		}
+		for i, s := range p.Sources {
+			var plats []string
+			for _, pl := range s.Platforms {
+				plats = append(plats, fmt.Sprintf("%s:%d/%d/%d", pl.Platform, pl.DAU, pl.WAU, pl.MAU))
+			}
+			cStr := ""
+			if i == 0 {
+				cStr = crashCol
+			}
+			rows = append(rows, []string{
+				p.Project, string(s.Source),
+				strconv.FormatInt(s.DAU, 10), strconv.FormatInt(s.WAU, 10), strconv.FormatInt(s.MAU, 10),
+				orDash(strings.Join(plats, ", ")), cStr,
+			})
+		}
+	}
+	e.table([]string{"project", "source", "dau", "wau", "mau", "platforms (d/w/m)", "crash_7d"}, rows)
 }

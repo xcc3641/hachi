@@ -90,6 +90,7 @@ func (h *Handler) Register(mux *http.ServeMux) {
 	httpd.HandleFunc(mux, h.opt.Auth, httpd.Route(http.MethodPost, api.PathQuerySQL), h.sql)
 	httpd.HandleFunc(mux, h.opt.Auth, httpd.Route(http.MethodGet, api.PathMetaEventNames), h.eventNames)
 	httpd.HandleFunc(mux, h.opt.Auth, httpd.Route(http.MethodGet, api.PathMetaPropKeys), h.propertyKeys)
+	httpd.HandleFunc(mux, h.opt.Auth, httpd.Route(http.MethodGet, api.PathHomeSummary), h.homeSummary)
 	h.registerPeople(mux) // M4-1
 	h.registerWeb(mux)    // M7-2
 }

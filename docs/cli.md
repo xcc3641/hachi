@@ -78,6 +78,7 @@ SQL 作为一个参数，或者不给 / 给 `-` 时从 stdin 读（≤ 1MiB）�
 | `query retention` | `--start`（必填）、`--return`（空 = 任意事件）、`--interval day\|week`、`--periods`（默认 7 天 / 8 周，≤ 60）、`--by platform`（可选，按平台拆分）、`--limit`（拆分前 N，默认 10）；`--from` 默认 `14d` | 一行一个批次：人数 + `d0…dN` 各列「人数 (百分比)」，未到期的格子空着；带 `--by` 时分平台列出 |
 | `query persons` | `--search`（distinct_id / alias 前缀）、`--event`（范围内做过这个事件）、`--limit`、`--cursor` | distinct_id、是否 identified、范围内首末活跃、事件数、别名 |
 | `query crash-free` | `--limit`（按活跃用户取前 N 个版本）、`--unhandled`（只算 `handled = false`） | 版本、build、release、活跃 / 崩溃用户、无崩溃率、崩溃事件数 |
+| `query home` | `--projects a,b`（逗号分隔的项目 slug，空 = token 可见的全部启用项目）、`--tz` | 每个项目每个来源的 DAU / WAU / MAU、平台分布、近 7 天新 issue / 回归与最新无崩溃率 |
 | `persons show <id>` | `--tz` | 字段表 + 画像属性 + 各匿名 id 自己的画像属性 |
 | `persons timeline <id>` | `--limit`、`--cursor`、`--from`（默认 `--to` 前 7 天）、`--to`（默认现在 + 10 分钟）、`--tz` | 事件和崩溃按时间倒序混排；崩溃行是短 ID + 标题 + level + release；`partial` 时首行注明 |
 

@@ -87,6 +87,7 @@
 | `POST /v1/query/sql` | `token` | `admin` |
 | `POST /v1/query/crash-free` | `token` | `viewer` |
 | `POST /v1/query/web` | `token` | `viewer` |
+| `GET /v1/home/summary` | `token` | `viewer` |
 | `GET /v1/persons/{id}` | `token` | `viewer` |
 | `GET /v1/persons/{id}/timeline` | `token` | `viewer` |
 | `GET /v1/meta/event-names` | `token` | `viewer` |
@@ -988,6 +989,92 @@ GET /v1/meta/property-keys?project=clipapp&kind=event&event=export_done&limit=10
       "users": 0,
       "crashed_users": 0,
       "crash_free_rate": null
+    }
+  ]
+}
+```
+
+### 5.12 `GET /v1/home/summary`
+
+总览聚合接口：一次返回多个项目的今日 / 7 天 / 30 天去重活跃（DAU / WAU / MAU）、近 15 天日活序列（`days_ms` 与 `daily` 一一对应，今日在最后）、App 平台分布（按平台 DAU / WAU / MAU，不含 Web）、近 7 天新 issue / 回归数与最新版本无崩溃率。参数：`projects`（逗号分隔的项目 slug；空 = token 可见的全部启用项目，含范围外项目回 403）、`tz`（IANA 时区，默认 `Asia/Tokyo`）。默认排除内部测试用户（`$internal = true`）。
+
+<!-- sample: home_summary.query -->
+```http
+GET /v1/home/summary?projects=clipapp&tz=Asia%2FTokyo
+```
+
+<!-- sample: home_summary.response -->
+```json
+{
+  "tz": "Asia/Tokyo",
+  "now_ms": 1795748400000,
+  "days_ms": [
+    1794505200000,
+    1794591600000,
+    1794678000000,
+    1794764400000,
+    1794850800000,
+    1794937200000,
+    1795023600000,
+    1795110000000,
+    1795196400000,
+    1795282800000,
+    1795369200000,
+    1795455600000,
+    1795542000000,
+    1795628400000,
+    1795714800000
+  ],
+  "projects": [
+    {
+      "project": "clipapp",
+      "sources": [
+        {
+          "source": "app",
+          "dau": 420,
+          "wau": 1520,
+          "mau": 4810,
+          "daily": [
+            390,
+            405,
+            412,
+            398,
+            410,
+            425,
+            430,
+            415,
+            408,
+            418,
+            422,
+            435,
+            440,
+            438,
+            420
+          ],
+          "platforms": [
+            {
+              "platform": "ios",
+              "dau": 280,
+              "wau": 980,
+              "mau": 3100
+            },
+            {
+              "platform": "android",
+              "dau": 140,
+              "wau": 540,
+              "mau": 1710
+            }
+          ]
+        }
+      ],
+      "crash": {
+        "new_7d": 3,
+        "new_24h": 1,
+        "regressed_7d": 1,
+        "regressed_24h": 0,
+        "latest_version": "1.5.1 (27)",
+        "crash_free_rate": 0.996
+      }
     }
   ]
 }

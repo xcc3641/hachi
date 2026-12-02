@@ -16,6 +16,7 @@ func init() {
 	samplePaths[api.PathQueryRetention] = "retention"
 	samplePaths[api.PathQueryPersons] = "persons"
 	samplePaths[api.PathQueryCrashFree] = "crash_free"
+	samplePaths[api.PathHomeSummary] = "home_summary"
 	samplePaths[api.Expand(api.PathPerson, samplePerson)] = "person"
 	samplePaths[api.Expand(api.PathPersonTimeline, samplePerson)] = "timeline"
 }
@@ -105,5 +106,20 @@ func TestRetentionBreakdownCLI(t *testing.T) {
 	}
 	if sent.Breakdown == nil || sent.Breakdown.Kind != api.PropColumn || sent.Breakdown.Name != api.ColumnPlatform || sent.Limit != 5 {
 		t.Errorf("sent breakdown %+v limit %d", sent.Breakdown, sent.Limit)
+	}
+}
+
+func TestHomeSummaryCLI(t *testing.T) {
+	fs := newFakeServer(t)
+	e := testEnv(t, map[string]string{"HACHI_URL": fs.URL, "HACHI_TOKEN": "hk_cli_test"})
+	r := run(e, queryMain, "home", "--projects", "clipapp", "--tz", "Asia/Tokyo")
+	if r.code != 0 || r.stderr != "" {
+		t.Fatalf("exit %d stderr %s", r.code, r.stderr)
+	}
+	if !strings.Contains(r.stdout, "clipapp") || !strings.Contains(r.stdout, "4810") || !strings.Contains(r.stdout, "ios:280/980/3100") {
+		t.Errorf("unexpected stdout:\n%s", r.stdout)
+	}
+	if got := fs.body(api.PathHomeSummary); !strings.Contains(got, "projects=clipapp") {
+		t.Errorf("query %q", got)
 	}
 }
