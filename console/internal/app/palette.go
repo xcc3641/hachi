@@ -34,6 +34,7 @@ func (a *App) OpenPalette() {
 	if !a.cur.conn.Status().State.Paired() || a.cur.repair {
 		return
 	}
+	a.closePopovers()
 	a.palette.open = true
 	a.palette.query = ""
 	a.palette.sent = ""
@@ -226,7 +227,7 @@ func (a *App) paletteDialog(c *ui.Context) {
 								lastSection = sec
 							}
 							selected := i == p.cursor
-							row := ui.Row(c.Key("pal-"+it.Key)).Gap(10).Padding(7, 10).Radius(6).
+							row := ui.Row(c.Key("pal-"+it.Key)).Gap(10).MinHeight(34).Padding(7, 10).Radius(style.RadiusChip).
 								AlignItems(ui.Center).Cursor(ui.CursorPointer).
 								Transition(style.TransitionHover())
 							if selected {

@@ -279,72 +279,77 @@ func (s *session) scopeFilter(c *ui.Context, p *nav.Page) {
 		})
 	})
 	if btn.Clicked() {
-		s.scopeOpen = !s.scopeOpen
+		next := !s.scopeOpen
+		s.a.closePopovers()
+		s.scopeOpen = next
 	}
 
 	kit.Popover(c, btn, &s.scopeOpen, func() {
+		pt := c.Theme()
 		item := func(key string, ic *ui.SVG, label string, active bool, pick func()) {
-			row := ui.Row(c.Key(key)).Gap(8).Padding(6, 8).Radius(6).AlignItems(ui.Center).Cursor(ui.CursorPointer).
+			row := ui.Row(c.Key(key)).Gap(8).MinHeight(32).Padding(6, 10).Radius(style.RadiusChip).AlignItems(ui.Center).Cursor(ui.CursorPointer).
 				Transition(style.TransitionHover())
 			if active {
-				row.Background(t.SurfaceHover)
+				row.Background(pt.SurfaceHover)
 			} else if row.Hovered() {
-				row.Background(t.SurfaceHover.Alpha(0.6))
+				row.Background(pt.SurfaceHover.Alpha(0.6))
 			}
 			row.Role(ui.RoleButton).Label(label).OnClick(func() {
 				pick()
 				s.scopeOpen = false
 			}).Children(func() {
 				if ic != nil {
-					ui.Icon(c, ic).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted).Shrink(0)
+					ui.Icon(c, ic).Size(kit.IconSM, kit.IconSM).TextColor(pt.TextMuted).Shrink(0)
 				}
 				txt := ui.Text(c, label).FontSize(style.SizeSmall).Grow(1).SingleLine()
 				if active {
 					txt.FontWeight(600)
 				}
 				if active {
-					ui.Icon(c, kit.IconCheck).Size(kit.IconSM, kit.IconSM).TextColor(style.AccentInkOf(t)).Shrink(0)
+					ui.Icon(c, kit.IconCheck).Size(kit.IconSM, kit.IconSM).TextColor(style.AccentInkOf(pt)).Shrink(0)
 				}
 			})
 		}
-		ui.Column(c).Width(200).Gap(2).Children(func() {
-			if hasSrc {
-				ui.Text(c, "来源").FontSize(style.SizeTiny).FontWeight(600).TextColor(t.TextMuted).Padding(2, 8, 4, 8)
-				for _, ch := range choices {
-					ch := ch
-					lbl := nav.SourceLabel(ch)
-					if ch == nav.SourceAll {
-						lbl = "全部来源"
-					}
-					item("src-"+string(ch), kit.SourceIcon(ch), lbl, ch == curSrc, func() {
-						if s.sources == nil {
-							s.sources = map[string]api.Source{}
+		ui.Scroll(c).MaxHeight(320).Shrink(1).Children(func() {
+			ui.Column(c).Width(204).Gap(2).Children(func() {
+				if hasSrc {
+					ui.Text(c, "来源").FontSize(style.SizeTiny).FontWeight(600).TextColor(pt.TextMuted).Padding(2, 10, 4, 10)
+					for _, ch := range choices {
+						ch := ch
+						lbl := nav.SourceLabel(ch)
+						if ch == nav.SourceAll {
+							lbl = "全部来源"
 						}
-						s.sources[p.ID] = ch
-					})
-				}
-			}
-			if hasSrc && hasVar {
-				ui.Box(c).Height(1).Background(style.Hairline(t)).Margin(4, 0)
-			}
-			if hasVar {
-				ui.Text(c, "App 版本").FontSize(style.SizeTiny).FontWeight(600).TextColor(t.TextMuted).Padding(2, 8, 4, 8)
-				item("var-all", nil, "全部版本", curVar == "", func() {
-					if s.variants == nil {
-						s.variants = map[string]string{}
+						item("src-"+string(ch), kit.SourceIcon(ch), lbl, ch == curSrc, func() {
+							if s.sources == nil {
+								s.sources = map[string]api.Source{}
+							}
+							s.sources[p.ID] = ch
+						})
 					}
-					s.variants[p.ID] = ""
-				})
-				for _, v := range vs {
-					v := v
-					item("var-"+v.Key, nil, nav.VariantLabel(v), curVar == v.Key, func() {
+				}
+				if hasSrc && hasVar {
+					ui.Box(c).Height(1).Background(style.Hairline(pt)).Margin(4, 0)
+				}
+				if hasVar {
+					ui.Text(c, "App 版本").FontSize(style.SizeTiny).FontWeight(600).TextColor(pt.TextMuted).Padding(2, 10, 4, 10)
+					item("var-all", nil, "全部版本", curVar == "", func() {
 						if s.variants == nil {
 							s.variants = map[string]string{}
 						}
-						s.variants[p.ID] = v.Key
+						s.variants[p.ID] = ""
 					})
+					for _, v := range vs {
+						v := v
+						item("var-"+v.Key, nil, nav.VariantLabel(v), curVar == v.Key, func() {
+							if s.variants == nil {
+								s.variants = map[string]string{}
+							}
+							s.variants[p.ID] = v.Key
+						})
+					}
 				}
-			}
+			})
 		})
 	})
 }
@@ -384,6 +389,7 @@ func (s *session) stopUnseen(frame int) {
 
 // Go pushes a page of the session's router.
 func (s *session) Go(path string) {
+	s.a.closePopovers()
 	if s.router.Path() != path {
 		s.router.Push(path)
 	}
@@ -589,7 +595,7 @@ func (s *session) mainView(c *ui.Context, st conn.Status) {
 	t := c.Theme()
 	ui.Row(c).Grow(1).AlignItems(ui.Stretch).Children(func() {
 		s.sidebar(c, st)
-		ui.Column(c).Grow(1).MinWidth(0).Background(style.Canvas(t)).Children(func() {
+		ui.Column(c.Key("main-content")).Grow(1).MinWidth(0).Background(style.Canvas(t)).Children(func() {
 			s.topBar(c)
 			s.banners(c, st)
 			s.router.View(c, func(r *ui.Route) {
@@ -628,8 +634,13 @@ func (s *session) sidebar(c *ui.Context, st conn.Status) {
 			if _, loaded := s.projects.Value(); loaded {
 				ui.Column(c.Key("proj-ready")).Transition(style.TransitionReveal()).Children(func() {
 					slug := s.project
+					wasOpen := s.projOpen
 					if kit.ProjectSwitcher(c, s.switchable(), &slug, &s.projOpen, s.icons.Get, s.isStarred, s.setStarred) {
 						s.SetProject(slug)
+					}
+					if !wasOpen && s.projOpen {
+						s.scopeOpen = false
+						s.a.switcher.open = false
 					}
 				})
 			} else {
@@ -754,8 +765,7 @@ func (s *session) topBar(c *ui.Context) {
 					}
 				}
 			}
-			ui.Text(c, title).FontSize(style.SizeTitle).FontWeight(650).LetterSpacing(-0.3).SingleLine().MinWidth(0).
-				ContentTransition(ui.ContentTransition{})
+			ui.Text(c, title).FontSize(style.SizeTitle).FontWeight(650).LetterSpacing(-0.3).SingleLine().MinWidth(0)
 			if !global && s.project != "" {
 				if _, loaded := s.projects.Value(); loaded {
 					on := s.isStarred(s.project)

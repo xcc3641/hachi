@@ -40,39 +40,46 @@ func (a *App) serverSwitcher(c *ui.Context) {
 		})
 	})
 	if btn.Clicked() {
-		a.switcher.open = !a.switcher.open
+		next := !a.switcher.open
+		a.closePopovers()
+		a.switcher.open = next
 	}
 	kit.Popover(c, btn, &a.switcher.open, func() {
-		ui.Column(c).Width(320).Gap(2).Children(func() {
-			for _, srv := range a.cfg.Servers {
-				s := a.sess[srv.ID]
-				if s == nil {
-					continue
-				}
-				label, color := kit.StateLabel(t, s.conn.Status().State)
-				id := srv.ID
-				row := ui.Row(c.Key("srv-"+id)).Gap(10).Padding(7, 8).Radius(6).AlignItems(ui.Center).Cursor(ui.CursorPointer).
-					Transition(style.TransitionHover())
-				if s == a.cur {
-					row.Background(t.SurfaceHover)
-				} else if row.Hovered() {
-					row.Background(t.SurfaceHover.Alpha(0.6))
-				}
-				row.Label(srv.Name + " " + srv.Host()).Role(ui.RoleButton).OnClick(func() { a.Switch(id) }).Children(func() {
-					kit.Dot(c, color)
-					ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
-						ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
-							ui.Text(c, srv.Name).FontSize(13).FontWeight(600).SingleLine()
-							kit.EnvBadgeFor(c, srv.Name, srv.Env)
+		pt := c.Theme()
+		ui.Column(c).Width(324).Gap(2).Children(func() {
+			ui.Scroll(c).MaxHeight(300).Shrink(1).Children(func() {
+				ui.Column(c).Gap(2).Children(func() {
+					for _, srv := range a.cfg.Servers {
+						s := a.sess[srv.ID]
+						if s == nil {
+							continue
+						}
+						label, color := kit.StateLabel(pt, s.conn.Status().State)
+						id := srv.ID
+						row := ui.Row(c.Key("srv-"+id)).Gap(10).MinHeight(40).Padding(7, 10).Radius(style.RadiusChip).AlignItems(ui.Center).Cursor(ui.CursorPointer).
+							Transition(style.TransitionHover())
+						if s == a.cur {
+							row.Background(pt.SurfaceHover)
+						} else if row.Hovered() {
+							row.Background(pt.SurfaceHover.Alpha(0.6))
+						}
+						row.Label(srv.Name + " " + srv.Host()).Role(ui.RoleButton).OnClick(func() { a.Switch(id) }).Children(func() {
+							kit.Dot(c, color)
+							ui.Column(c).Gap(2).Grow(1).MinWidth(0).Children(func() {
+								ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+									ui.Text(c, srv.Name).FontSize(13).FontWeight(600).SingleLine()
+									kit.EnvBadgeFor(c, srv.Name, srv.Env)
+								})
+								ui.Text(c, srv.Host()+" · "+label).FontSize(11).Font("monospace").TextColor(pt.TextMuted).SingleLine()
+							})
+							if s == a.cur {
+								ui.Icon(c, kit.IconCheck).Size(kit.IconSM, kit.IconSM).TextColor(style.AccentInkOf(pt))
+							}
 						})
-						ui.Text(c, srv.Host()+" · "+label).FontSize(11).Font("monospace").TextColor(t.TextMuted).SingleLine()
-					})
-					if s == a.cur {
-						ui.Icon(c, kit.IconCheck).Size(kit.IconSM, kit.IconSM).TextColor(style.AccentInkOf(t))
 					}
 				})
-			}
-			ui.Box(c).Height(1).Background(t.Border).Margin(4, 0)
+			})
+			ui.Box(c).Height(1).Background(style.Hairline(pt)).Margin(4, 0)
 			ui.Row(c).Gap(8).Children(func() {
 				if ui.Button(c, "添加服务器…").Clicked() {
 					a.switcher.open = false

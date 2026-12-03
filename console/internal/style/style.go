@@ -356,6 +356,16 @@ func Sidebar(t *ui.Theme) *ui.Theme {
 	return &s
 }
 
+// PopoverTheme returns the main elevated theme matching t's polarity so
+// popovers opened inside a recessed container (such as the sidebar) still
+// render on a crisp floating card surface with the full accent palette.
+func PopoverTheme(t *ui.Theme) *ui.Theme {
+	if isDark(t) {
+		return Dark()
+	}
+	return Light()
+}
+
 func isDark(t *ui.Theme) bool { return t != nil && t.Dark }
 
 // Canvas is the page behind the cards.

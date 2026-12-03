@@ -391,6 +391,16 @@ func (a *App) ensureSession(id string) *session {
 	return s
 }
 
+// closePopovers dismisses every open dropdown popover so two floating
+// panels never stack on top of each other.
+func (a *App) closePopovers() {
+	a.switcher.open = false
+	if a.cur != nil {
+		a.cur.projOpen = false
+		a.cur.scopeOpen = false
+	}
+}
+
 // Switch shows another server, as it was left: its project, range and
 // page. The one left keeps its connection; its pages stop.
 func (a *App) Switch(id string) {
@@ -398,9 +408,10 @@ func (a *App) Switch(id string) {
 	if s == nil || s == a.cur {
 		return
 	}
+	a.closePopovers()
+	a.palette.open = false
 	a.cur = s
 	a.cfg.Current = id
-	a.switcher.open = false
 	a.saveConfig()
 	if st := s.conn.Status(); st.State == conn.Offline {
 		s.probe()
