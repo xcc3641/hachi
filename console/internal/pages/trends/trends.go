@@ -162,7 +162,6 @@ func (s *state) view(c *ui.Context) {
 		s.prev.Use(c, pc, slug, rng.Key(), sp.key())
 	}
 	kit.ScrollPage(c, func() {
-		s.quickPresets(c)
 		s.controls(c, to.Sub(from))
 		if v, ok := s.cur.Value(); ok && v.V != nil && len(v.V.Series) > 0 && (v.Key == key || s.cur.Err() == nil) {
 			if line := BuildTrendsInsight(v.V, tz, sp.Measure); line != "" {
@@ -218,6 +217,8 @@ func (s *state) quickPresets(c *ui.Context) {
 func (s *state) controls(c *ui.Context, span time.Duration) {
 	t := c.Theme()
 	kit.Card(c, func() {
+		s.quickPresets(c)
+		ui.Box(c).Height(1).Background(style.Hairline(t))
 		ui.Row(c).Gap(12).AlignItems(ui.Center).Wrap().Children(func() {
 			ui.Text(c, "事件").FontSize(12).TextColor(t.TextMuted)
 			filterbar.EventsField(c, &s.meta, &s.events, "选择事件", "添加事件（空 = 全部）")

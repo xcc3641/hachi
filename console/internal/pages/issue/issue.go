@@ -243,13 +243,19 @@ func (s *State) actions(c *ui.Context, is *api.Issue) {
 			s.run(is, issues.Unresolve)
 		}
 	default:
-		ui.MenuButton(c, "解决", func(m *ui.Menu) {
-			for _, a := range []issues.Action{issues.Resolve, issues.ResolveInLatest, issues.ResolveInNext} {
+		resolve := ui.SplitButton(c, "解决")
+		resolve.Group.Disabled(s.busy)
+		resolve.Button.Tooltip("标记已解决（⌘⇧E）")
+		resolve.Arrow.Label("更多解决选项").Menu(func(m *ui.Menu) {
+			for _, a := range []issues.Action{issues.ResolveInLatest, issues.ResolveInNext} {
 				if m.Item(a.Label()).Disabled(s.busy).Chosen() {
 					s.run(is, a)
 				}
 			}
-		}).Label("解决")
+		})
+		if resolve.Button.Clicked() {
+			s.run(is, issues.Resolve)
+		}
 		if ui.Button(c, "忽略").Disabled(s.busy).Clicked() {
 			s.run(is, issues.Ignore)
 		}
