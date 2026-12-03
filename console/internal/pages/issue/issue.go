@@ -243,13 +243,19 @@ func (s *State) actions(c *ui.Context, is *api.Issue) {
 			s.run(is, issues.Unresolve)
 		}
 	default:
-		ui.MenuButton(c, "解决", func(m *ui.Menu) {
-			for _, a := range []issues.Action{issues.Resolve, issues.ResolveInLatest, issues.ResolveInNext} {
+		resolve := ui.SplitButton(c, "解决")
+		resolve.Group.Disabled(s.busy)
+		resolve.Button.Tooltip("标记已解决（⌘⇧E）")
+		resolve.Arrow.Label("更多解决选项").Menu(func(m *ui.Menu) {
+			for _, a := range []issues.Action{issues.ResolveInLatest, issues.ResolveInNext} {
 				if m.Item(a.Label()).Disabled(s.busy).Chosen() {
 					s.run(is, a)
 				}
 			}
-		}).Label("解决")
+		})
+		if resolve.Button.Clicked() {
+			s.run(is, issues.Resolve)
+		}
 		if ui.Button(c, "忽略").Disabled(s.busy).Clicked() {
 			s.run(is, issues.Ignore)
 		}
@@ -403,17 +409,25 @@ func (s *State) snapshotRail(c *ui.Context, is *api.Issue, ev *api.CrashEvent) {
 					s.Tab = 3
 				}
 			})
-			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
+			userBtn := ui.ButtonBase(c).Label("打开用户详情 " + ev.DistinctID).Tooltip("打开用户详情 " + ev.DistinctID).
+				FillWidth().MinHeight(34).Padding(5, 8).Gap(8).Radius(style.RadiusChip).
+				AlignItems(ui.Center).Justify(ui.Start).Transition(style.TransitionHover())
+			if userBtn.Pressed() {
+				userBtn.Background(t.SurfacePressed)
+			} else if userBtn.Hovered() {
+				userBtn.Background(t.SurfaceHover)
+			}
+			userBtn.Children(func() {
 				kit.UserAvatar(c, ev.DistinctID, 24)
-				u := ui.Text(c, ev.DistinctID).Font("monospace").FontSize(12).SingleLine().Grow(1).MinWidth(0).
-					Underline().Cursor(ui.CursorPointer).Tooltip("打开用户详情 " + ev.DistinctID)
-				if u.Hovered() {
+				u := ui.Text(c, ev.DistinctID).Font("monospace").FontSize(12).FontWeight(500).SingleLine().Grow(1).MinWidth(0)
+				if userBtn.Hovered() {
 					u.TextColor(style.LinkOf(t))
 				}
-				if u.Clicked() {
-					s.pc.Go("/users/" + url.PathEscape(ev.DistinctID))
-				}
+				ui.Icon(c, kit.IconArrow).Size(12, 12).TextColor(t.TextMuted).Shrink(0)
 			})
+			if userBtn.Clicked() {
+				s.pc.Go("/users/" + url.PathEscape(ev.DistinctID))
+			}
 			if ev.SessionID != "" {
 				snapKV(c, "会话", ev.SessionID)
 			}

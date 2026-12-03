@@ -52,7 +52,7 @@ func StackView(c *ui.Context, s *StackState, chains []Chain, inAppOnly bool) ui.
 				if open {
 					arrow = "▾"
 				}
-				hdr := ui.Row(c.Key("g"+key)).Gap(8).Padding(3, 8).Radius(4).AlignItems(ui.Center).Unselectable().Cursor(ui.CursorPointer).
+				hdr := ui.Row(c.Key("g"+key)).Gap(8).MinHeight(28).Padding(5, 8).Radius(style.RadiusChip).AlignItems(ui.Center).Unselectable().Cursor(ui.CursorPointer).
 					Transition(style.TransitionHover())
 				if hdr.Hovered() {
 					hdr.Background(pal.Text.Alpha(0.05))

@@ -83,7 +83,7 @@ func (s *state) view(c *ui.Context) {
 	s.res.Use(c, pc, slug, rng.Key(), chips.Key())
 
 	kit.ScrollPage(c, func() {
-		s.header(c, rng.Label(time.Now(), tz))
+		s.filterStrip(c)
 		filterbar.View(c, &s.res, key, func(a answer) {
 			if Empty(a.V) && len(chips) == 0 && !s.hasWebData(c, slug) {
 				s.onboarding(c)
@@ -93,9 +93,7 @@ func (s *state) view(c *ui.Context) {
 				kit.InsightBar(c.Key("web-insight"), kit.PlatformColor("web", c.Theme().Accent), line, "", nil)
 			}
 			s.stats(c, a.V)
-			kit.SectionHeader(c, kit.IconTrendingUp, "流量趋势", nil)
 			s.trend(c, a.V)
-			kit.SectionHeader(c, kit.IconLayers, "多维分布", nil)
 			s.rankings(c, a.V)
 		})
 	})
@@ -122,19 +120,28 @@ func (s *state) hasWebData(c *ui.Context, slug string) bool {
 	return !ok || s.probe.Err() != nil || v
 }
 
-// --- the header: title, filter chips, query time ---
+// --- active filter chips (shown only when filtered) ---
 
-func (s *state) header(c *ui.Context, rangeLabel string) {
+func (s *state) filterStrip(c *ui.Context) {
+	if len(s.chips) == 0 {
+		return
+	}
 	t := c.Theme()
 	ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-		ui.Icon(c, kit.IconActivity).Size(14, 14).TextColor(t.TextMuted)
-		ui.Text(c, "核心指标 · "+rangeLabel).FontSize(style.SizeSmall).FontWeight(600).TextColor(t.TextMuted)
 		remove := -1
 		for i, ch := range s.chips {
-			ui.Row(c.Key("chip-" + ch.Text())).Gap(4).Padding(3, 4, 3, 10).Radius(12).AlignItems(ui.Center).
+			ui.Row(c.Key("chip-" + ch.Text())).Gap(4).MinHeight(28).Padding(2, 4, 2, 10).Radius(style.RadiusChip).AlignItems(ui.Center).
 				Background(style.AccentSubtleOf(t)).Border(1, style.AccentBorderOf(t)).Transition(style.TransitionChip()).Children(func() {
 				ui.Text(c, ch.Text()).SingleLine().MaxWidth(320).FontSize(12).FontWeight(500).TextColor(style.AccentInkOf(t))
-				if ui.Button(c, "✕").Label("移除过滤 " + ch.Text()).Clicked() {
+				rm := ui.ButtonBase(c).Label("移除过滤 " + ch.Text()).Size(24, 24).Radius(style.RadiusChip).Center().
+					Transition(style.TransitionHover())
+				if rm.Hovered() {
+					rm.Background(t.SurfaceHover)
+				}
+				rm.Children(func() {
+					ui.Text(c, "✕").FontSize(11).FontWeight(600).TextColor(style.AccentInkOf(t))
+				})
+				if rm.Clicked() {
 					remove = i
 				}
 			})

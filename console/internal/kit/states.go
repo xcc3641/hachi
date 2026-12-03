@@ -155,7 +155,7 @@ func Page(c *ui.Context, fn func()) ui.Element {
 // optional footer.
 func TableCard(c *ui.Context, fn func()) ui.Element {
 	t := c.Theme()
-	return style.Card(t, ui.Column(c).Grow(1).Padding(style.S2, style.S3).Gap(style.S2)).Children(fn)
+	return style.Card(t, ui.Themed(c, style.Table(t)).Grow(1).Padding(style.S2, style.S3).Gap(style.S2)).Children(fn)
 }
 
 // Placeholder is the view of a page another card builds: its title and
@@ -248,15 +248,18 @@ func InsightBar(c *ui.Context, dotColor ui.Color, summary, actionLabel string, o
 // inactive chips stay calm on the card/surface neutral.
 func QuickChip(c *ui.Context, label string, active bool) bool {
 	t := c.Theme()
-	btn := ui.ButtonBase(c).Label(label).Padding(4, 10).Radius(style.RadiusChip).AlignItems(ui.Center).
-		Transition(style.TransitionHover())
+	btn := ui.ButtonBase(c).Label(label).MinHeight(30).Padding(5, 12).Radius(style.RadiusChip).
+		AlignItems(ui.Center).Transition(style.TransitionHover())
 	if active {
 		btn.Background(style.AccentSubtleOf(t)).Border(1, style.AccentBorderOf(t))
 	} else {
-		btn.Background(t.Surface).Border(1, style.Hairline(t))
-		if btn.Hovered() {
-			btn.Background(t.SurfaceHover)
+		bg := t.Surface
+		if btn.Pressed() {
+			bg = t.SurfacePressed
+		} else if btn.Hovered() {
+			bg = t.SurfaceHover
 		}
+		btn.Background(bg).Border(1, style.Hairline(t))
 	}
 	btn.Children(func() {
 		tx := ui.Text(c, label).FontSize(style.SizeSmall).NoWrap()

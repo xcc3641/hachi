@@ -356,6 +356,34 @@ func Sidebar(t *ui.Theme) *ui.Theme {
 	return &s
 }
 
+// Table is t tuned for virtual data tables: selected rows use a calm
+// neutral surface highlight with primary ink instead of a full-width
+// saturated coral bar, keeping status pills, meters, and muted metadata
+// legible without visual clutter.
+func Table(t *ui.Theme) *ui.Theme {
+	s := *t
+	if isDark(t) {
+		s.Accent = DarkSurfacePressed
+		s.InactiveAccent = DarkSurfaceHover
+		s.AccentText = DarkTextPrimary
+		return &s
+	}
+	s.Accent = SurfacePressed
+	s.InactiveAccent = SurfaceHover
+	s.AccentText = TextPrimary
+	return &s
+}
+
+// PopoverTheme returns the main elevated theme matching t's polarity so
+// popovers opened inside a recessed container (such as the sidebar) still
+// render on a crisp floating card surface with the full accent palette.
+func PopoverTheme(t *ui.Theme) *ui.Theme {
+	if isDark(t) {
+		return Dark()
+	}
+	return Light()
+}
+
 func isDark(t *ui.Theme) bool { return t != nil && t.Dark }
 
 // Canvas is the page behind the cards.

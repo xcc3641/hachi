@@ -166,30 +166,32 @@ func (s *state) tableView(c *ui.Context, items []api.Event) {
 	ui.Table(c, &s.table, columns, len(items), func(row, col int) {
 		e := items[row]
 		muted := t.TextMuted
-		if row == s.selected {
-			muted = t.AccentText
-		}
 		switch col {
 		case 0:
 			ui.Text(c, anakit.ShortTime(e.TS, tz)).SingleLine().Font("monospace").FontSize(12).Tooltip(anakit.FormatTime(e.TS, tz))
 		case 1:
 			name := ui.Text(c, e.Name).SingleLine()
-			if e.Name == exception && row != s.selected {
+			if e.Name == exception {
 				name.TextColor(t.Danger).Bold()
 			}
 		case 2:
 			if e.DistinctID != "" {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				u := ui.Row(c).Gap(6).MinHeight(28).Padding(3, 6).Radius(style.RadiusChip).AlignItems(ui.Center).
+					Cursor(ui.CursorPointer).Role(ui.RoleButton).Label("打开用户 " + e.DistinctID).
+					Tooltip("打开用户 " + e.DistinctID).Transition(style.TransitionHover())
+				if u.Hovered() {
+					u.Background(t.SurfaceHover)
+				}
+				u.Children(func() {
 					kit.UserAvatar(c, e.DistinctID, 18)
-					u := ui.Text(c, e.DistinctID).SingleLine().Font("monospace").FontSize(12).Underline().Cursor(ui.CursorPointer).
-						Tooltip("打开用户 " + e.DistinctID)
-					if row != s.selected && u.Hovered() {
-						u.TextColor(style.LinkOf(t))
-					}
-					if u.Clicked() {
-						s.pc.Go("/users/" + url.PathEscape(e.DistinctID))
+					tx := ui.Text(c, e.DistinctID).SingleLine().Font("monospace").FontSize(12)
+					if u.Hovered() {
+						tx.TextColor(style.LinkOf(t))
 					}
 				})
+				if u.Clicked() {
+					s.pc.Go("/users/" + url.PathEscape(e.DistinctID))
+				}
 			}
 		case 3:
 			if e.Platform != "" {

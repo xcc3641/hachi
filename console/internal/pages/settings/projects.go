@@ -93,7 +93,7 @@ func (p *projectsTab) selected(list []api.Project) *api.Project {
 }
 
 var projectCols = []string{"", "项目", "来源", "短 ID 前缀", "创建时间", ""}
-var projectWidths = []float32{28, 0, 90, 120, 130, 68}
+var projectWidths = []float32{36, 0, 90, 120, 130, 68}
 
 func (p *projectsTab) view(c *ui.Context) {
 	s, pc := p.s, p.s.pc

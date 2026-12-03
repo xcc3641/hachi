@@ -89,7 +89,7 @@ func ProjectSwitcher(c *ui.Context, projects []api.Project, slug *string, open *
 			cur = p
 		}
 	}
-	btn := ui.ButtonBase(c).Label("项目").Padding(6, 8).Gap(10).AlignItems(ui.Center).Radius(style.RadiusControl).
+	btn := ui.ButtonBase(c).Label("项目").Padding(6, 8).Gap(10).AlignItems(ui.Center).Justify(ui.Start).Radius(style.RadiusControl).
 		Background(t.Background).Border(1, style.Hairline(t)).Shadow(0, 1, 2, 0, style.ShadowControl).
 		Transition(style.TransitionHover())
 	if btn.Hovered() || *open {
@@ -108,38 +108,49 @@ func ProjectSwitcher(c *ui.Context, projects []api.Project, slug *string, open *
 	}
 	changed := false
 	Popover(c, btn, open, func() {
-		ui.Column(c).Width(300).Gap(2).Children(func() {
-			ui.Text(c, "项目").FontSize(style.SizeTiny).FontWeight(600).TextColor(t.TextMuted).Padding(2, 8, 6, 8)
-			for _, p := range projects {
-				slugP := p.Slug
-				ui.Row(c.Key("proj-" + slugP)).Gap(2).AlignItems(ui.Center).Children(func() {
-					row := ui.ButtonBase(c).Label(ProjectLabel(p)).Padding(6, 8).Gap(10).AlignItems(ui.Center).Radius(style.RadiusChip).
-						Grow(1).MinWidth(0).Transition(style.TransitionHover())
-					if row.Hovered() {
-						row.Background(t.SurfaceHover)
-					}
-					row.Children(func() {
-						ProjectAvatar(c, p, icon(slugP), 22)
-						ui.Text(c, projectName(p)).FontSize(style.SizeBody).SingleLine().Grow(1).MinWidth(0)
-						ui.Text(c, p.Slug).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine()
-						if slugP == cur.Slug {
-							ui.Icon(c, IconCheck).Size(14, 14).TextColor(style.AccentInkOf(t))
-						} else {
-							ui.Box(c).Size(14, 14)
-						}
-					})
-					if row.Clicked() {
-						*open = false
-						if slugP != *slug {
-							*slug = slugP
-							changed = true
-						}
-					}
-					if on := starred(slugP); StarButton(c, on, slugP) {
-						star(slugP, !on)
+		pt := c.Theme()
+		ui.Column(c).Width(304).Gap(2).Children(func() {
+			ui.Text(c, "项目").FontSize(style.SizeTiny).FontWeight(600).TextColor(pt.TextMuted).Padding(2, 8, 6, 8)
+			ui.Scroll(c).MaxHeight(340).Shrink(1).Children(func() {
+				ui.Column(c).Gap(2).Children(func() {
+					for _, p := range projects {
+						slugP := p.Slug
+						ui.Row(c.Key("proj-" + slugP)).Gap(4).AlignItems(ui.Center).Children(func() {
+							row := ui.ButtonBase(c).Label(ProjectLabel(p)).MinHeight(34).Padding(6, 8).Gap(10).
+								AlignItems(ui.Center).Justify(ui.Start).Radius(style.RadiusChip).
+								Grow(1).MinWidth(0).Transition(style.TransitionHover())
+							if slugP == cur.Slug {
+								row.Background(pt.Surface)
+							}
+							if row.Pressed() {
+								row.Background(pt.SurfacePressed)
+							} else if row.Hovered() {
+								row.Background(pt.SurfaceHover)
+							}
+							row.Children(func() {
+								ProjectAvatar(c, p, icon(slugP), 22)
+								ui.Text(c, projectName(p)).FontSize(style.SizeBody).SingleLine().Grow(1).MinWidth(0)
+								ui.Text(c, p.Slug).FontSize(style.SizeTiny).TextColor(pt.TextMuted).SingleLine()
+								if slugP == cur.Slug {
+									ui.Icon(c, IconCheck).Size(14, 14).TextColor(style.AccentInkOf(pt))
+								} else {
+									ui.Box(c).Size(14, 14)
+								}
+							})
+							if row.Clicked() {
+								*open = false
+								if slugP != *slug {
+									*slug = slugP
+									changed = true
+								}
+							}
+							if on := starred(slugP); StarButton(c, on, slugP) {
+								star(slugP, !on)
+							}
+						})
 					}
 				})
-			}
+			})
 		})
 	})
 	return changed

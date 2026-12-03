@@ -24,12 +24,15 @@ func Legend(c *ui.Context, items []LegendItem, clickable bool) int {
 	clicked := -1
 	ui.Row(c).Gap(4).Wrap().Children(func() {
 		for i, it := range items {
-			row := ui.Row(c.Key(i)).Gap(4).Padding(2, 4).Radius(6).AlignItems(ui.Center).
+			row := ui.Row(c.Key(i)).Gap(5).Padding(2, 4).Radius(6).AlignItems(ui.Center).
 				Transition(style.TransitionHover())
 			if clickable {
-				row.Role(ui.RoleButton).Cursor(ui.CursorPointer).Label(it.Name).
+				row.MinHeight(28).Padding(4, 8).Gap(6).
+					Role(ui.RoleButton).Cursor(ui.CursorPointer).Label(it.Name).
 					Description("显示或隐藏这条序列").Focusable()
-				if row.Hovered() {
+				if row.Pressed() {
+					row.Background(pal.Text.Alpha(0.10))
+				} else if row.Hovered() {
 					row.Background(pal.Text.Alpha(0.06))
 				}
 				if row.Clicked() {

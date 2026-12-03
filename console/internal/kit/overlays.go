@@ -14,14 +14,14 @@ func Popover(c *ui.Context, anchor ui.Element, open *bool, fn func()) ui.Element
 	if !*open {
 		return ui.Element{}
 	}
-	t := c.Theme()
+	t := style.PopoverTheme(c.Theme())
 	return ui.PopoverBase(c, anchor, open, func(panel ui.Element) {
-		panel.MinWidth(anchor.Bounds().W).
-			Margin(t.Space(1), 0, 0, 0).Padding(t.Space(1)).
+		panel.MinWidth(anchor.Bounds().W).AttachEdgeMargin(12).
+			Margin(t.Space(1), 0, 0, 0).Padding(t.Space(1.5)).
 			Radius(t.Radius+2).Background(t.Background).Border(1, t.Border).
-			Shadow(0, 6, 20, 0, style.PopoverShadow(t)).
+			Shadow(0, 8, 24, 0, style.PopoverShadow(t)).
 			AttachedOrigin().Transition(style.TransitionPopover())
-		fn()
+		ui.Themed(c, t).Children(fn)
 	})
 }
 
