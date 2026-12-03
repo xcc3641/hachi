@@ -86,6 +86,7 @@ type issueRow struct {
 	IgnoreUntil           *time.Time
 	IgnoreCountLimit      int64
 	IgnoreCount           int64
+	Platform              string
 	Metadata              *grouping.Metadata // set: merge into issues.metadata
 }
 
@@ -142,6 +143,8 @@ func (r issueRow) summary(p project) IssueSummary {
 //   - title, culprit, metadata: from the newest readable event (all frames
 //     symbolicated or nothing to symbolicate), so a title computed while
 //     symbols were missing is replaced once they arrive;
+//   - platform: upgraded from an empty or non-OS fallback value once an event
+//     carries contexts.os.name;
 //   - lifecycle fields: d.Next; regression_count + 1 on a regression.
 func applyEvent(cur issueRow, in eventInput, d grouping.Decision) issueRow {
 	next := cur
@@ -164,6 +167,9 @@ func applyEvent(cur issueRow, in eventInput, d grouping.Decision) issueRow {
 		next.Title, next.Culprit = in.Group.Title, in.Group.Culprit
 		md := in.Group.Metadata
 		next.Metadata = &md
+	}
+	if os := NormalizePlatform(in.Promoted.OS, ""); os != "" && isFallbackIssuePlatform(cur.Platform) {
+		next.Platform = os
 	}
 	next.setState(d.Next)
 	if d.Regressed {
@@ -343,9 +349,10 @@ func findOrCreateIssue(ctx context.Context, tx pgx.Tx, in eventInput) (issueRow,
 		return issueRow{}, false, err
 	}
 	p := in.Promoted
+	platform := p.AnalyticsPlatform()
 	row := issueRow{
 		ShortNumber: n, Title: in.Group.Title, Culprit: in.Group.Culprit, Level: p.Level, Status: string(grouping.StatusUnresolved),
-		FirstSeen: in.TS, LastSeen: in.TS, FirstRelease: p.Release, LastRelease: p.Release, EventCount: 1,
+		FirstSeen: in.TS, LastSeen: in.TS, FirstRelease: p.Release, LastRelease: p.Release, EventCount: 1, Platform: platform,
 	}
 	if err := tx.QueryRow(ctx, `
 		INSERT INTO issues (project_id, short_number, title, culprit, level, type, status, first_seen, last_seen,
@@ -353,7 +360,7 @@ func findOrCreateIssue(ctx context.Context, tx pgx.Tx, in eventInput) (issueRow,
 		VALUES ($1, $2, $3, NULLIF($4, ''), $5, $6, 'unresolved', $7, $7, NULLIF($8, ''), NULLIF($8, ''), 1, 0,
 			NULLIF($9, ''), $10::jsonb)
 		RETURNING id`,
-		in.Project.ID, n, row.Title, row.Culprit, row.Level, in.Type, in.TS, p.Release, p.Platform, string(md)).Scan(&row.ID); err != nil {
+		in.Project.ID, n, row.Title, row.Culprit, row.Level, in.Type, in.TS, p.Release, row.Platform, string(md)).Scan(&row.ID); err != nil {
 		return issueRow{}, false, err
 	}
 	if _, err := tx.Exec(ctx, `INSERT INTO issue_fingerprints (project_id, fingerprint, issue_id, source) VALUES ($1, $2, $3, $4)`,
@@ -372,14 +379,16 @@ func findOrCreateIssue(ctx context.Context, tx pgx.Tx, in eventInput) (issueRow,
 const issueColumns = `id, short_number, title, COALESCE(culprit, ''), level, status, substatus IS NOT NULL,
 	first_seen, last_seen, COALESCE(first_release, ''), COALESCE(last_release, ''), event_count, user_count,
 	resolved_at, COALESCE(resolved_in_release, ''), resolved_in_next_release, regressed_at,
-	COALESCE(regressed_release, ''), regression_count, ignore_until, COALESCE(ignore_count_limit, 0), ignore_count`
+	COALESCE(regressed_release, ''), regression_count, ignore_until, COALESCE(ignore_count_limit, 0), ignore_count,
+	COALESCE(platform, '')`
 
 func scanIssue(row pgx.Row) (issueRow, error) {
 	var r issueRow
 	err := row.Scan(&r.ID, &r.ShortNumber, &r.Title, &r.Culprit, &r.Level, &r.Status, &r.Regressed,
 		&r.FirstSeen, &r.LastSeen, &r.FirstRelease, &r.LastRelease, &r.EventCount, &r.UserCount,
 		&r.ResolvedAt, &r.ResolvedInRelease, &r.ResolvedInNextRelease, &r.RegressedAt,
-		&r.RegressedRelease, &r.RegressionCount, &r.IgnoreUntil, &r.IgnoreCountLimit, &r.IgnoreCount)
+		&r.RegressedRelease, &r.RegressionCount, &r.IgnoreUntil, &r.IgnoreCountLimit, &r.IgnoreCount,
+		&r.Platform)
 	return r, err
 }
 
@@ -406,11 +415,11 @@ func updateIssue(ctx context.Context, tx pgx.Tx, r issueRow) error {
 			culprit = NULLIF($10, ''), metadata = metadata || $11::jsonb, status = $12, substatus = $13,
 			resolved_at = $14, resolved_in_release = NULLIF($15, ''), resolved_in_next_release = $16,
 			regressed_at = $17, regressed_release = NULLIF($18, ''), regression_count = $19,
-			ignore_until = $20, ignore_count_limit = $21, ignore_count = $22
+			ignore_until = $20, ignore_count_limit = $21, ignore_count = $22, platform = NULLIF($23, '')
 		WHERE id = $1`,
 		r.ID, r.EventCount, r.UserCount, r.FirstSeen, r.LastSeen, r.FirstRelease, r.LastRelease, r.Level, r.Title,
 		r.Culprit, string(md), r.Status, sub, r.ResolvedAt, r.ResolvedInRelease, r.ResolvedInNextRelease,
-		r.RegressedAt, r.RegressedRelease, r.RegressionCount, r.IgnoreUntil, limit, r.IgnoreCount)
+		r.RegressedAt, r.RegressedRelease, r.RegressionCount, r.IgnoreUntil, limit, r.IgnoreCount, r.Platform)
 	return err
 }
 

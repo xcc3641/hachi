@@ -82,20 +82,55 @@ func Promote(ev *sentryevent.Event) Promoted {
 	return p
 }
 
-// AnalyticsPlatform maps an event to the analytics platform column
-// (hachi_flutter sends ios / android / macos …): contexts.os.name in lower
-// case, else the Sentry platform.
-func (p Promoted) AnalyticsPlatform() string {
-	switch os := strings.ToLower(strings.TrimSpace(p.OS)); os {
-	case "":
-		return p.Platform
-	case "ipados":
-		return "ios"
-	case "mac os x", "macos", "darwin":
-		return "macos"
-	default:
+// NormalizePlatform maps an event's contexts.os.name (preferred) and raw
+// Sentry platform to a canonical lower-case platform name aligned with
+// crashapi.PlatformMatches. Empty inputs return "".
+func NormalizePlatform(osName, sentryPlatform string) string {
+	if os := normalizePlatformToken(osName); os != "" {
 		return os
 	}
+	return normalizePlatformToken(sentryPlatform)
+}
+
+func normalizePlatformToken(raw string) string {
+	p := strings.ToLower(strings.Join(strings.Fields(strings.TrimSpace(raw)), " "))
+	switch p {
+	case "":
+		return ""
+	case "ios", "iphoneos", "iphone os", "ipados", "ipad os":
+		return "ios"
+	case "android", "android os":
+		return "android"
+	case "macos", "mac os", "mac os x", "os x", "darwin":
+		return "macos"
+	case "web", "browser", "javascript":
+		return "web"
+	case "windows", "win", "win32", "windows nt":
+		return "windows"
+	case "linux", "gnu/linux":
+		return "linux"
+	default:
+		return p
+	}
+}
+
+// isFallbackIssuePlatform reports whether an issue's stored platform is empty
+// or a non-OS Sentry runtime fallback that should be upgraded once an event
+// arrives with a real contexts.os.name.
+func isFallbackIssuePlatform(p string) bool {
+	switch strings.ToLower(strings.TrimSpace(p)) {
+	case "", "other", "native", "cocoa", "java", "dart":
+		return true
+	default:
+		return false
+	}
+}
+
+// AnalyticsPlatform maps an event to the canonical platform used by
+// issues.platform and $exception analytics records: normalized
+// contexts.os.name, else the normalized Sentry platform.
+func (p Promoted) AnalyticsPlatform() string {
+	return NormalizePlatform(p.OS, p.Platform)
 }
 
 var levelRank = map[string]int{"debug": 1, "info": 2, "warning": 3, "error": 4, "fatal": 5}

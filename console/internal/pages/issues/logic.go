@@ -150,7 +150,6 @@ var Platforms = []struct {
 	{"Android", "android"},
 	{"macOS", "macos"},
 	{"Web", "web"},
-	{"Flutter", "flutter"},
 	{"Windows", "windows"},
 	{"Linux", "linux"},
 }
