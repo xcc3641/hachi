@@ -734,9 +734,11 @@ func (s *session) topBar(c *ui.Context) {
 			if cur != nil && cur.Parent != "" {
 				if parent := a.pages.ByID(cur.Parent); parent != nil {
 					back := ui.ButtonBase(c).Label("返回 " + parent.Title).Tooltip("返回 " + parent.Title + "（⌘[）").
-						Padding(4, 8).Gap(5).Radius(style.RadiusChip).AlignItems(ui.Center).
+						MinHeight(30).Padding(5, 10).Gap(5).Radius(style.RadiusChip).AlignItems(ui.Center).
 						Background(t.Surface).Border(1, style.Hairline(t)).Transition(style.TransitionHover())
-					if back.Hovered() {
+					if back.Pressed() {
+						back.Background(t.SurfacePressed)
+					} else if back.Hovered() {
 						back.Background(t.SurfaceHover)
 					}
 					back.Children(func() {
@@ -773,7 +775,7 @@ func (s *session) topBar(c *ui.Context) {
 			}
 		}
 		ui.Row(c).Gap(style.S2).AlignItems(ui.Center).Shrink(0).Children(func() {
-			if ui.Button(c, "").Label("快速跳转").Tooltip("命令面板 ⌘K").Children(func() {
+			if ui.Button(c, "").Label("快速跳转").Tooltip("命令面板 ⌘K").MinHeight(30).Children(func() {
 				ui.Row(c).Gap(5).AlignItems(ui.Center).Children(func() {
 					ui.Icon(c, kit.IconZap).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted).Shrink(0)
 					ui.Text(c, "⌘K").FontSize(style.SizeTiny).Font("monospace").TextColor(t.TextMuted).NoWrap()
@@ -787,12 +789,12 @@ func (s *session) topBar(c *ui.Context) {
 				themeIcon = kit.IconSun
 				themeTip = "切换为浅色模式（⌘⇧D）"
 			}
-			if ui.Button(c, "").Label("切换外观").Tooltip(themeTip).Children(func() {
-				ui.Icon(c, themeIcon).Size(kit.IconSM, kit.IconSM).TextColor(t.TextMuted)
+			if ui.Button(c, "").Label("切换外观").Tooltip(themeTip).MinHeight(30).MinWidth(32).Children(func() {
+				ui.Icon(c, themeIcon).Size(kit.IconMD, kit.IconMD).TextColor(t.TextMuted)
 			}).Clicked() {
 				a.ToggleDark()
 			}
-			if ui.Button(c, "").Label("刷新").Tooltip("刷新 ⌘R").Children(func() { ui.Icon(c, kit.IconRefresh).Size(kit.IconMD, kit.IconMD) }).Clicked() {
+			if ui.Button(c, "").Label("刷新").Tooltip("刷新 ⌘R").MinHeight(30).MinWidth(32).Children(func() { ui.Icon(c, kit.IconRefresh).Size(kit.IconMD, kit.IconMD) }).Clicked() {
 				a.Refresh()
 			}
 			ui.Box(c).Size(1, 20).Background(style.Hairline(t)).Margin(0, 2)

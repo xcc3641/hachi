@@ -179,17 +179,22 @@ func (s *state) tableView(c *ui.Context, items []api.Event) {
 			}
 		case 2:
 			if e.DistinctID != "" {
-				ui.Row(c).Gap(6).AlignItems(ui.Center).Children(func() {
+				u := ui.Row(c).Gap(6).MinHeight(28).Padding(3, 6).Radius(style.RadiusChip).AlignItems(ui.Center).
+					Cursor(ui.CursorPointer).Role(ui.RoleButton).Label("打开用户 " + e.DistinctID).
+					Tooltip("打开用户 " + e.DistinctID).Transition(style.TransitionHover())
+				if row != s.selected && u.Hovered() {
+					u.Background(t.SurfaceHover)
+				}
+				u.Children(func() {
 					kit.UserAvatar(c, e.DistinctID, 18)
-					u := ui.Text(c, e.DistinctID).SingleLine().Font("monospace").FontSize(12).Underline().Cursor(ui.CursorPointer).
-						Tooltip("打开用户 " + e.DistinctID)
+					tx := ui.Text(c, e.DistinctID).SingleLine().Font("monospace").FontSize(12)
 					if row != s.selected && u.Hovered() {
-						u.TextColor(style.LinkOf(t))
-					}
-					if u.Clicked() {
-						s.pc.Go("/users/" + url.PathEscape(e.DistinctID))
+						tx.TextColor(style.LinkOf(t))
 					}
 				})
+				if u.Clicked() {
+					s.pc.Go("/users/" + url.PathEscape(e.DistinctID))
+				}
 			}
 		case 3:
 			if e.Platform != "" {

@@ -55,7 +55,7 @@ func (s *State) detailTab(c *ui.Context, ev *api.CrashEvent) {
 				ui.Column(c).Gap(2).Children(func() {
 					for _, k := range keys {
 						v := ev.Tags[k]
-						row := ui.Row(c.Key("tag"+k)).Gap(12).Padding(2, 0).Radius(4).AlignItems(ui.Baseline).Cursor(ui.CursorPointer).
+						row := ui.Row(c.Key("tag"+k)).Gap(12).MinHeight(28).Padding(4, 8).Radius(style.RadiusChip).AlignItems(ui.Center).Cursor(ui.CursorPointer).
 							Transition(style.TransitionHover())
 						if row.Hovered() {
 							row.Background(t.Text.Alpha(0.05))
@@ -169,7 +169,7 @@ func TimelineView(c *ui.Context, items []api.TimelineItem, eventID, shortID stri
 		for i, it := range items {
 			anchor := IsAnchor(it, eventID)
 			other := it.Crash != nil && !anchor && it.Crash.ShortID != shortID
-			row := ui.Row(c.Key(i)).Gap(10).Padding(5, 8).Radius(4).AlignItems(ui.Center)
+			row := ui.Row(c.Key(i)).Gap(10).MinHeight(30).Padding(6, 8).Radius(style.RadiusChip).AlignItems(ui.Center)
 			if other {
 				row.Cursor(ui.CursorPointer).Tooltip("打开 " + it.Crash.ShortID).Transition(style.TransitionHover())
 				if row.Hovered() {

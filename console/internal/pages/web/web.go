@@ -131,10 +131,18 @@ func (s *state) header(c *ui.Context, rangeLabel string) {
 		ui.Text(c, "核心指标 · "+rangeLabel).FontSize(style.SizeSmall).FontWeight(600).TextColor(t.TextMuted)
 		remove := -1
 		for i, ch := range s.chips {
-			ui.Row(c.Key("chip-" + ch.Text())).Gap(4).Padding(3, 4, 3, 10).Radius(12).AlignItems(ui.Center).
+			ui.Row(c.Key("chip-" + ch.Text())).Gap(4).MinHeight(28).Padding(2, 4, 2, 10).Radius(style.RadiusChip).AlignItems(ui.Center).
 				Background(style.AccentSubtleOf(t)).Border(1, style.AccentBorderOf(t)).Transition(style.TransitionChip()).Children(func() {
 				ui.Text(c, ch.Text()).SingleLine().MaxWidth(320).FontSize(12).FontWeight(500).TextColor(style.AccentInkOf(t))
-				if ui.Button(c, "✕").Label("移除过滤 " + ch.Text()).Clicked() {
+				rm := ui.ButtonBase(c).Label("移除过滤 " + ch.Text()).Size(24, 24).Radius(style.RadiusChip).Center().
+					Transition(style.TransitionHover())
+				if rm.Hovered() {
+					rm.Background(t.SurfaceHover)
+				}
+				rm.Children(func() {
+					ui.Text(c, "✕").FontSize(11).FontWeight(600).TextColor(style.AccentInkOf(t))
+				})
+				if rm.Clicked() {
 					remove = i
 				}
 			})

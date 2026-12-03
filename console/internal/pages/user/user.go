@@ -290,7 +290,7 @@ func (s *state) row(c *ui.Context, r anakit.TimelineRow) {
 	clock := time.UnixMilli(it.TS).In(s.pc.TZ()).Format("15:04:05")
 	if it.Crash != nil {
 		cr := it.Crash
-		row := ui.Row(c).Gap(10).Padding(5, 6).Radius(6).AlignItems(ui.Center).
+		row := ui.Row(c).Gap(10).MinHeight(30).Padding(6, 8).Radius(style.RadiusChip).AlignItems(ui.Center).
 			Cursor(ui.CursorPointer).Transition(style.TransitionHover())
 		if row.Hovered() {
 			row.Background(t.SurfaceHover)
