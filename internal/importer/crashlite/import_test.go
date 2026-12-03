@@ -127,6 +127,13 @@ func TestImportTwiceAndVerify(t *testing.T) {
 	if lim := one[*int64](t, pool, `SELECT ignore_count_limit FROM issues WHERE legacy_id = 'b0000000-0000-4000-8000-000000000004'`); lim != nil {
 		t.Fatalf("ignore_count_limit 0 must become NULL, got %d", *lim)
 	}
+	// platform prefers normalized event OS, falling back to event platform when OS is absent
+	if plat := one[string](t, pool, `SELECT COALESCE(platform, '') FROM issues WHERE legacy_id = 'b0000000-0000-4000-8000-000000000001'`); plat != "ios" {
+		t.Fatalf("CLIPAPP-2 platform = %q, want ios", plat)
+	}
+	if plat := one[string](t, pool, `SELECT COALESCE(platform, '') FROM issues WHERE legacy_id = 'b0000000-0000-4000-8000-000000000002'`); plat != "other" {
+		t.Fatalf("CLIPAPP-12 platform = %q, want other", plat)
+	}
 	// upload tokens only, hash + expires_at as is; the known one authenticates, the expired one does not
 	if n := one[int64](t, pool, `SELECT count(*) FROM tokens WHERE kind = 'upload'`); n != 4 {
 		t.Fatalf("upload tokens %d, want 4 (2 fixture + known + expired; not the triage token, not the orphan)", n)

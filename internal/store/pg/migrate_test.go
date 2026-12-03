@@ -286,3 +286,157 @@ func TestMigrateAcceptsOlderChecksum(t *testing.T) {
 		t.Fatalf("status %+v", st)
 	}
 }
+
+func TestMigrate0092BackfillsIssuePlatform(t *testing.T) {
+	pool := testutil.PG(t)
+	ctx := context.Background()
+
+	ms, err := Migrations()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var before92 []Migration
+	var m92 Migration
+	for _, m := range ms {
+		switch {
+		case m.Version < 92:
+			before92 = append(before92, m)
+		case m.Version == 92:
+			m92 = m
+		}
+	}
+	if m92.Version != 92 {
+		t.Fatalf("migration 0092 not found")
+	}
+	if err := migrate(ctx, pool, before92); err != nil {
+		t.Fatalf("migrate < 92: %v", err)
+	}
+
+	t0 := time.Date(2026, 11, 20, 10, 0, 0, 0, time.UTC)
+	if _, err := EnsureCrashEventPartitions(ctx, pool, t0, t0); err != nil {
+		t.Fatal(err)
+	}
+	pid := newProject(t, pool, "demo", "DEMO")
+
+	addIssue := func(num int64, plat *string) int64 {
+		t.Helper()
+		var id int64
+		if err := pool.QueryRow(ctx, `
+			INSERT INTO issues (project_id, short_number, title, first_seen, last_seen, platform)
+			VALUES ($1, $2, $3, $4, $4, $5) RETURNING id`,
+			pid, num, "issue", t0, plat).Scan(&id); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	strPtr := func(s string) *string { return &s }
+	var seq int
+	addEvent := func(issueID int64, ts time.Time, plat, osName *string) {
+		t.Helper()
+		seq++
+		eid := "00000000-0000-4000-8000-" + strings.Repeat("0", 12-len(itoa(seq))) + itoa(seq)
+		if _, err := pool.Exec(ctx, `
+			INSERT INTO crash_events (project_id, event_id, ts, issue_id, platform, os, payload)
+			VALUES ($1, $2::uuid, $3, $4, $5, $6, '{}'::jsonb)`,
+			pid, eid, ts, issueID, plat, osName); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	// 1. Majority OS wins (2 iOS vs 1 Android).
+	i1 := addIssue(1, strPtr("other"))
+	addEvent(i1, t0, strPtr("other"), strPtr("iOS"))
+	addEvent(i1, t0.Add(time.Minute), strPtr("other"), strPtr("iOS"))
+	addEvent(i1, t0.Add(2*time.Minute), strPtr("other"), strPtr("Android"))
+
+	// 2. Tie in count breaks by latest ts (Android is newer than iOS).
+	i2 := addIssue(2, strPtr("other"))
+	addEvent(i2, t0, strPtr("other"), strPtr("iOS"))
+	addEvent(i2, t0.Add(time.Hour), strPtr("other"), strPtr("Android"))
+
+	// 3. Aliases aggregate together (iPad OS + iPhoneOS -> 2 ios vs 1 Android).
+	i3 := addIssue(3, strPtr("cocoa"))
+	addEvent(i3, t0, strPtr("cocoa"), strPtr("iPad OS"))
+	addEvent(i3, t0.Add(time.Minute), strPtr("cocoa"), strPtr("iPhoneOS"))
+	addEvent(i3, t0.Add(2*time.Minute), strPtr("other"), strPtr("Android"))
+
+	// 4..7. Other fallback values & OS aliases.
+	i4 := addIssue(4, strPtr("native"))
+	addEvent(i4, t0, strPtr("native"), strPtr("Android OS"))
+
+	i5 := addIssue(5, strPtr("java"))
+	addEvent(i5, t0, strPtr("java"), strPtr("  Mac\t OS   X  "))
+
+	i6 := addIssue(6, nil)
+	addEvent(i6, t0, strPtr("other"), strPtr("Windows NT"))
+
+	i7 := addIssue(7, strPtr("dart"))
+	addEvent(i7, t0, strPtr("dart"), strPtr("GNU/Linux"))
+
+	// 8. Fallback issue whose events have no OS stays unchanged.
+	i8 := addIssue(8, strPtr("other"))
+	addEvent(i8, t0, strPtr("other"), nil)
+	addEvent(i8, t0.Add(time.Minute), strPtr("other"), strPtr("   "))
+
+	// 9. Issue already storing a real OS platform is preserved.
+	i9 := addIssue(9, strPtr("ios"))
+	addEvent(i9, t0, strPtr("other"), strPtr("Android"))
+
+	if err := Migrate(ctx, pool); err != nil {
+		t.Fatalf("migrate 0092: %v", err)
+	}
+
+	want := map[int64]string{
+		i1: "ios",
+		i2: "android",
+		i3: "ios",
+		i4: "android",
+		i5: "macos",
+		i6: "windows",
+		i7: "linux",
+		i8: "other",
+		i9: "ios",
+	}
+	check := func(stage string) {
+		t.Helper()
+		for id, w := range want {
+			var got string
+			if err := pool.QueryRow(ctx, `SELECT COALESCE(platform, '') FROM issues WHERE id = $1`, id).Scan(&got); err != nil {
+				t.Fatal(err)
+			}
+			if got != w {
+				t.Errorf("%s: issue %d platform = %q, want %q", stage, id, got, w)
+			}
+		}
+	}
+	check("after 0092")
+
+	// Raw crash_events.platform must stay intact.
+	var rawEvPlat string
+	if err := pool.QueryRow(ctx, `SELECT platform FROM crash_events WHERE issue_id = $1 LIMIT 1`, i1).Scan(&rawEvPlat); err != nil {
+		t.Fatal(err)
+	}
+	if rawEvPlat != "other" {
+		t.Fatalf("crash_events.platform = %q, want other", rawEvPlat)
+	}
+
+	// Re-running the SQL directly must be a no-op (idempotent).
+	if _, err := pool.Exec(ctx, m92.SQL); err != nil {
+		t.Fatalf("re-run 0092 SQL: %v", err)
+	}
+	check("after re-run")
+}
+
+func itoa(n int) string {
+	if n == 0 {
+		return "0"
+	}
+	var b [20]byte
+	i := len(b)
+	for n > 0 {
+		i--
+		b[i] = byte('0' + n%10)
+		n /= 10
+	}
+	return string(b[i:])
+}

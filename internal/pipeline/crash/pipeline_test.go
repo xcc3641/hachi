@@ -186,6 +186,140 @@ func TestApplyEvent(t *testing.T) {
 	}
 }
 
+func TestNormalizePlatform(t *testing.T) {
+	for _, c := range []struct {
+		osName   string
+		platform string
+		want     string
+	}{
+		{"iOS", "other", "ios"},
+		{"iPadOS", "other", "ios"},
+		{"iPad OS", "other", "ios"},
+		{"iPhoneOS", "cocoa", "ios"},
+		{"iPhone OS", "cocoa", "ios"},
+		{"Android", "other", "android"},
+		{"Android", "native", "android"},
+		{"Android", "java", "android"},
+		{"Android OS", "other", "android"},
+		{"macOS", "other", "macos"},
+		{"Mac OS", "cocoa", "macos"},
+		{"Mac OS X", "cocoa", "macos"},
+		{"  Mac\t OS   X  ", "other", "macos"},
+		{"OS X", "other", "macos"},
+		{"Darwin", "cocoa", "macos"},
+		{"Windows", "other", "windows"},
+		{"Win", "other", "windows"},
+		{"Win32", "other", "windows"},
+		{"Windows NT", "other", "windows"},
+		{"Linux", "other", "linux"},
+		{"GNU/Linux", "other", "linux"},
+		{"watchOS", "cocoa", "watchos"},
+		{"tvOS", "cocoa", "tvos"},
+		{"ChromeOS", "other", "chromeos"},
+		{"", "javascript", "web"},
+		{"   ", "Browser", "web"},
+		{"", "Web", "web"},
+		{"", "Cocoa", "cocoa"},
+		{"", "other", "other"},
+		{"", "Go", "go"},
+		{"", "", ""},
+	} {
+		if got := NormalizePlatform(c.osName, c.platform); got != c.want {
+			t.Errorf("NormalizePlatform(%q, %q) = %q, want %q", c.osName, c.platform, got, c.want)
+		}
+		p := Promoted{OS: c.osName, Platform: c.platform}
+		if got := p.AnalyticsPlatform(); got != c.want {
+			t.Errorf("Promoted{OS:%q, Platform:%q}.AnalyticsPlatform() = %q, want %q", c.osName, c.platform, got, c.want)
+		}
+	}
+}
+
+func TestApplyEventPlatformUpgrade(t *testing.T) {
+	t0 := time.Date(2026, 11, 1, 0, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		name     string
+		cur      string
+		evOS     string
+		evPlat   string
+		wantPlat string
+	}{
+		{"empty upgraded by iOS", "", "iOS", "other", "ios"},
+		{"other upgraded by Android", "other", "Android", "other", "android"},
+		{"native upgraded by Android", "native", "Android OS", "native", "android"},
+		{"cocoa upgraded by iPadOS", "cocoa", "iPadOS", "cocoa", "ios"},
+		{"java upgraded by Android", "java", "Android", "java", "android"},
+		{"dart upgraded by Mac OS X", "dart", "Mac OS X", "dart", "macos"},
+		{"uppercase fallback upgraded", "OTHER", "iOS", "other", "ios"},
+		{"fallback kept when event has no OS", "other", "", "cocoa", "other"},
+		{"empty kept when event has no OS", "", "   ", "other", ""},
+		{"ios not overwritten by Android", "ios", "Android", "other", "ios"},
+		{"android not overwritten by iOS", "android", "iOS", "other", "android"},
+		{"web not overwritten by macOS", "web", "macOS", "javascript", "web"},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			cur := issueRow{Title: "t", Level: "error", FirstSeen: t0, LastSeen: t0, EventCount: 1, Status: "unresolved", Platform: c.cur}
+			in := eventInput{TS: t0.Add(time.Minute), Promoted: Promoted{Level: "error", OS: c.evOS, Platform: c.evPlat}}
+			next := applyEvent(cur, in, grouping.Decision{Next: cur.state()})
+			if next.Platform != c.wantPlat {
+				t.Fatalf("Platform = %q, want %q", next.Platform, c.wantPlat)
+			}
+		})
+	}
+}
+
+func TestIssuePlatformStoredAndUpgraded(t *testing.T) {
+	r := newRig(t)
+	ev := func(id int, platform, osName, msg string) []byte {
+		eid := fmt.Sprintf("%032x", id)
+		ctxJSON := ""
+		if osName != "" {
+			ctxJSON = `,"contexts":{"os":{"name":"` + osName + `"}}`
+		}
+		return envelope(`{"event_id":"`+eid+`"}`, `{"type":"event"}`,
+			`{"event_id":"`+eid+`","timestamp":"2026-11-27T11:00:00Z","platform":"`+platform+`","message":"`+msg+`"`+ctxJSON+`}`)
+	}
+
+	// New Flutter Dart event writes normalized OS to issues.platform while keeping raw crash_events.platform.
+	r.handle(r.record(ev(1, "other", "iOS", "dart ios crash")))
+	var issuePlat, evPlat, evOS string
+	if err := r.pool.QueryRow(t.Context(), `
+		SELECT COALESCE(i.platform, ''), COALESCE(e.platform, ''), COALESCE(e.os, '')
+		FROM issues i JOIN crash_events e ON e.issue_id = i.id
+		WHERE e.event_id = '00000000-0000-0000-0000-000000000001'`).Scan(&issuePlat, &evPlat, &evOS); err != nil {
+		t.Fatal(err)
+	}
+	if issuePlat != "ios" || evPlat != "other" || evOS != "iOS" {
+		t.Fatalf("new dart issue: issue.platform=%q event.platform=%q event.os=%q", issuePlat, evPlat, evOS)
+	}
+
+	// Issue created without OS starts as fallback "other", upgrades to "android" once an OS event arrives,
+	// and does not flip-flop when an iOS event arrives later.
+	r.handle(r.record(ev(2, "other", "", "no-os-then-os")))
+	var id int64
+	if err := r.pool.QueryRow(t.Context(), `SELECT id, COALESCE(platform, '') FROM issues WHERE title = 'no-os-then-os'`).Scan(&id, &issuePlat); err != nil {
+		t.Fatal(err)
+	}
+	if issuePlat != "other" {
+		t.Fatalf("initial fallback platform = %q, want other", issuePlat)
+	}
+
+	r.handle(r.record(ev(3, "other", "Android", "no-os-then-os")))
+	if err := r.pool.QueryRow(t.Context(), `SELECT COALESCE(platform, '') FROM issues WHERE id = $1`, id).Scan(&issuePlat); err != nil {
+		t.Fatal(err)
+	}
+	if issuePlat != "android" {
+		t.Fatalf("upgraded platform = %q, want android", issuePlat)
+	}
+
+	r.handle(r.record(ev(4, "other", "iOS", "no-os-then-os")))
+	if err := r.pool.QueryRow(t.Context(), `SELECT COALESCE(platform, '') FROM issues WHERE id = $1`, id).Scan(&issuePlat); err != nil {
+		t.Fatal(err)
+	}
+	if issuePlat != "android" {
+		t.Fatalf("after second OS event platform = %q, want android", issuePlat)
+	}
+}
+
 // TestAttachments: a small attachment is stored byte for byte, an oversized
 // one is dropped and counted while the event stays, a hostile file name is
 // cleaned.
