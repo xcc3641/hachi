@@ -15,6 +15,7 @@ import (
 	"github.com/egoist/mygo"
 	"github.com/egoist/mygo/ui"
 
+	"github.com/xcc3641/hachi/console/internal/buildinfo"
 	"github.com/xcc3641/hachi/console/internal/conn"
 	"github.com/xcc3641/hachi/console/internal/nav"
 	"github.com/xcc3641/hachi/console/internal/notify"
@@ -184,7 +185,7 @@ func Run(pages nav.Registry, home string) error {
 					time.Sleep(20 * time.Millisecond)
 				}
 				win.Update(func() { // only runs if the event loop is alive
-					fmt.Printf("selftest: ok (frames=%d, state=%s)\n", frames.Load(), a.SelfTestState())
+					fmt.Printf("selftest: ok (frames=%d, version=%s, state=%s)\n", frames.Load(), buildinfo.Current().Summary(), a.SelfTestState())
 					mygo.App.Exit(0)
 				})
 			}()

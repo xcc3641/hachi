@@ -8,6 +8,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/xcc3641/hachi/console/internal/buildinfo"
 	"github.com/xcc3641/hachi/console/internal/conn"
 	"github.com/xcc3641/hachi/console/internal/kit"
 	"github.com/xcc3641/hachi/console/internal/nav"
@@ -701,27 +702,44 @@ func (s *session) statusFooter(c *ui.Context, st conn.Status) {
 	if name := s.name(); name != host {
 		tip = name + " · " + host
 	}
-	ui.Column(c).Gap(3).Padding(12, 18, 14, 18).BorderWidth(1, 0, 0, 0).BorderColor(style.Hairline(t)).Tooltip(tip).Children(func() {
-		ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
-			kit.Dot(c, color)
-			ui.Text(c, label).FontSize(style.SizeSmall).FontWeight(500).TextColor(textColor)
-			ui.Spacer(c)
-			if me := st.Me; me != nil {
-				ui.Text(c, string(me.Role)).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine()
+	ui.Column(c).Gap(6).Padding(12, 18, 12, 18).BorderWidth(1, 0, 0, 0).BorderColor(style.Hairline(t)).Children(func() {
+		ui.Column(c).Gap(3).Tooltip(tip).Label("连接状态").Children(func() {
+			ui.Row(c).Gap(7).AlignItems(ui.Center).Children(func() {
+				kit.Dot(c, color)
+				ui.Text(c, label).FontSize(style.SizeSmall).FontWeight(500).TextColor(textColor)
+				ui.Spacer(c)
+				if me := st.Me; me != nil {
+					ui.Text(c, string(me.Role)).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine()
+				}
+			})
+			sub := ""
+			if st.State == conn.Online {
+				if me := st.Me; me != nil && me.Name != "" {
+					sub = me.Name
+				}
+			} else {
+				sub = host
+			}
+			if sub != "" {
+				ui.Text(c, sub).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine()
 			}
 		})
-		sub := ""
-		if st.State == conn.Online {
-			if me := st.Me; me != nil && me.Name != "" {
-				sub = me.Name
-			}
-		} else {
-			sub = host
+		bi := buildinfo.Current()
+		srv := s.serverInfo()
+		verBox := ui.Column(c.Key("version-info")).Gap(1).Cursor(ui.CursorPointer).
+			Role(ui.RoleButton).Label("版本信息").Tooltip(bi.HoverTooltip(nil))
+		verColor := t.TextMuted
+		if verBox.Hovered() {
+			verColor = t.Text
 		}
-		if sub != "" {
-			ui.Text(c, sub).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine()
-		}
-	}).Label("连接状态")
+		verBox.OnClick(func() {
+			s.a.clips = append(s.a.clips, bi.CopyText(srv, nil))
+			s.a.toast("已复制版本信息")
+		}).Children(func() {
+			ui.Text(c, "App "+bi.AppLabel()).FontSize(10.5).FontFeatures(style.Tnum).TextColor(verColor).SingleLine()
+			ui.Text(c, "服务 "+buildinfo.ServerLabel(srv)).FontSize(10.5).FontFeatures(style.Tnum).TextColor(verColor).SingleLine()
+		})
+	})
 }
 
 func (s *session) topBar(c *ui.Context) {

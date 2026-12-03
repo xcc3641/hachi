@@ -6,6 +6,7 @@ import (
 
 	"github.com/egoist/mygo/ui"
 
+	"github.com/xcc3641/hachi/console/internal/buildinfo"
 	"github.com/xcc3641/hachi/console/internal/conn"
 	"github.com/xcc3641/hachi/console/internal/kit"
 	"github.com/xcc3641/hachi/console/internal/nav"
@@ -46,11 +47,7 @@ func (a *aboutTab) view(c *ui.Context, s *state) {
 			ui.Text(c, "当前服务器："+pc.Servers().Current().Name).Bold()
 			kit.KeyValue(c, "地址", st.Server)
 			if v := pc.Server(); v != nil {
-				ver := v.Version
-				if v.Commit != "" && v.Commit != v.Version {
-					ver += "（" + v.Commit + "）"
-				}
-				kit.KeyValue(c, "版本", ver)
+				kit.KeyValue(c, "版本", buildinfo.ServerLabel(v))
 				kit.KeyValue(c, "默认时区", v.TZ)
 			} else {
 				kit.KeyValue(c, "版本", "—")
@@ -64,6 +61,18 @@ func (a *aboutTab) view(c *ui.Context, s *state) {
 				kit.KeyValue(c, "项目范围", scope(me.Projects))
 			}
 		}).Label("这台设备")
+		bi := buildinfo.Current()
+		srv := pc.Server()
+		kit.Card(c, func() {
+			header(c, "关于", func() {
+				copyButton(c, pc, "复制版本信息", bi.CopyText(srv, nil), "版本信息")
+			})
+			kit.KeyValue(c, "控制台", bi.AppLabel())
+			if bt := bi.BuildTimeDisplay(nil); bt != "" {
+				kit.KeyValue(c, "构建时间", bt)
+			}
+			kit.KeyValue(c, "服务器", buildinfo.ServerLabel(srv))
+		}).Label("关于")
 		if GetThemeMode != nil && SetThemeMode != nil {
 			kit.Card(c, func() {
 				ui.Text(c, "外观").Bold()
