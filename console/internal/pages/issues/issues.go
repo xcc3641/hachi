@@ -153,46 +153,11 @@ func (s *list) view(c *ui.Context) {
 		}
 	}
 	kit.Page(c, func() {
-		s.quickTriageBar(c)
-		s.filterBar(c)
+		s.filterCard(c)
 		s.actionBar(c)
 		kit.TableCard(c, func() {
 			s.first.View(c, func(*api.IssueListResponse) { s.tableView(c) })
 		})
-	})
-}
-
-func (s *list) quickTriageBar(c *ui.Context) {
-	t := c.Theme()
-	ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
-		ui.Text(c, "快捷视图").FontSize(style.SizeTiny).FontWeight(600).TextColor(t.TextMuted).Margin(0, 4, 0, 0)
-		isDefault := s.filter.Status == 0 && s.filter.Level == 0 && !s.filter.UnhandledOnly
-		if kit.QuickChip(c.Key("q-open"), "待处理", isDefault) {
-			s.filter.Status, s.filter.Level, s.filter.UnhandledOnly = 0, 0, false
-		}
-		if kit.QuickChip(c.Key("q-reg"), "只看回归", s.filter.Status == 1) {
-			if s.filter.Status == 1 {
-				s.filter.Status = 0
-			} else {
-				s.filter.Status = 1
-			}
-		}
-		if kit.QuickChip(c.Key("q-fatal"), "只看 fatal", s.filter.Level == 1) {
-			if s.filter.Level == 1 {
-				s.filter.Level = 0
-			} else {
-				s.filter.Level = 1
-			}
-		}
-		if kit.QuickChip(c.Key("q-unhandled"), "仅未捕获", s.filter.UnhandledOnly) {
-			s.filter.UnhandledOnly = !s.filter.UnhandledOnly
-		}
-		ui.Spacer(c)
-		if s.first.Loading() {
-			ui.Spinner(c)
-		} else {
-			ui.Text(c, s.countLabel()).FontSize(12).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap()
-		}
 	})
 }
 
@@ -208,90 +173,108 @@ func (s *list) debounce(c *ui.Context) {
 	}
 }
 
-func (s *list) filterBar(c *ui.Context) {
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-		labels := make([]string, len(Statuses))
-		for i, st := range Statuses {
-			labels[i] = st.Label
-		}
-		ui.Segmented(c, &s.filter.Status, labels...).Label("状态")
-		level := Levels[s.filter.Level].Label
-		ll := make([]string, len(Levels))
-		for i, l := range Levels {
-			ll[i] = l.Label
-		}
-		if ui.Select(c, &level, ll).Label("级别").Width(130).Changed() {
-			for i, l := range ll {
-				if l == level {
-					s.filter.Level = i
+func (s *list) filterCard(c *ui.Context) {
+	t := c.Theme()
+	kit.Card(c, func() {
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+			labels := make([]string, len(Statuses))
+			for i, st := range Statuses {
+				labels[i] = st.Label
+			}
+			ui.Segmented(c, &s.filter.Status, labels...).Label("状态")
+			if kit.QuickChip(c.Key("q-fatal"), "只看 fatal", s.filter.Level == 1) {
+				if s.filter.Level == 1 {
+					s.filter.Level = 0
+				} else {
+					s.filter.Level = 1
 				}
 			}
-		}
-		plat := Platforms[s.filter.Platform].Label
-		pl := make([]string, len(Platforms))
-		for i, p := range Platforms {
-			pl[i] = p.Label
-		}
-		if ui.Select(c, &plat, pl).Label("平台").Width(112).Changed() {
-			for i, l := range pl {
-				if l == plat {
-					s.filter.Platform = i
-				}
+			if kit.QuickChip(c.Key("q-unhandled"), "仅未捕获", s.filter.UnhandledOnly) {
+				s.filter.UnhandledOnly = !s.filter.UnhandledOnly
 			}
-		}
-		sort := Sorts[s.filter.Sort].Label
-		sl := make([]string, len(Sorts))
-		for i, so := range Sorts {
-			sl[i] = so.Label
-		}
-		if ui.Select(c, &sort, sl).Label("排序").Width(110).Changed() {
-			for i, l := range sl {
-				if l == sort {
-					s.filter.Sort = i
-				}
+			ui.Spacer(c)
+			if (s.filter.HasActive(s.search) || (s.allProjects && s.projectSlug != "")) && ui.Button(c, "重置筛选").Clicked() {
+				s.filter = s.filter.Reset()
+				s.search = ""
+				s.projectSlug = ""
 			}
-		}
-		ui.Checkbox(c, &s.filter.UnhandledOnly, "只看未捕获")
-	})
-	ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
-		if s.allProjects {
-			opts := []string{"全部项目"}
-			slugs := []string{""}
-			curLabel := "全部项目"
-			for _, p := range s.pc.Projects() {
-				if p.Disabled {
-					continue
-				}
-				lbl := p.Name
-				if lbl == "" {
-					lbl = p.Slug
-				}
-				opts = append(opts, lbl)
-				slugs = append(slugs, p.Slug)
-				if p.Slug == s.projectSlug {
-					curLabel = lbl
-				}
+			if s.first.Loading() {
+				ui.Spinner(c)
+			} else {
+				ui.Text(c, s.countLabel()).FontSize(12).FontFeatures(style.Tnum).TextColor(t.TextMuted).NoWrap()
 			}
-			if ui.Select(c, &curLabel, opts).Label("项目").Width(148).Changed() {
-				for i, l := range opts {
-					if l == curLabel {
-						s.projectSlug = slugs[i]
-						break
+		})
+		ui.Row(c).Gap(8).AlignItems(ui.Center).Wrap().Children(func() {
+			if s.allProjects {
+				opts := []string{"全部项目"}
+				slugs := []string{""}
+				curLabel := "全部项目"
+				for _, p := range s.pc.Projects() {
+					if p.Disabled {
+						continue
+					}
+					lbl := p.Name
+					if lbl == "" {
+						lbl = p.Slug
+					}
+					opts = append(opts, lbl)
+					slugs = append(slugs, p.Slug)
+					if p.Slug == s.projectSlug {
+						curLabel = lbl
+					}
+				}
+				if ui.Select(c, &curLabel, opts).Label("项目").Width(140).Changed() {
+					for i, l := range opts {
+						if l == curLabel {
+							s.projectSlug = slugs[i]
+							break
+						}
 					}
 				}
 			}
-		}
-		if ui.SearchField(c, &s.search).Placeholder("搜索标题、culprit、短 ID").Label("搜索 issue").Grow(1).MinWidth(180).Changed() {
-			s.edited = c.Now()
-		}
-		ui.TextInput(c, &s.filter.Environment).Placeholder("环境").Label("环境").Width(132)
-		ui.TextInput(c, &s.filter.Release).Placeholder("版本（release，完整串）").Label("版本").Width(200)
-		if (s.filter.HasActive(s.search) || (s.allProjects && s.projectSlug != "")) && ui.Button(c, "重置筛选").Clicked() {
-			s.filter = s.filter.Reset()
-			s.search = ""
-			s.projectSlug = ""
-		}
-	})
+			if ui.SearchField(c, &s.search).Placeholder("搜索标题、culprit、短 ID").Label("搜索 issue").Grow(1).MinWidth(180).Changed() {
+				s.edited = c.Now()
+			}
+			level := Levels[s.filter.Level].Label
+			ll := make([]string, len(Levels))
+			for i, l := range Levels {
+				ll[i] = l.Label
+			}
+			if ui.Select(c, &level, ll).Label("级别").Width(116).Changed() {
+				for i, l := range ll {
+					if l == level {
+						s.filter.Level = i
+					}
+				}
+			}
+			plat := Platforms[s.filter.Platform].Label
+			pl := make([]string, len(Platforms))
+			for i, p := range Platforms {
+				pl[i] = p.Label
+			}
+			if ui.Select(c, &plat, pl).Label("平台").Width(108).Changed() {
+				for i, l := range pl {
+					if l == plat {
+						s.filter.Platform = i
+					}
+				}
+			}
+			sort := Sorts[s.filter.Sort].Label
+			sl := make([]string, len(Sorts))
+			for i, so := range Sorts {
+				sl[i] = so.Label
+			}
+			if ui.Select(c, &sort, sl).Label("排序").Width(108).Changed() {
+				for i, l := range sl {
+					if l == sort {
+						s.filter.Sort = i
+					}
+				}
+			}
+			ui.TextInput(c, &s.filter.Environment).Placeholder("环境").Label("环境").Width(108)
+			ui.TextInput(c, &s.filter.Release).Placeholder("版本（release）").Label("版本").Width(164)
+		})
+	}).Label("筛选条件")
 }
 
 func (s *list) countLabel() string {
