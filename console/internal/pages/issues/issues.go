@@ -489,9 +489,6 @@ func (s *list) tableView(c *ui.Context) {
 			col--
 		}
 		muted := t.TextMuted
-		if row == s.cursor {
-			muted = t.AccentText
-		}
 		if s.allProjects {
 			if col == 0 {
 				proj, name := ProjectForIssue(is.Project, projects)
@@ -616,14 +613,10 @@ func toneColors(c *ui.Context, tone Tone) (fg, bg ui.Color) {
 // Pill is a small rounded badge in a tone.
 func Pill(c *ui.Context, label string, tone Tone) ui.Element { return PillOn(c, label, tone, false) }
 
-// PillOn is a Pill on a selected table row: in the accent's text color,
-// which every tone lacks contrast against.
-func PillOn(c *ui.Context, label string, tone Tone, selected bool) ui.Element {
+// PillOn renders a semantic Pill; selected table rows use a calm neutral
+// highlight so the standard semantic palette stays high-contrast.
+func PillOn(c *ui.Context, label string, tone Tone, _ bool) ui.Element {
 	fg, bg := toneColors(c, tone)
-	if selected {
-		fg = c.Theme().AccentText
-		bg = fg.Alpha(0.18)
-	}
 	return ui.Row(c).Gap(5).Padding(2, 7).Radius(style.RadiusChip).AlignItems(ui.Center).Background(bg).Shrink(0).Children(func() {
 		ui.Box(c).Size(6, 6).Radius(3).Background(fg)
 		ui.Text(c, label).NoWrap().FontSize(11).FontWeight(600).TextColor(fg)

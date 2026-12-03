@@ -146,9 +146,6 @@ func (s *state) tableView(c *ui.Context, items []api.Person) {
 	tbl := ui.Table(c, &s.table, columns, len(items), func(row, col int) {
 		p := items[row]
 		muted := t.TextMuted
-		if row == s.selected {
-			muted = t.AccentText
-		}
 		switch col {
 		case 0:
 			ui.Row(c).Gap(8).AlignItems(ui.Center).Children(func() {
@@ -171,11 +168,7 @@ func (s *state) tableView(c *ui.Context, items []api.Person) {
 			ui.Text(c, widgets.FormatInt(float64(p.EventCount))).SingleLine().FontFeatures(style.Tnum)
 		case 5:
 			if p.CrashCount > 0 {
-				col := t.Danger
-				if row == s.selected {
-					col = t.AccentText
-				}
-				ui.Text(c, widgets.FormatInt(float64(p.CrashCount))).SingleLine().FontWeight(650).FontFeatures(style.Tnum).TextColor(col)
+				ui.Text(c, widgets.FormatInt(float64(p.CrashCount))).SingleLine().FontWeight(650).FontFeatures(style.Tnum).TextColor(t.Danger)
 			} else {
 				ui.Text(c, "—").SingleLine().TextColor(muted)
 			}

@@ -140,9 +140,6 @@ func (s *state) tableView(c *ui.Context, d *data) {
 	tbl := ui.Table(c, &s.table, columns, len(d.Releases), func(row, col int) {
 		r := d.Releases[row]
 		muted := t.TextMuted
-		if row == s.cursor {
-			muted = t.AccentText
-		}
 		switch col {
 		case 0:
 			link := ui.Column(c).Gap(1).Cursor(ui.CursorPointer).Children(func() {
@@ -162,14 +159,14 @@ func (s *state) tableView(c *ui.Context, d *data) {
 			ui.Text(c, widgets.FormatInt(float64(r.EventCount))).SingleLine().FontFeatures(style.Tnum)
 		case 5:
 			label, tone := Symbols(r)
-			issues.PillOn(c, label, tone, row == s.cursor)
+			issues.Pill(c, label, tone)
 		case 6:
 			rate := CrashFree(r, d.CrashFree)
 			if rate == nil {
 				ui.Text(c, "—").TextColor(muted)
 				return
 			}
-			compactMeter(c, *rate, row == s.cursor)
+			compactMeter(c, *rate)
 		}
 	}).Grow(1).MinHeight(160).Label("版本列表")
 	if tbl.Submitted() && s.cursor >= 0 {
@@ -179,12 +176,10 @@ func (s *state) tableView(c *ui.Context, d *data) {
 
 // compactMeter is a crash-free rate on one table line: the percent and a
 // short bar with CrashFreeMeter's levels.
-func compactMeter(c *ui.Context, rate float64, selected bool) {
+func compactMeter(c *ui.Context, rate float64) {
 	d := widgets.CrashFreeMeter("无崩溃用户率", rate, "")
 	col := c.Theme().Text
 	switch {
-	case selected:
-		col = c.Theme().AccentText
 	case rate < d.Critical:
 		col = c.Theme().Danger
 	case rate < d.Warning:

@@ -155,7 +155,7 @@ func Page(c *ui.Context, fn func()) ui.Element {
 // optional footer.
 func TableCard(c *ui.Context, fn func()) ui.Element {
 	t := c.Theme()
-	return style.Card(t, ui.Column(c).Grow(1).Padding(style.S2, style.S3).Gap(style.S2)).Children(fn)
+	return style.Card(t, ui.Themed(c, style.Table(t)).Grow(1).Padding(style.S2, style.S3).Gap(style.S2)).Children(fn)
 }
 
 // Placeholder is the view of a page another card builds: its title and
