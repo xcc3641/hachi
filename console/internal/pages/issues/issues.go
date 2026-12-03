@@ -192,6 +192,42 @@ func (s *list) filterCard(c *ui.Context) {
 			if kit.QuickChip(c.Key("q-unhandled"), "仅未捕获", s.filter.UnhandledOnly) {
 				s.filter.UnhandledOnly = !s.filter.UnhandledOnly
 			}
+			level := Levels[s.filter.Level].Label
+			ll := make([]string, len(Levels))
+			for i, l := range Levels {
+				ll[i] = l.Label
+			}
+			if ui.Select(c, &level, ll).Label("级别").Width(112).Changed() {
+				for i, l := range ll {
+					if l == level {
+						s.filter.Level = i
+					}
+				}
+			}
+			plat := Platforms[s.filter.Platform].Label
+			pl := make([]string, len(Platforms))
+			for i, p := range Platforms {
+				pl[i] = p.Label
+			}
+			if ui.Select(c, &plat, pl).Label("平台").Width(104).Changed() {
+				for i, l := range pl {
+					if l == plat {
+						s.filter.Platform = i
+					}
+				}
+			}
+			sort := Sorts[s.filter.Sort].Label
+			sl := make([]string, len(Sorts))
+			for i, so := range Sorts {
+				sl[i] = so.Label
+			}
+			if ui.Select(c, &sort, sl).Label("排序").Width(104).Changed() {
+				for i, l := range sl {
+					if l == sort {
+						s.filter.Sort = i
+					}
+				}
+			}
 			ui.Spacer(c)
 			if (s.filter.HasActive(s.search) || (s.allProjects && s.projectSlug != "")) && ui.Button(c, "重置筛选").Clicked() {
 				s.filter = s.filter.Reset()
@@ -223,7 +259,7 @@ func (s *list) filterCard(c *ui.Context) {
 						curLabel = lbl
 					}
 				}
-				if ui.Select(c, &curLabel, opts).Label("项目").Width(140).Changed() {
+				if ui.Select(c, &curLabel, opts).Label("项目").Width(144).Changed() {
 					for i, l := range opts {
 						if l == curLabel {
 							s.projectSlug = slugs[i]
@@ -232,47 +268,11 @@ func (s *list) filterCard(c *ui.Context) {
 					}
 				}
 			}
-			if ui.SearchField(c, &s.search).Placeholder("搜索标题、culprit、短 ID").Label("搜索 issue").Grow(1).MinWidth(180).Changed() {
+			if ui.SearchField(c, &s.search).Placeholder("搜索标题、culprit、短 ID").Label("搜索 issue").Grow(1).MinWidth(200).Changed() {
 				s.edited = c.Now()
 			}
-			level := Levels[s.filter.Level].Label
-			ll := make([]string, len(Levels))
-			for i, l := range Levels {
-				ll[i] = l.Label
-			}
-			if ui.Select(c, &level, ll).Label("级别").Width(116).Changed() {
-				for i, l := range ll {
-					if l == level {
-						s.filter.Level = i
-					}
-				}
-			}
-			plat := Platforms[s.filter.Platform].Label
-			pl := make([]string, len(Platforms))
-			for i, p := range Platforms {
-				pl[i] = p.Label
-			}
-			if ui.Select(c, &plat, pl).Label("平台").Width(108).Changed() {
-				for i, l := range pl {
-					if l == plat {
-						s.filter.Platform = i
-					}
-				}
-			}
-			sort := Sorts[s.filter.Sort].Label
-			sl := make([]string, len(Sorts))
-			for i, so := range Sorts {
-				sl[i] = so.Label
-			}
-			if ui.Select(c, &sort, sl).Label("排序").Width(108).Changed() {
-				for i, l := range sl {
-					if l == sort {
-						s.filter.Sort = i
-					}
-				}
-			}
-			ui.TextInput(c, &s.filter.Environment).Placeholder("环境").Label("环境").Width(108)
-			ui.TextInput(c, &s.filter.Release).Placeholder("版本（release）").Label("版本").Width(164)
+			ui.TextInput(c, &s.filter.Environment).Placeholder("环境").Label("环境").Width(120)
+			ui.TextInput(c, &s.filter.Release).Placeholder("版本（release）").Label("版本").Width(180)
 		})
 	}).Label("筛选条件")
 }
