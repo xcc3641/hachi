@@ -307,12 +307,12 @@ func (s *state) cardView(c *ui.Context, p api.Project, v *CardSummary) {
 		pc.Go(path)
 	}
 
-	box := style.Card(t, ui.Column(c).Padding(style.S5).Gap(style.S4).MinWidth(0))
+	box := style.Card(t, ui.Column(c).Padding(style.S5).Gap(style.S4).MinWidth(0).FillHeight())
 	box.Label(p.Name + " 特别关注卡片").Children(func() {
 		// Header row: project avatar + title + status badge + star toggle.
 		ui.Row(c).Gap(style.S2).AlignItems(ui.Center).Children(func() {
 			head := ui.ButtonBase(c).Label("打开 " + p.Slug + " 的概览").Tooltip("打开概览").
-				Padding(2, 4).Gap(style.S3).AlignItems(ui.Center).Radius(style.RadiusControl).Grow(1).MinWidth(0).
+				Padding(4, 6).Gap(style.S3).AlignItems(ui.Center).Justify(ui.Start).Radius(style.RadiusControl).Grow(1).MinWidth(0).
 				Transition(style.TransitionHover())
 			if head.Hovered() {
 				head.Background(t.SurfaceHover)
@@ -350,7 +350,7 @@ func (s *state) cardView(c *ui.Context, p api.Project, v *CardSummary) {
 			return
 		}
 
-		ui.Column(c.Key("card-body")).Gap(style.S4).Transition(style.TransitionReveal()).Children(func() {
+		ui.Column(c.Key("card-body")).Gap(style.S4).Grow(1).Transition(style.TransitionReveal()).Children(func() {
 			if err := s.res.Err(); err != nil && !s.res.Loading() {
 				kit.ErrorLine(c, err, s.res.Refresh)
 			}
@@ -372,8 +372,9 @@ func (s *state) cardView(c *ui.Context, p api.Project, v *CardSummary) {
 				hairline(c)
 				alertList(c, extra)
 			}
+			ui.Spacer(c)
 			hairline(c)
-			quickLinks(c, p.Sources, openOverview, func() { openIssues(0) }, func() { openPage("/retention") }, func() { openPage("/releases") })
+			quickLinks(c, p.Slug, p.Sources, openOverview, func() { openIssues(0) }, func() { openPage("/retention") }, func() { openPage("/releases") })
 		})
 	})
 }
@@ -394,7 +395,7 @@ func cardStatus(c *ui.Context, alerts []Alert) {
 	kit.Chip(c, fmt.Sprintf("%d 项异常", len(alerts)), col)
 }
 
-func quickLinks(c *ui.Context, srcs []api.Source, onOverview, onIssues, onRetention, onReleases func()) {
+func quickLinks(c *ui.Context, slug string, srcs []api.Source, onOverview, onIssues, onRetention, onReleases func()) {
 	t := c.Theme()
 	hasApp := len(srcs) == 0
 	for _, s := range srcs {
@@ -403,13 +404,16 @@ func quickLinks(c *ui.Context, srcs []api.Source, onOverview, onIssues, onRetent
 		}
 	}
 	link := func(label string, fn func()) {
-		btn := ui.ButtonBase(c).Label(label).Padding(3, 8).Radius(style.RadiusChip).
-			Transition(style.TransitionHover())
+		btn := ui.ButtonBase(c).Label(slug + " " + label).MinHeight(30).Padding(5, 10).Radius(style.RadiusChip).
+			AlignItems(ui.Center).Transition(style.TransitionHover())
 		if btn.Hovered() {
 			btn.Background(t.SurfaceHover)
 		}
+		if btn.Pressed() {
+			btn.Background(t.SurfacePressed)
+		}
 		btn.Children(func() {
-			tx := ui.Text(c, label).FontSize(style.SizeTiny).FontWeight(500).TextColor(t.TextMuted).NoWrap()
+			tx := ui.Text(c, label).FontSize(style.SizeSmall).FontWeight(500).TextColor(t.TextMuted).NoWrap()
 			if btn.Hovered() {
 				tx.TextColor(t.Text)
 			}
@@ -418,7 +422,7 @@ func quickLinks(c *ui.Context, srcs []api.Source, onOverview, onIssues, onRetent
 			fn()
 		}
 	}
-	ui.Row(c).Gap(4).AlignItems(ui.Center).Children(func() {
+	ui.Row(c).Gap(6).AlignItems(ui.Center).Wrap().Children(func() {
 		link("概览", onOverview)
 		if hasApp {
 			link("Issues", onIssues)
@@ -581,23 +585,39 @@ func platformActiveList(c *ui.Context, shares []PlatformShare, compact bool) {
 	})
 }
 
-// crashRow is the App's 7-day crash metrics in three clickable unboxed columns.
+// crashRow is the App's 7-day crash metrics in three equal-height,
+// left-aligned clickable metric tiles.
 func crashRow(c *ui.Context, cr Crash, openIssues func(statusIdx int), openReleases func()) {
 	t := c.Theme()
-	ui.Column(c).Gap(6).Children(func() {
-		ui.Text(c, "崩溃 · 近 7 天").FontSize(style.SizeTiny).FontWeight(500).TextColor(t.TextMuted)
-		ui.Row(c).Gap(style.S2).AlignItems(ui.Start).Children(func() {
+	ui.Column(c).Gap(8).Children(func() {
+		ui.Text(c, "崩溃 · 近 7 天").FontSize(style.SizeTiny).FontWeight(600).TextColor(t.TextMuted)
+		ui.Row(c).Gap(style.S2).AlignItems(ui.Stretch).Children(func() {
 			cell := func(key, label, value string, col ui.Color, note, tip string, onClick func()) {
 				el := ui.ButtonBase(c.Key(key)).Label(label + " " + value).Tooltip(tip).
-					Padding(5, 7).Radius(style.RadiusChip).Grow(1).Basis(0).MinWidth(0).
+					Padding(9, 11).MinHeight(64).Radius(style.RadiusControl).
+					Grow(1).Basis(0).MinWidth(0).
+					Justify(ui.Start).AlignItems(ui.Start).
+					Border(1, style.Hairline(t)).
 					Transition(style.TransitionHover())
-				if el.Hovered() {
-					el.Background(t.SurfaceHover)
+				bg := t.Surface.Alpha(0.55)
+				if el.Pressed() {
+					bg = t.SurfacePressed
+				} else if el.Hovered() {
+					bg = t.SurfaceHover
+					el.Border(1, t.Border)
 				}
+				el.Background(bg)
 				el.Children(func() {
-					ui.Column(c).Gap(2).MinWidth(0).Children(func() {
-						ui.Text(c, label).FontSize(style.SizeTiny).TextColor(t.TextMuted).SingleLine()
-						ui.Text(c, value).FontSize(17).FontWeight(650).FontFeatures(style.Tnum).TextColor(col).SingleLine()
+					ui.Column(c).Gap(3).FillWidth().MinWidth(0).Children(func() {
+						ui.Row(c).Gap(4).AlignItems(ui.Center).FillWidth().Children(func() {
+							ui.Text(c, label).FontSize(style.SizeTiny).FontWeight(500).TextColor(t.TextMuted).SingleLine().Grow(1).MinWidth(0)
+							arrOp := float32(0.35)
+							if el.Hovered() {
+								arrOp = 0.85
+							}
+							ui.Icon(c, kit.IconArrow).Size(11, 11).TextColor(t.TextMuted).Opacity(arrOp).Shrink(0)
+						})
+						ui.Text(c, value).FontSize(18).FontWeight(650).LetterSpacing(-0.3).FontFeatures(style.Tnum).TextColor(col).SingleLine()
 						if note != "" {
 							ui.Text(c, note).FontSize(10.5).FontFeatures(style.Tnum).TextColor(t.TextMuted).SingleLine()
 						}
